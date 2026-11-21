@@ -3,9 +3,9 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   FlatList,
   Linking,
-  Modal,
   Platform,
   StyleSheet,
   Text,
@@ -13,6 +13,12 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  SlideInDown,
+  SlideOutDown,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
@@ -70,6 +76,19 @@ const AddressSelectorModal = ({ visible, onClose, requireAddressOnly = false }: 
     if (isVisible) {
       loadAddresses();
     }
+  }, [isVisible]);
+
+  // Android hardware back button handler
+  useEffect(() => {
+    if (!isVisible || Platform.OS !== 'android') return;
+
+    const onBackPress = () => {
+      handleClose();
+      return true; // Consume event to prevent navigating away or exiting app
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
   }, [isVisible]);
 
   const loadAddresses = async () => {
@@ -242,36 +261,57 @@ const AddressSelectorModal = ({ visible, onClose, requireAddressOnly = false }: 
     );
   };
 
+  if (!isVisible) return null;
+
   return (
-    <Modal
-      visible={isVisible}
-      transparent
-      animationType="slide"
-      onRequestClose={handleClose}
-      statusBarTranslucent
+    <Animated.View
+      entering={FadeIn.duration(200)}
+      exiting={FadeOut.duration(180)}
+      style={styles.overlay}
     >
-      <View style={styles.overlay}>
-        <TouchableOpacity
-          style={StyleSheet.absoluteFillObject}
-          activeOpacity={1}
-          onPress={handleClose}
-        />
-        <View style={[styles.bottomSheet, { paddingBottom: Math.max(insets.bottom, 20) }]}>
-          {/* Handle Bar */}
-          <View style={styles.handleBar} />
+      <TouchableOpacity
+        style={StyleSheet.absoluteFillObject}
+        activeOpacity={1}
+        onPress={handleClose}
+      />
+      <Animated.View
+        entering={SlideInDown.duration(280)}
+        exiting={SlideOutDown.duration(220)}
+        style={[styles.bottomSheet, { paddingBottom: Math.max(insets.bottom, 20) }]}
+        onStartShouldSetResponder={() => true}
+      >
+        {/* Handle Bar */}
+        <View style={styles.handleBar} />
 
           {/* Modal Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.headerTitle}>
-                {requireAddressOnly ? 'Select Delivery Address' : 'Select Delivery Location'}
+          {isLocationOff && !requireAddressOnly ? (
+            <View style={styles.heroOffWrapper}>
+              <TouchableOpacity
+                style={styles.closeBtnAbsolute}
+                onPress={handleClose}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="close" size={24} color="#64748B" />
+              </TouchableOpacity>
+              <View style={[styles.heroOffIconCircle, { backgroundColor: theme.primary + '18' }]}>
+                <Ionicons name="location" size={36} color={theme.primary} />
+              </View>
+              <Text style={styles.heroOffTitle}>Your device location is off</Text>
+              <Text style={styles.heroOffSubtitle}>
+                Enabling location helps us reach you quickly with accurate delivery
               </Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.header}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.headerTitle}>
+                    {requireAddressOnly ? 'Select Delivery Address' : 'Select Delivery Location'}
+                  </Text>
                   <Text style={styles.headerSubtitle}>
                     {requireAddressOnly
                       ? 'Choose a saved address for delivery'
-                      : isLocationOff 
-                        ? 'Location is off. Choose an address or enable GPS.'
-                        : 'Choose your delivery location'}
+                      : 'Choose your delivery location'}
                   </Text>
                 </View>
                 <TouchableOpacity onPress={handleClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
@@ -286,6 +326,8 @@ const AddressSelectorModal = ({ visible, onClose, requireAddressOnly = false }: 
                   We use your location to show available fashion items and deliver within 30 minutes in your area.
                 </Text>
               </View>
+            </>
+          )}
 
               {/* ── Option 1: Current Location Card with Enable Button (Only when not address-only) ── */}
               {!requireAddressOnly && (
@@ -383,7 +425,7 @@ const AddressSelectorModal = ({ visible, onClose, requireAddressOnly = false }: 
                     </View>
                     <View style={styles.currentLocationTextWrapper}>
                       <Text style={[styles.currentLocationTitle, isManualLocationSelected && { color: theme.primary }]}>
-                        {isManualLocationSelected ? 'Manual Delivery Location' : 'Select Location on Map'}
+                        {isManualLocationSelected ? 'Manual Delivery Location' : 'Search your Location'}
                       </Text>
                       <Text style={styles.currentLocationDesc} numberOfLines={1}>
                         {isManualLocationSelected && locationAddress
@@ -407,7 +449,7 @@ const AddressSelectorModal = ({ visible, onClose, requireAddressOnly = false }: 
               <View style={styles.listContainer}>
                 <View style={styles.listHeader}>
                   <Text style={styles.sectionTitle}>
-                    Saved Addresses {isAuthenticated && addresses.length > 0 ? `(${addresses.length})` : ''}
+                    Select your address {isAuthenticated && addresses.length > 0 ? `(${addresses.length})` : ''}
                   </Text>
                 </View>
 
@@ -531,15 +573,16 @@ const AddressSelectorModal = ({ visible, onClose, requireAddressOnly = false }: 
                   </TouchableOpacity>
                 </View>
               )}
-            </View>
-        </View>
-    </Modal>
+      </Animated.View>
+    </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 9999,
+    elevation: 9999,
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
     justifyContent: 'flex-end',
   },
@@ -569,6 +612,43 @@ const styles = StyleSheet.create({
     backgroundColor: '#E2E8F0',
     alignSelf: 'center',
     marginBottom: 16,
+  },
+  heroOffWrapper: {
+    alignItems: 'center',
+    marginBottom: 16,
+    position: 'relative',
+    paddingTop: 4,
+    paddingHorizontal: 10,
+  },
+  closeBtnAbsolute: {
+    position: 'absolute',
+    right: 0,
+    top: -4,
+    zIndex: 10,
+    padding: 6,
+  },
+  heroOffIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  heroOffTitle: {
+    fontSize: 18,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#0F172A',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  heroOffSubtitle: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.medium,
+    color: '#64748B',
+    textAlign: 'center',
+    paddingHorizontal: 12,
+    lineHeight: 17,
   },
   header: {
     flexDirection: 'row',

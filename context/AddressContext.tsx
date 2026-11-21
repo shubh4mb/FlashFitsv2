@@ -8,6 +8,7 @@ import { Platform, AppState } from "react-native";
 
 const SELECTED_ADDRESS_KEY = 'selectedAddress';
 const MANUAL_LOCATION_KEY = 'manualLocation';
+const INITIAL_OS_PROMPT_KEY = 'hasRequestedInitialOSPerm';
 
 export interface DetectLocationOptions {
     isSilent?: boolean;
@@ -116,6 +117,7 @@ export const AddressProvider = ({ children }: { children: ReactNode }) => {
     const isDetectingRef = useRef(false);
     const prevAuthRef = useRef(isAuthenticated);
     const hasPromptedLocationRef = useRef(false);
+    const hasDismissedStartupModalThisSession = useRef(false);
     const detectLocationRef = useRef<(options?: boolean | DetectLocationOptions, legacyRequestPermission?: boolean) => Promise<void>>(async () => {});
 
     // Sync refs with latest state
@@ -124,7 +126,10 @@ export const AddressProvider = ({ children }: { children: ReactNode }) => {
     userLocationRef.current = userLocation;
 
     const openAddressModal = useCallback(() => setIsAddressModalVisible(true), []);
-    const closeAddressModal = useCallback(() => setIsAddressModalVisible(false), []);
+    const closeAddressModal = useCallback(() => {
+        hasDismissedStartupModalThisSession.current = true;
+        setIsAddressModalVisible(false);
+    }, []);
 
     const clearManualLocation = useCallback(async () => {
         try {
@@ -389,13 +394,124 @@ export const AddressProvider = ({ children }: { children: ReactNode }) => {
     detectLocationRef.current = detectLocation;
 
     const requestInitialLocation = useCallback(async () => {
-        if (hasPromptedLocationRef.current || initialMounted.current) return;
+        if (hasPromptedLocationRef.current) return;
         hasPromptedLocationRef.current = true;
-    }, []);
+
+        try {
+            // Check if user has ever been prompted for the native OS permission before
+            const hasPromptedOSBefore = await SecureStore.getItemAsync(INITIAL_OS_PROMPT_KEY);
+
+            if (!hasPromptedOSBefore) {
+                // ── 1. FIRST TIME IN USER'S LIFE ──
+                // Mark immediately so all future launches are handled as returning user
+                await SecureStore.setItemAsync(INITIAL_OS_PROMPT_KEY, 'true');
+
+                // Wait 1000ms so the splash screen has completely faded away before OS prompt appears
+                setTimeout(async () => {
+                    try {
+                        const perm = await Location.getForegroundPermissionsAsync();
+                        let servicesEnabled = await Location.hasServicesEnabledAsync();
+
+                        if (perm.status !== 'granted') {
+                            const { status } = await Location.requestForegroundPermissionsAsync();
+                            setLocationPermission(status);
+
+                            if (status === 'granted') {
+                                servicesEnabled = await Location.hasServicesEnabledAsync();
+                                if (!servicesEnabled && Platform.OS === 'android') {
+                                    try {
+                                        await Location.enableNetworkProviderAsync();
+                                        servicesEnabled = await Location.hasServicesEnabledAsync();
+                                    } catch {
+                                        // User dismissed GPS enable dialog
+                                    }
+                                }
+
+                                if (servicesEnabled) {
+                                    setIsLocationOff(false);
+                                    await detectLocationRef.current({ isSilent: false });
+                                    return;
+                                }
+                            }
+                        } else if (!servicesEnabled && Platform.OS === 'android') {
+                            try {
+                                await Location.enableNetworkProviderAsync();
+                                servicesEnabled = await Location.hasServicesEnabledAsync();
+                            } catch {
+                                // User dismissed GPS enable dialog
+                            }
+                            if (servicesEnabled) {
+                                setIsLocationOff(false);
+                                await detectLocationRef.current({ isSilent: false });
+                                return;
+                            }
+                        }
+
+                        setIsLocationOff(true);
+                        setLocationLoading(false);
+                    } catch (err) {
+                        console.error('[AddressContext] First-time OS prompt error:', err);
+                        setIsLocationOff(true);
+                        setLocationLoading(false);
+                    }
+                }, 1000);
+
+                // CRITICAL: Return here! On first launch, NEVER open our custom bottom sheet!
+                // Only the native OS prompt is shown on the first launch.
+                return;
+            }
+
+            // ── 2. RETURNING USER (From next time onwards) ──
+            const perm = await Location.getForegroundPermissionsAsync();
+            setLocationPermission(perm.status);
+            const servicesEnabled = await Location.hasServicesEnabledAsync();
+
+            const isOff = perm.status !== 'granted' || !servicesEnabled;
+            setIsLocationOff(isOff);
+
+            if (!isOff) {
+                // Location services and permissions are both active
+                if (!userLocationRef.current) {
+                    await detectLocationRef.current({ isSilent: true });
+                }
+            } else {
+                // Location is OFF on a returning launch:
+                // Show our Zepto-style bottom sheet after the splash screen finishes
+                // (Zero OS dialogs are shown unless user explicitly taps [Enable])
+                setIsLocationOff(true);
+                setLocationLoading(false);
+
+                // If user already has a confirmed delivery address or manual pin, don't interrupt them with a popup
+                if (selectedAddressRef.current || isManualLocationRef.current) {
+                    return;
+                }
+
+                if (!hasDismissedStartupModalThisSession.current) {
+                    setTimeout(() => {
+                        if (!hasDismissedStartupModalThisSession.current) {
+                            openAddressModal();
+                        }
+                    }, 1200);
+                }
+            }
+        } catch (e) {
+            console.error('[AddressContext] requestInitialLocation error:', e);
+            setLocationLoading(false);
+        }
+    }, [openAddressModal]);
 
     const enableLocation = useCallback(async (): Promise<EnableLocationResult> => {
         try {
-            // 1. Check if device location services (GPS) are enabled
+            // 1. Request permission FIRST (App-level permission)
+            const { status } = await Location.requestForegroundPermissionsAsync();
+            setLocationPermission(status);
+
+            if (status !== 'granted') {
+                setIsLocationOff(true);
+                return { success: false, failureReason: 'permission-denied' };
+            }
+
+            // 2. Check if device location services (GPS) are enabled SECOND
             let servicesEnabled = await Location.hasServicesEnabledAsync();
 
             if (!servicesEnabled) {
@@ -413,15 +529,6 @@ export const AddressProvider = ({ children }: { children: ReactNode }) => {
                     setIsLocationOff(true);
                     return { success: false, failureReason: 'services-disabled' };
                 }
-            }
-
-            // 2. Request permission (App-level)
-            const { status } = await Location.requestForegroundPermissionsAsync();
-            setLocationPermission(status);
-
-            if (status !== 'granted') {
-                setIsLocationOff(true);
-                return { success: false, failureReason: 'permission-denied' };
             }
 
             // 3. Permission and services are active: clear manual pin & switch to live GPS

@@ -114,11 +114,15 @@ const ProductHorizontalSection: React.FC<ProductHorizontalSectionProps> = ({
     />
   ), [router]);
 
+  const displayProducts = React.useMemo(() => {
+    return Array.isArray(products) ? products.slice(0, 10) : [];
+  }, [products]);
+
   if (isLoading) {
     return <ProductSectionSkeleton />;
   }
 
-  if (!isLoading && (!products || products.length === 0)) {
+  if (!isLoading && (!displayProducts || displayProducts.length === 0)) {
     return null;
   }
 
@@ -162,14 +166,13 @@ const ProductHorizontalSection: React.FC<ProductHorizontalSectionProps> = ({
       )}
 
       <FlatList
-        data={products}
+        data={displayProducts}
         renderItem={renderItem}
         keyExtractor={(item: any, index: number) => item._id || item.id || String(index)}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        decelerationRate="fast"
-        snapToInterval={155 + 16}
+        decelerationRate="normal"
         removeClippedSubviews={false}
         initialNumToRender={8}
         maxToRenderPerBatch={8}

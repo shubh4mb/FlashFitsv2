@@ -83,11 +83,15 @@ const RecentlyViewedSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
     />
   ), [router]);
 
+  const displayProducts = React.useMemo(() => {
+    return Array.isArray(products) ? products.slice(0, 10) : [];
+  }, [products]);
+
   if (loading) {
     return <ProductSectionSkeleton />;
   }
 
-  if (products.length === 0) return null;
+  if (displayProducts.length === 0) return null;
 
   return (
     <View style={styles.container}>
@@ -105,14 +109,13 @@ const RecentlyViewedSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
       </View>
 
       <FlatList
-        data={products}
+        data={displayProducts}
         renderItem={renderItem}
         keyExtractor={(item: any, index: number) => item._id || item.id || String(index)}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        decelerationRate="fast"
-        snapToInterval={155 + 16}
+        decelerationRate="normal"
         removeClippedSubviews={false}
         initialNumToRender={8}
         maxToRenderPerBatch={8}

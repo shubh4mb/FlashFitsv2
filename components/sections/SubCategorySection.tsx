@@ -149,8 +149,7 @@ export default function SubCategorySection({ refreshKey = 0 }: { refreshKey?: nu
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        snapToInterval={ITEM_SIZE + 16}
-        decelerationRate="fast"
+        decelerationRate="normal"
       />
     </View>
   );

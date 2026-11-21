@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -23,42 +23,111 @@ interface FeaturedCollectionsSectionProps {
   collections: any[];
   fromExplore?: boolean;
   horizontalMargin?: number;
+  containerMarginHorizontal?: number;
 }
 
 export default function FeaturedCollectionsSection({
   collections = [],
   fromExplore = false,
   horizontalMargin = 16,
+  containerMarginHorizontal,
 }: FeaturedCollectionsSectionProps) {
   const router = useRouter();
   const { selectedGender } = useGender();
   const theme = GenderThemes[selectedGender] || GenderThemes.Men;
 
-  const cardWidth = SCREEN_WIDTH - horizontalMargin * 2;
+  const cardWidth = fromExplore ? SCREEN_WIDTH - 24 : SCREEN_WIDTH - horizontalMargin * 2;
+  const containerMargin = containerMarginHorizontal !== undefined
+    ? containerMarginHorizontal
+    : (fromExplore ? 0 : horizontalMargin);
+
   const [activeCollectionIdx, setActiveCollectionIdx] = useState(0);
   const collectionScrollRef = useRef<ScrollView>(null);
+  const isTouchingRef = useRef(false);
+  const shelfOffsetRef = useRef(0);
+  const hasInteractedWithShelfRef = useRef(false);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Auto-scroll collection carousel when multiple collections exist
+  const clearAutoScrollTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const scheduleNextAutoScroll = useCallback(
+    (delay = 7000) => {
+      clearAutoScrollTimer();
+      if (collections.length <= 1) return;
+
+      timerRef.current = setTimeout(() => {
+        // If user is currently touching/dragging, or has browsed/scrolled the products catalogue, DO NOT switch!
+        if (isTouchingRef.current || shelfOffsetRef.current > 5 || hasInteractedWithShelfRef.current) {
+          return;
+        }
+
+        setActiveCollectionIdx((prev) => {
+          const next = (prev + 1) % collections.length;
+          collectionScrollRef.current?.scrollTo({ x: next * cardWidth, animated: true });
+          return next;
+        });
+
+        // Continue showcase rotation if untouched
+        scheduleNextAutoScroll(7000);
+      }, delay);
+    },
+    [collections.length, cardWidth, clearAutoScrollTimer]
+  );
+
   useEffect(() => {
-    if (collections.length <= 1) return;
-    const timer = setInterval(() => {
-      setActiveCollectionIdx((prev) => {
-        const next = (prev + 1) % collections.length;
-        collectionScrollRef.current?.scrollTo({ x: next * cardWidth, animated: true });
-        return next;
-      });
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [collections.length, cardWidth]);
+    scheduleNextAutoScroll(7000);
+    return () => {
+      clearAutoScrollTimer();
+    };
+  }, [scheduleNextAutoScroll, clearAutoScrollTimer]);
+
+  const handleSelectCollection = (idx: number) => {
+    shelfOffsetRef.current = 0;
+    hasInteractedWithShelfRef.current = false;
+    setActiveCollectionIdx(idx);
+    collectionScrollRef.current?.scrollTo({
+      x: idx * cardWidth,
+      animated: true,
+    });
+    scheduleNextAutoScroll(8000);
+  };
+
+  const handleShelfInteractionStart = () => {
+    isTouchingRef.current = true;
+    hasInteractedWithShelfRef.current = true;
+    clearAutoScrollTimer();
+  };
+
+  const handleShelfInteractionEnd = (currentOffset?: number) => {
+    isTouchingRef.current = false;
+    if (currentOffset !== undefined) {
+      shelfOffsetRef.current = currentOffset;
+    }
+    clearAutoScrollTimer();
+
+    // If user has scrolled past product #1 (offset > 5), never auto-switch! They are browsing items.
+    if (shelfOffsetRef.current > 5) {
+      return;
+    }
+
+    // If they are at the beginning, allow a generous 20-second cooldown so removing finger for a few seconds never triggers auto-change
+    scheduleNextAutoScroll(20000);
+  };
 
   if (!collections || collections.length === 0) {
     return null;
   }
 
-  const activeColl = collections[activeCollectionIdx] || collections[0];
+  const safeActiveIdx = activeCollectionIdx < collections.length ? activeCollectionIdx : 0;
+  const activeColl = collections[safeActiveIdx] || collections[0];
 
   return (
-    <View style={[styles.collectionContainer, { marginHorizontal: horizontalMargin }]}>
+    <View style={[styles.collectionContainer, { marginHorizontal: containerMargin }]}>
       {collections.length > 1 ? (
         <View>
           {/* Horizontal Carousel of Hero Drop Cards */}
@@ -68,11 +137,22 @@ export default function FeaturedCollectionsSection({
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             nestedScrollEnabled={true}
+            onScrollBeginDrag={() => {
+              isTouchingRef.current = true;
+              clearAutoScrollTimer();
+            }}
+            onScrollEndDrag={() => {
+              isTouchingRef.current = false;
+            }}
             onMomentumScrollEnd={(e) => {
+              isTouchingRef.current = false;
               const offset = e.nativeEvent.contentOffset.x;
               const idx = Math.round(offset / cardWidth);
               if (idx >= 0 && idx < collections.length) {
+                shelfOffsetRef.current = 0;
+                hasInteractedWithShelfRef.current = false;
                 setActiveCollectionIdx(idx);
+                scheduleNextAutoScroll(8000);
               }
             }}
           >
@@ -137,17 +217,11 @@ export default function FeaturedCollectionsSection({
             {collections.map((coll, idx) => (
               <TouchableOpacity
                 key={`dot-${coll._id || coll.slug || idx}`}
-                onPress={() => {
-                  collectionScrollRef.current?.scrollTo({
-                    x: idx * cardWidth,
-                    animated: true,
-                  });
-                  setActiveCollectionIdx(idx);
-                }}
+                onPress={() => handleSelectCollection(idx)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 style={[
                   styles.carouselDot,
-                  idx === activeCollectionIdx && [
+                  idx === safeActiveIdx && [
                     styles.carouselDotActive,
                     { backgroundColor: theme.primary },
                   ],
@@ -163,17 +237,11 @@ export default function FeaturedCollectionsSection({
             contentContainerStyle={styles.collectionTabsContainer}
           >
             {collections.map((coll, idx) => {
-              const isSelected = idx === activeCollectionIdx;
+              const isSelected = idx === safeActiveIdx;
               return (
                 <TouchableOpacity
                   key={`coll-tab-${coll._id || coll.slug || idx}`}
-                  onPress={() => {
-                    collectionScrollRef.current?.scrollTo({
-                      x: idx * cardWidth,
-                      animated: true,
-                    });
-                    setActiveCollectionIdx(idx);
-                  }}
+                  onPress={() => handleSelectCollection(idx)}
                   style={[
                     styles.collectionTabChip,
                     isSelected && [
@@ -251,7 +319,12 @@ export default function FeaturedCollectionsSection({
 
       {/* Horizontal Product Shelf for the active collection */}
       {activeColl?.products && activeColl.products.length > 0 && (
-        <View style={styles.shelfWrapper}>
+        <View
+          style={styles.shelfWrapper}
+          onTouchStart={handleShelfInteractionStart}
+          onTouchEnd={() => handleShelfInteractionEnd()}
+          onTouchCancel={() => handleShelfInteractionEnd()}
+        >
           <View style={styles.shelfHeaderRow}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={styles.shelfTitle}>{activeColl.name} Highlights</Text>
@@ -271,6 +344,7 @@ export default function FeaturedCollectionsSection({
 
           {/* FlatList of Products */}
           <FlatList
+            key={`collection-products-${activeColl._id || activeColl.slug || safeActiveIdx}`}
             data={activeColl.products}
             horizontal
             nestedScrollEnabled={true}
@@ -281,6 +355,18 @@ export default function FeaturedCollectionsSection({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.horizontalListPadding}
             keyExtractor={(prod: any) => prod._id || prod.styleGroupId || prod.id}
+            scrollEventThrottle={16}
+            onScrollBeginDrag={handleShelfInteractionStart}
+            onScroll={(e) => {
+              shelfOffsetRef.current = e.nativeEvent.contentOffset.x;
+            }}
+            onScrollEndDrag={(e) => {
+              handleShelfInteractionEnd(e.nativeEvent.contentOffset.x);
+            }}
+            onMomentumScrollBegin={handleShelfInteractionStart}
+            onMomentumScrollEnd={(e) => {
+              handleShelfInteractionEnd(e.nativeEvent.contentOffset.x);
+            }}
             renderItem={({ item: prod }) => (
               <View style={{ width: 155, marginRight: 12 }}>
                 <ProductCard

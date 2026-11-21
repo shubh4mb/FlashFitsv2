@@ -191,9 +191,9 @@ function TabsContainer() {
             if (route.name === 'index') {
               iconName = focused ? 'flash' : 'flash-outline';
               label = 'Try & Buy';
-            } else if (route.name === 'flashmart') {
-              iconName = focused ? 'cube' : 'cube-outline';
-              label = 'FlashMart';
+            } else if (route.name === 'wishlist') {
+              iconName = focused ? 'heart' : 'heart-outline';
+              label = 'Wishlist';
             } else if (route.name === 'explore') {
               iconName = focused ? 'compass' : 'compass-outline';
               label = 'Explore';
@@ -221,10 +221,11 @@ function TabsContainer() {
         })}
       >
         <Tabs.Screen name="explore" />
-        <Tabs.Screen name="flashmart" />
+        <Tabs.Screen name="wishlist" />
         <Tabs.Screen name="index" />
         <Tabs.Screen name="stores" />
         <Tabs.Screen name="categories" />
+        <Tabs.Screen name="flashmart" options={{ href: null }} />
       </Tabs>
       <ActiveOrderBanner />
     </View>

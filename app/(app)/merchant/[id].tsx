@@ -1,5 +1,5 @@
 import { fetchMerchantById } from '@/api/merchants';
-import { fetchProductsByMerchant, fetchWarehouseProducts } from '@/api/products';
+import { fetchProductsByMerchant, fetchWarehouseProducts, fetchWarehouseMerchants } from '@/api/products';
 import { getMerchantOffers } from '@/api/offers';
 import { Image } from 'expo-image';
 import ProductCard from '@/components/common/ProductCard';
@@ -8,7 +8,7 @@ import MerchantCouponCarousel from '@/components/common/MerchantCouponCarousel';
 import { GenderThemes, Typography } from '@/constants/theme';
 import { useCart } from '@/context/CartContext';
 import { useCourierCart } from '@/context/CourierCartContext';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -19,6 +19,8 @@ import {
   Animated,
   Dimensions,
   Linking,
+  Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -31,6 +33,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 const { width } = Dimensions.get('window');
+const CARD_WIDTH = (width - 44) / 2;
 
 const INK = '#0B0B0F';
 const MUTED = '#8A8F98';
@@ -42,6 +45,21 @@ const GENDER_ICON_MAP: Record<string, any> = {
   WOMEN: 'female',
   KIDS: 'happy-outline',
 };
+
+const PRICE_RANGES = [
+  { label: 'All Prices', key: null },
+  { label: 'Under ₹999', key: 'under_999' },
+  { label: '₹1,000 - ₹1,999', key: '1000_1999' },
+  { label: '₹2,000 - ₹2,999', key: '2000_2999' },
+  { label: 'Above ₹3,000', key: 'above_3000' },
+];
+
+const SORT_OPTIONS = [
+  { label: 'Recommended & Prioritized', key: 'relevance' },
+  { label: 'Price: Low to High', key: 'price_low_high' },
+  { label: 'Price: High to Low', key: 'price_high_low' },
+  { label: 'Customer Rating', key: 'rating' },
+];
 
 export default function MerchantDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -58,11 +76,21 @@ export default function MerchantDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [merchant, setMerchant] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
+  const [whMerchants, setWhMerchants] = useState<any[]>([]);
   const [merchantOffers, setMerchantOffers] = useState<any[]>([]);
   const [localSelectedGender, setLocalSelectedGender] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const { cart } = useCart();
   const { courierCart } = useCourierCart();
+
+  // Multi-brand Filter & Sort State
+  const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
+  const [selectedBrandName, setSelectedBrandName] = useState<string | null>(null);
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('All Items');
+  const [selectedPriceRange, setSelectedPriceRange] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<string>('relevance');
+  const [isSortModalVisible, setIsSortModalVisible] = useState(false);
+  const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
 
   const instantCartCount = cart?.merchantCarts?.length || 0;
   const courierCartCount = courierCart?.items?.length || 0;
@@ -70,7 +98,7 @@ export default function MerchantDetailScreen() {
 
   const scrollY = React.useRef(new Animated.Value(0)).current;
 
-  // Header fades in as the hero scrolls away
+  // Header fades in as hero scrolls away
   const headerOpacity = scrollY.interpolate({
     inputRange: [120, 200],
     outputRange: [0, 1],
@@ -82,32 +110,34 @@ export default function MerchantDetailScreen() {
     extrapolate: 'clamp',
   });
 
+  const isWarehouseParam = isWarehouse === 'true';
+  const nameLower = (shopName || '').toLowerCase();
+  const idLower = (id || '').toLowerCase();
+  const isWarehouseCard =
+    isWarehouseParam ||
+    id === 'flashmart' ||
+    id === 'ff-warehouse-hub' ||
+    id === 'warehouse' ||
+    idLower.includes('warehouse') ||
+    nameLower.includes('warehouse') ||
+    nameLower.includes('flashfit mart') ||
+    nameLower.includes('flashfits mart') ||
+    nameLower.includes('kaloor');
+
+  const resolvedShopName = shopName || (isWarehouseCard ? 'FlashFits Warehouse Hub' : 'Store');
+
   const fetchData = async () => {
     try {
       setLoading(true);
       const lat = selectedAddress?.location?.coordinates?.[1] ?? userLocation?.latitude ?? DEFAULT_FALLBACK_COORDS.latitude;
       const lng = selectedAddress?.location?.coordinates?.[0] ?? userLocation?.longitude ?? DEFAULT_FALLBACK_COORDS.longitude;
 
-      const isWarehouseParam = isWarehouse === 'true';
-      const nameLower = (shopName || '').toLowerCase();
-      const idLower = (id || '').toLowerCase();
-      const isWarehouseCard =
-        isWarehouseParam ||
-        id === 'flashmart' ||
-        id === 'ff-warehouse-hub' ||
-        id === 'warehouse' ||
-        idLower.includes('warehouse') ||
-        nameLower.includes('warehouse') ||
-        nameLower.includes('flashfit mart') ||
-        nameLower.includes('flashfits mart') ||
-        nameLower.includes('kaloor');
-
-      const resolvedShopName = shopName || (isWarehouseCard ? 'FlashFits Warehouse Hub' : 'Store');
-
       const defaultWarehouseMerchant = {
         _id: id || 'ff-warehouse-hub',
         shopName: resolvedShopName,
         isWarehouse: true,
+        isMultiBrand: true,
+        storeType: 'warehouse',
         isOnline: true,
         isNearby: true,
         isZoneLive: true,
@@ -118,10 +148,11 @@ export default function MerchantDetailScreen() {
         address: { city: 'FlashFits Hub', area: resolvedShopName },
       };
 
-      const [mRes, pRes, oRes] = await Promise.all([
+      const [mRes, pRes, oRes, whMerchantsRes] = await Promise.all([
         fetchMerchantById(id as string, lat, lng).catch(() => null),
         fetchProductsByMerchant(id as string, lat, lng).catch(() => null),
         getMerchantOffers(id as string).catch(() => []),
+        isWarehouseCard ? fetchWarehouseMerchants(lat, lng).catch(() => null) : Promise.resolve(null),
       ]);
 
       let merchantData = mRes?.merchant || mRes?.data?.merchant;
@@ -141,6 +172,8 @@ export default function MerchantDetailScreen() {
       } else {
         if (isWhStore) {
           merchantData.isWarehouse = true;
+          merchantData.isMultiBrand = true;
+          merchantData.storeType = 'warehouse';
           merchantData.fulfillmentType = 'warehouse';
           if (!merchantData.warehouseName) {
             merchantData.warehouseName = resolvedShopName;
@@ -160,6 +193,9 @@ export default function MerchantDetailScreen() {
 
       setProducts(rawProducts);
       setMerchantOffers(oRes || []);
+
+      const whList = whMerchantsRes?.merchants || whMerchantsRes?.data?.merchants || [];
+      setWhMerchants(whList);
     } catch (error) {
       console.error('Error fetching merchant details or products:', error);
     } finally {
@@ -173,6 +209,18 @@ export default function MerchantDetailScreen() {
     await fetchData();
   };
 
+  const isWhStore = useMemo(() => {
+    return (
+      isWarehouseCard ||
+      !!merchant?.isWarehouse ||
+      merchant?.fulfillmentType === 'warehouse' ||
+      merchant?.storeType === 'warehouse' ||
+      merchant?.shopName?.toLowerCase().includes('warehouse') ||
+      merchant?.shopName?.toLowerCase().includes('kaloor')
+    );
+  }, [isWarehouseCard, merchant]);
+
+  // Distance information
   const distanceInfo = useMemo(() => {
     if (!hasLocation || !merchant || merchant.distanceKm === undefined) {
       return { km: null, mins: null, isNearby: false };
@@ -188,6 +236,72 @@ export default function MerchantDetailScreen() {
     if (!id) return;
     fetchData();
   }, [id, selectedAddress, userLocation, locationPermission]);
+
+  // Extract available brands
+  const availableBrands = useMemo(() => {
+    const brandsMap = new Map<string, { id: string; name: string; logo?: string }>();
+
+    // 1. If warehouse merchants list is available
+    if (whMerchants && whMerchants.length > 0) {
+      whMerchants.forEach((m: any) => {
+        const name = (m.shopName || m.name || '').trim();
+        const id = String(m._id || m.id || name);
+        if (
+          name &&
+          !name.toLowerCase().includes('warehouse') &&
+          !name.toLowerCase().includes('kaloor') &&
+          !name.toLowerCase().includes('hub')
+        ) {
+          // Key by lower-cased name to ensure unique brand names
+          const normKey = name.toLowerCase();
+          if (!brandsMap.has(normKey)) {
+            brandsMap.set(normKey, {
+              id: id,
+              name: name,
+              logo: m.logo?.url,
+            });
+          }
+        }
+      });
+    }
+
+    // 2. Extract from products
+    (products || []).forEach((p: any) => {
+      const bId = p.brandId?._id || p.brandId;
+      const bName = (p.brandId?.name || p.brand || p.brandName || '').trim();
+      if (bName && typeof bName === 'string') {
+        const normKey = bName.toLowerCase();
+        if (!brandsMap.has(normKey)) {
+          brandsMap.set(normKey, { id: String(bId || normKey), name: bName, logo: p.brandId?.logo?.url });
+        }
+      } else if (p.sourceMerchantId?.shopName || p.merchantId?.shopName) {
+        const sName = (p.sourceMerchantId?.shopName || p.merchantId?.shopName || '').trim();
+        const sId = p.sourceMerchantId?._id || p.merchantId?._id || sName;
+        if (
+          sName &&
+          !sName.toLowerCase().includes('warehouse') &&
+          !sName.toLowerCase().includes('kaloor') &&
+          !sName.toLowerCase().includes('flashfits hub')
+        ) {
+          const normKey = sName.toLowerCase();
+          if (!brandsMap.has(normKey)) {
+            brandsMap.set(normKey, { id: String(sId), name: sName });
+          }
+        }
+      }
+    });
+
+    return Array.from(brandsMap.values());
+  }, [whMerchants, products]);
+
+  // Determines if this merchant should use the rich Multi-Brand / FlashMart layout
+  // Only Flashfits Kaloor / Warehouse or merchants explicitly flagged as multi-brand will use it.
+  // All existing regular merchants remain strictly single-brand boutiques.
+  const isMultiBrand = useMemo(() => {
+    if (isWhStore) return true;
+    if (merchant?.isMultiBrand === true || merchant?.storeType === 'multi_brand') return true;
+    return false;
+  }, [isWhStore, merchant]);
 
   const isProductInGender = (p: any, targetGender: string) => {
     if (!targetGender) return true;
@@ -209,7 +323,6 @@ export default function MerchantDetailScreen() {
       .map((g: string) => g.toUpperCase())
       .filter((g: string) => ['MEN', 'WOMEN', 'KIDS'].includes(g));
 
-    // Also collect valid genders present on loaded products
     const productGenders = new Set<string>();
     (products || []).forEach((p: any) => {
       const pGenders = Array.isArray(p.gender)
@@ -232,7 +345,6 @@ export default function MerchantDetailScreen() {
     const order = ['MEN', 'WOMEN', 'KIDS'];
     const sorted = candidates.sort((a, b) => order.indexOf(a) - order.indexOf(b));
 
-    // If products have loaded, strictly only keep genders that have at least one product
     if (products && products.length > 0) {
       return sorted.filter((gender: string) =>
         products.some((p: any) => isProductInGender(p, gender))
@@ -260,6 +372,109 @@ export default function MerchantDetailScreen() {
     return products.filter((p: any) => isProductInGender(p, localSelectedGender));
   }, [products, localSelectedGender]);
 
+  // Extract Category Tags for Filter Modal & Bar
+  const categoryTags = useMemo(() => {
+    const cats = new Set<string>();
+    (filteredProducts || []).forEach((p: any) => {
+      const cName = p.subCategoryId?.name || p.subCategory || p.category?.name || p.category;
+      if (cName && typeof cName === 'string') {
+        cats.add(cName.trim());
+      }
+    });
+    return ['All Items', ...Array.from(cats).slice(0, 10)];
+  }, [filteredProducts]);
+
+  const getProductPrice = (p: any) => {
+    if (p.price !== undefined && p.price !== null) return Number(p.price);
+    if (p.discountPrice !== undefined && p.discountPrice !== null) return Number(p.discountPrice);
+    if (p.variants?.[0]?.price !== undefined) return Number(p.variants[0].price);
+    if (p.minPrice !== undefined) return Number(p.minPrice);
+    return 0;
+  };
+
+  // Active filter count
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (selectedBrandId) count++;
+    if (activeCategoryFilter !== 'All Items') count++;
+    if (selectedPriceRange) count++;
+    if (sortBy !== 'relevance') count++;
+    return count;
+  }, [selectedBrandId, activeCategoryFilter, selectedPriceRange, sortBy]);
+
+  const handleClearAllFilters = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedBrandId(null);
+    setSelectedBrandName(null);
+    setActiveCategoryFilter('All Items');
+    setSelectedPriceRange(null);
+    setSortBy('relevance');
+  };
+
+  // Processed, Filtered & Sorted Products for Multi-Brand view
+  const processedProducts = useMemo(() => {
+    let list = [...filteredProducts];
+
+    // 1. Filter by Brand
+    if (selectedBrandId) {
+      list = list.filter((p: any) => {
+        const bId = String(p.brandId?._id || p.brandId || '');
+        const mId = String(p.merchantId?._id || p.merchantId || p.sourceMerchantId?._id || p.sourceMerchantId || '');
+        const bName = String(p.brandId?.name || p.brand || p.brandName || '').toLowerCase();
+        const targetName = (selectedBrandName || '').toLowerCase();
+        return bId === selectedBrandId || mId === selectedBrandId || (targetName && bName === targetName);
+      });
+    }
+
+    // 2. Filter by Category
+    if (activeCategoryFilter !== 'All Items') {
+      const searchLower = activeCategoryFilter.toLowerCase();
+      list = list.filter((item) => {
+        const title = (item.title || item.name || '').toLowerCase();
+        const catName = (item.category?.name || item.category || '').toLowerCase();
+        const subCat = (item.subCategory || item.subCategoryId?.name || '').toLowerCase();
+        return title.includes(searchLower) || catName.includes(searchLower) || subCat.includes(searchLower);
+      });
+    }
+
+    // 3. Filter by Price Range
+    if (selectedPriceRange) {
+      list = list.filter((item) => {
+        const price = getProductPrice(item);
+        if (selectedPriceRange === 'under_999') return price < 1000;
+        if (selectedPriceRange === '1000_1999') return price >= 1000 && price <= 1999;
+        if (selectedPriceRange === '2000_2999') return price >= 2000 && price <= 2999;
+        if (selectedPriceRange === 'above_3000') return price >= 3000;
+        return true;
+      });
+    }
+
+    // 4. Sorting
+    if (sortBy === 'price_low_high') {
+      list.sort((a, b) => getProductPrice(a) - getProductPrice(b));
+    } else if (sortBy === 'price_high_low') {
+      list.sort((a, b) => getProductPrice(b) - getProductPrice(a));
+    } else if (sortBy === 'rating') {
+      list.sort((a, b) => (Number(b.ratings || b.rating) || 0) - (Number(a.ratings || a.rating) || 0));
+    }
+
+    return list.map((item) => ({
+      ...item,
+      isWarehouseListing: isWhStore || item.isWarehouseListing || item.source === 'warehouse',
+      source: isWhStore ? 'warehouse' : (item.source || 'shop'),
+    }));
+  }, [filteredProducts, selectedBrandId, selectedBrandName, activeCategoryFilter, selectedPriceRange, sortBy, isWhStore]);
+
+  // Featured Bestsellers (top 6 items)
+  const featuredProducts = useMemo(() => {
+    return filteredProducts.slice(0, 6).map((item) => ({
+      ...item,
+      isWarehouseListing: isWhStore || item.isWarehouseListing,
+      source: isWhStore ? 'warehouse' : (item.source || 'shop'),
+    }));
+  }, [filteredProducts, isWhStore]);
+
+  // Grouped products for Single-Brand Boutique view
   const groupedProducts = useMemo(() => {
     const rawGroups = filteredProducts.reduce((acc: any, p: any) => {
       const subCatId = (p.subCategoryId?._id || (typeof p.subCategoryId === 'string' ? p.subCategoryId : null)) || 'others';
@@ -272,7 +487,6 @@ export default function MerchantDetailScreen() {
       return acc;
     }, {});
 
-    // Sort categories with the most products first
     return Object.values(rawGroups).sort((a: any, b: any) => {
       const countDiff = (b.products?.length || 0) - (a.products?.length || 0);
       if (countDiff !== 0) return countDiff;
@@ -308,6 +522,245 @@ export default function MerchantDetailScreen() {
     });
   };
 
+  // ── Render Sort Modal ──
+  const renderSortModal = () => (
+    <Modal
+      visible={isSortModalVisible}
+      transparent
+      animationType="slide"
+      onRequestClose={() => setIsSortModalVisible(false)}
+    >
+      <TouchableOpacity
+        style={styles.modalOverlay}
+        activeOpacity={1}
+        onPress={() => setIsSortModalVisible(false)}
+      >
+        <View style={styles.modalContent} onStartShouldSetResponder={() => true}>
+          <View style={styles.modalHandle} />
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Sort By</Text>
+            <TouchableOpacity onPress={() => setIsSortModalVisible(false)}>
+              <Ionicons name="close" size={22} color="#0F172A" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ paddingBottom: 24 }}>
+            {SORT_OPTIONS.map((opt) => {
+              const isSelected = sortBy === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={styles.sortOption}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setSortBy(opt.key);
+                    setIsSortModalVisible(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.sortOptionText,
+                      isSelected && { color: '#0F172A', fontFamily: Typography.fontFamily.bold },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                  {isSelected && <Ionicons name="checkmark-circle" size={20} color="#0F172A" />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      </TouchableOpacity>
+    </Modal>
+  );
+
+  // ── Render Filter Modal ──
+  const renderFilterModal = () => (
+    <Modal
+      visible={isFilterModalVisible}
+      transparent
+      animationType="slide"
+      onRequestClose={() => setIsFilterModalVisible(false)}
+    >
+      <TouchableOpacity
+        style={styles.modalOverlay}
+        activeOpacity={1}
+        onPress={() => setIsFilterModalVisible(false)}
+      >
+        <View style={[styles.modalContent, { maxHeight: '82%' }]} onStartShouldSetResponder={() => true}>
+          <View style={styles.modalHandle} />
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Filter Products</Text>
+            <TouchableOpacity onPress={() => setIsFilterModalVisible(false)}>
+              <Ionicons name="close" size={22} color="#0F172A" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={styles.modalFilterScroll} showsVerticalScrollIndicator={false}>
+            {/* 1. Brands Filter */}
+            {availableBrands.length > 0 && (
+              <>
+                <Text style={styles.filterSectionHeading}>Brands Available</Text>
+                <View style={styles.filterTagsWrap}>
+                  <TouchableOpacity
+                    style={[styles.filterChip, !selectedBrandId && styles.filterChipActive]}
+                    onPress={() => {
+                      setSelectedBrandId(null);
+                      setSelectedBrandName(null);
+                    }}
+                  >
+                    <Text style={[styles.filterChipText, !selectedBrandId && styles.filterChipTextActive]}>
+                      All Brands
+                    </Text>
+                  </TouchableOpacity>
+                  {availableBrands.map((b) => {
+                    const isSelected = selectedBrandId === b.id;
+                    return (
+                      <TouchableOpacity
+                        key={b.id}
+                        style={[styles.filterChip, isSelected && styles.filterChipActive]}
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          setSelectedBrandId(isSelected ? null : b.id);
+                          setSelectedBrandName(isSelected ? null : b.name);
+                        }}
+                      >
+                        <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
+                          {b.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+
+            {/* 2. Category Filter */}
+            <Text style={[styles.filterSectionHeading, { marginTop: 20 }]}>Categories</Text>
+            <View style={styles.filterTagsWrap}>
+              {categoryTags.map((cat) => {
+                const isSelected = activeCategoryFilter === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.filterChip, isSelected && styles.filterChipActive]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setActiveCategoryFilter(cat);
+                    }}
+                  >
+                    <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* 3. Price Range Filter */}
+            <Text style={[styles.filterSectionHeading, { marginTop: 20 }]}>Price Range</Text>
+            <View style={styles.filterTagsWrap}>
+              {PRICE_RANGES.map((pr) => {
+                const isSelected = selectedPriceRange === pr.key;
+                return (
+                  <TouchableOpacity
+                    key={pr.label}
+                    style={[styles.filterChip, isSelected && styles.filterChipActive]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setSelectedPriceRange(pr.key);
+                    }}
+                  >
+                    <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
+                      {pr.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={{ height: 20 }} />
+          </ScrollView>
+
+          {/* Modal Footer */}
+          <View style={styles.modalFooter}>
+            <TouchableOpacity
+              style={styles.modalResetBtn}
+              onPress={handleClearAllFilters}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.modalResetBtnText}>Clear All</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.modalApplyBtn}
+              onPress={() => setIsFilterModalVisible(false)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.modalApplyBtnText}>
+                Apply ({processedProducts.length} Items)
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </TouchableOpacity>
+    </Modal>
+  );
+
+  // ── Render Multi-Brand Filter Bar ──
+  const renderFilterBar = () => (
+    <View style={styles.filterBar}>
+      <TouchableOpacity
+        style={styles.filterBarButton}
+        onPress={() => setIsSortModalVisible(true)}
+        activeOpacity={0.7}
+      >
+        <MaterialCommunityIcons name="sort-variant" size={17} color="#0F172A" />
+        <Text style={styles.filterBarButtonText} numberOfLines={1}>
+          {sortBy === 'price_low_high'
+            ? 'Price: Low-High'
+            : sortBy === 'price_high_low'
+            ? 'Price: High-Low'
+            : sortBy === 'rating'
+            ? 'Top Rated'
+            : 'Sort'}
+        </Text>
+      </TouchableOpacity>
+
+      <View style={styles.filterDivider} />
+
+      <TouchableOpacity
+        style={styles.filterBarButton}
+        onPress={() => setIsFilterModalVisible(true)}
+        activeOpacity={0.7}
+      >
+        <Ionicons name="options-outline" size={16} color="#0F172A" />
+        <Text style={styles.filterBarButtonText}>Filter</Text>
+        {activeFilterCount > 0 && (
+          <View style={styles.filterBadge}>
+            <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+
+      {activeFilterCount > 0 && (
+        <>
+          <View style={styles.filterDivider} />
+          <TouchableOpacity
+            style={styles.clearBarButton}
+            onPress={handleClearAllFilters}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="close-circle" size={15} color="#DC2626" />
+            <Text style={styles.clearBarButtonText}>Clear</Text>
+          </TouchableOpacity>
+        </>
+      )}
+    </View>
+  );
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -327,7 +780,7 @@ export default function MerchantDetailScreen() {
     );
   }
 
-  const ratingValue = merchant?.rating || '4.4';
+  const ratingValue = merchant?.rating || '4.9';
   const reviewCount = merchant?.reviewCount ? `${merchant.reviewCount}+` : '3.8K+';
   const categoryCount = groupedProducts.length;
 
@@ -349,7 +802,11 @@ export default function MerchantDetailScreen() {
           <Ionicons name="chevron-back" size={19} color={INK} />
         </TouchableOpacity>
         <View style={styles.topRightActions}>
-          <TouchableOpacity style={styles.iconBtn} activeOpacity={0.75}>
+          <TouchableOpacity
+            style={styles.iconBtn}
+            activeOpacity={0.75}
+            onPress={() => router.push('/search' as any)}
+          >
             <Ionicons name="search-outline" size={17} color={INK} />
           </TouchableOpacity>
           <TouchableOpacity
@@ -374,6 +831,7 @@ export default function MerchantDetailScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         scrollEventThrottle={16}
+        stickyHeaderIndices={isMultiBrand ? [1] : undefined}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
           { useNativeDriver: true }
@@ -382,8 +840,12 @@ export default function MerchantDetailScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={MUTED} />
         }
       >
-        {/* Hero */}
-        <View style={styles.heroContainer}>
+        {/* ══════════════════════════════════════════════════════════
+            INDEX 0: TOP PRE-FILTER CONTENT (Hero, Identity, Offers, Brands)
+           ══════════════════════════════════════════════════════════ */}
+        <View>
+          {/* Hero Banner */}
+          <View style={styles.heroContainer}>
           <Animated.View style={[styles.heroFill, { transform: [{ scale: heroScale }] }]}>
             {merchant.backgroundImage?.url || merchant.logo?.url ? (
               <Image
@@ -411,7 +873,7 @@ export default function MerchantDetailScreen() {
           />
         </View>
 
-        {/* Identity block — no card, just breathing room */}
+        {/* Identity block */}
         <View style={styles.identity}>
           <View style={styles.logoRow}>
             <View style={styles.logoWrapper}>
@@ -420,7 +882,7 @@ export default function MerchantDetailScreen() {
               ) : (
                 <View style={styles.logoFallback}>
                   <Ionicons
-                    name={merchant?.isWarehouse ? 'flash' : 'storefront-outline'}
+                    name={isWhStore ? 'flash' : isMultiBrand ? 'sparkles' : 'storefront-outline'}
                     size={20}
                     color={INK}
                   />
@@ -428,10 +890,19 @@ export default function MerchantDetailScreen() {
               )}
             </View>
 
-            {merchant?.fulfillmentType === 'warehouse' || merchant?.isWarehouse ? (
+            {isWhStore ? (
               <View style={[styles.livePill, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
                 <Ionicons name="flash" size={10} color="#059669" style={{ marginRight: 3 }} />
-                <Text style={[styles.liveText, { color: '#059669', fontFamily: Typography.fontFamily.bold }]}>WAREHOUSE BRAND</Text>
+                <Text style={[styles.liveText, { color: '#059669', fontFamily: Typography.fontFamily.bold }]}>
+                  FLASHFITS HUB
+                </Text>
+              </View>
+            ) : isMultiBrand ? (
+              <View style={[styles.livePill, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
+                <Ionicons name="sparkles" size={10} color="#4F46E5" style={{ marginRight: 3 }} />
+                <Text style={[styles.liveText, { color: '#4F46E5', fontFamily: Typography.fontFamily.bold }]}>
+                  MULTI-BRAND STORE
+                </Text>
               </View>
             ) : merchant.isOnline ? (
               <View style={styles.livePill}>
@@ -448,11 +919,11 @@ export default function MerchantDetailScreen() {
 
           <Text style={styles.storeName} numberOfLines={2}>{merchant.shopName}</Text>
 
-          {merchant?.fulfillmentType === 'warehouse' || merchant?.isWarehouse ? (
+          {isWhStore ? (
             <View style={styles.locationRow}>
               <Ionicons name="cube-outline" size={13} color="#059669" style={{ marginRight: 4 }} />
               <Text style={[styles.locationText, { color: '#059669', fontFamily: Typography.fontFamily.medium }]}>
-                Dispatched from {merchant.warehouseName || 'FlashFits Hub'}{hasLocation && distanceInfo.km ? ` · ${distanceInfo.km} km` : ''}
+                Dispatched from {merchant.warehouseName || resolvedShopName}{hasLocation && distanceInfo.km ? ` · ${distanceInfo.km} km` : ''}
               </Text>
             </View>
           ) : (
@@ -496,7 +967,7 @@ export default function MerchantDetailScreen() {
             <View style={styles.statDivider} />
             <View style={styles.stat}>
               <Text style={styles.statValue}>
-                {hasLocation ? (distanceInfo.isNearby ? 'Try & Buy' : 'Courier') : 'Fashion Store'}
+                {isWhStore ? '30-Min Try' : hasLocation ? (distanceInfo.isNearby ? 'Try & Buy' : 'Courier') : 'Fashion Store'}
               </Text>
               <Text style={styles.statLabel}>
                 {hasLocation ? 'Mode' : 'Type'}
@@ -550,69 +1021,268 @@ export default function MerchantDetailScreen() {
           </View>
         )}
 
-        {/* Catalogue */}
-        {categoryCount > 0 && (
-          <View style={styles.sectionHead}>
-            <Text style={styles.sectionEyebrow}>CATALOGUE</Text>
-            <Text style={styles.sectionCount}>
-              {categoryCount} {categoryCount === 1 ? 'category' : 'categories'}
-            </Text>
-          </View>
-        )}
-
-        {groupedProducts.map((data: any) => (
-          <View key={data.subCatId} style={styles.categoryBlock}>
-            <View style={styles.categoryHeader}>
-              <View style={styles.categoryTitleWrap}>
-                <Text style={styles.categoryName}>{data.name}</Text>
-                <Text style={styles.categoryMeta}>{data.products.length}</Text>
-              </View>
-              <TouchableOpacity
-                activeOpacity={0.6}
-                onPress={() => handleViewAll(data.subCatId, data.name, data.categoryId)}
-                style={styles.viewAllBtn}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={styles.viewAllText}>All</Text>
-                <Ionicons name="chevron-forward" size={12} color={MUTED} />
-              </TouchableOpacity>
+        {/* Brands in Store Horizontal Rail (Multi-Brand Only) */}
+        {isMultiBrand && availableBrands.length > 0 && (
+          <View style={styles.brandsSection}>
+            <View style={styles.brandsSectionHeader}>
+              <Text style={styles.brandsSectionTitle}>
+                {isWhStore ? 'BRANDS IN HUB' : 'BRANDS IN STORE'}
+              </Text>
+              <Text style={styles.brandsSectionCount}>{availableBrands.length} Brands</Text>
             </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              decelerationRate="fast"
-              snapToInterval={158}
-              contentContainerStyle={styles.productListContent}
+              contentContainerStyle={styles.brandsScroll}
             >
-              {data.products.map((p: any) => (
-                <ProductCard
-                  key={p._id || p.id}
-                  product={p}
-                  width={146}
-                  containerStyle={{ marginRight: 12 }}
-                  fromExplore={fromExplore === 'true'}
-                  fromStore={true}
-                  isOnline={merchant?.isOnline}
-                />
-              ))}
+              <TouchableOpacity
+                style={[styles.brandChip, !selectedBrandId && styles.brandChipActive]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedBrandId(null);
+                  setSelectedBrandName(null);
+                }}
+              >
+                <View style={[styles.brandLogoCircle, !selectedBrandId && styles.brandLogoCircleActive]}>
+                  <Ionicons name="apps" size={13} color={!selectedBrandId ? '#FFFFFF' : '#475569'} />
+                </View>
+                <Text style={[styles.brandChipText, !selectedBrandId && styles.brandChipTextActive]}>
+                  All Brands
+                </Text>
+              </TouchableOpacity>
+
+              {availableBrands.map((b) => {
+                const isSelected = selectedBrandId === b.id;
+                const initial = (b.name || 'B').charAt(0).toUpperCase();
+                return (
+                  <TouchableOpacity
+                    key={b.id}
+                    style={[styles.brandChip, isSelected && styles.brandChipActive]}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setSelectedBrandId(isSelected ? null : b.id);
+                      setSelectedBrandName(isSelected ? null : b.name);
+                    }}
+                  >
+                    <View style={[styles.brandLogoCircle, isSelected && styles.brandLogoCircleActive]}>
+                      {b.logo ? (
+                        <Image source={{ uri: b.logo }} style={styles.brandLogoImg} contentFit="cover" />
+                      ) : (
+                        <Text style={[styles.brandLogoInitial, isSelected && styles.brandLogoInitialActive]}>
+                          {initial}
+                        </Text>
+                      )}
+                    </View>
+                    <Text style={[styles.brandChipText, isSelected && styles.brandChipTextActive]}>
+                      {b.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           </View>
-        ))}
+        )}
+        </View>
 
-        {categoryCount === 0 && (
-          <View style={styles.emptyState}>
-            <View style={styles.emptyIcon}>
-              <Ionicons name="bag-outline" size={20} color={MUTED} />
+        {/* ══════════════════════════════════════════════════════════
+            INDEX 1: STICKY FILTER & SORT BAR (Multi-Brand Only)
+            Sticks cleanly under top header during scroll
+           ══════════════════════════════════════════════════════════ */}
+        {isMultiBrand ? (
+          <View style={styles.stickyFilterBarWrap}>
+            {renderFilterBar()}
+          </View>
+        ) : null}
+
+        {/* ══════════════════════════════════════════════════════════
+            INDEX 2: CATALOGUE BODY CONTENT
+           ══════════════════════════════════════════════════════════ */}
+        {isMultiBrand ? (
+          <View style={{ marginTop: 8 }}>
+            {/* 3. Active Brand Filter Banner */}
+            {selectedBrandId && (
+              <View style={styles.activeBrandBanner}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                  <Ionicons name="pricetag-outline" size={14} color="#0F172A" />
+                  <Text style={styles.activeBrandBannerText} numberOfLines={1}>
+                    Showing <Text style={{ fontWeight: '800', color: '#0F172A' }}>{selectedBrandName}</Text>
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setSelectedBrandId(null);
+                    setSelectedBrandName(null);
+                  }}
+                  style={styles.clearBrandChip}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.clearBrandChipText}>Clear</Text>
+                  <Ionicons name="close" size={13} color="#475569" />
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* 4. Top Bestsellers Horizontal Carousel (when no brand filter is active) */}
+            {!selectedBrandId && featuredProducts.length > 0 && (
+              <View style={styles.bestsellerSection}>
+                <View style={styles.bestsellerHeader}>
+                  <View>
+                    <Text style={styles.bestsellerTitle}>
+                      {isWhStore ? '⚡ Hub Bestsellers' : '🔥 Top Picks in Store'}
+                    </Text>
+                    <Text style={styles.bestsellerSubtitle}>
+                      {isWhStore ? 'Ready for instant 30-min doorstep trial' : 'Customer favorites available right now'}
+                    </Text>
+                  </View>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.bestsellerScroll}
+                >
+                  {featuredProducts.map((p, idx) => (
+                    <View key={`feat_${p._id || idx}`} style={{ width: 154 }}>
+                      <ProductCard
+                        product={p}
+                        width={154}
+                        fromExplore={fromExplore === 'true'}
+                        fromStore={true}
+                        isOnline={merchant?.isOnline}
+                        isNearby={p.isInstantBuyable || p.isNearby || isWhStore}
+                      />
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
+            {/* 5. 2-Column Product Grid */}
+            <View style={styles.gridSection}>
+              <View style={styles.gridHeaderRow}>
+                <View>
+                  <Text style={styles.gridTitle}>
+                    {selectedBrandId ? `${selectedBrandName} Products` : isWhStore ? 'All Hub Inventory' : 'All Products'}
+                  </Text>
+                  <Text style={styles.gridSubtitle}>
+                    {processedProducts.length} items available
+                  </Text>
+                </View>
+                <View style={styles.liveStockBadge}>
+                  <View style={styles.liveStockDot} />
+                  <Text style={styles.liveStockText}>LIVE STOCK</Text>
+                </View>
+              </View>
+
+              {processedProducts.length === 0 ? (
+                <View style={styles.emptyGrid}>
+                  <View style={styles.emptyIconCircle}>
+                    <Ionicons name="cube-outline" size={32} color="#94A3B8" />
+                  </View>
+                  <Text style={styles.emptyGridTitle}>No Products Found</Text>
+                  <Text style={styles.emptyGridText}>
+                    No items match the selected filters. Try clearing your filters!
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.emptyClearBtn}
+                    onPress={handleClearAllFilters}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.emptyClearBtnText}>Clear All Filters</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.gridWrap}>
+                  {processedProducts.map((item, index) => (
+                    <View key={item._id || index} style={{ width: CARD_WIDTH, marginBottom: 16 }}>
+                      <ProductCard
+                        product={item}
+                        width={CARD_WIDTH}
+                        fromExplore={fromExplore === 'true'}
+                        fromStore={true}
+                        isOnline={merchant?.isOnline}
+                        isNearby={item.isInstantBuyable || item.isNearby || isWhStore}
+                      />
+                    </View>
+                  ))}
+                </View>
+              )}
             </View>
-            <Text style={styles.emptyTitle}>Nothing here yet</Text>
-            <Text style={styles.emptyText}>
-              {localSelectedGender
-                ? `No products for ${localSelectedGender.toLowerCase()} at this store.`
-                : 'No products currently available at this store.'}
-            </Text>
+          </View>
+        ) : (
+          /* ══════════════════════════════════════════════════════════
+              MODE B: SINGLE-BRAND BOUTIQUE SHELVES CATALOGUE
+             ══════════════════════════════════════════════════════════ */
+          <View style={{ marginTop: 24 }}>
+            {categoryCount > 0 && (
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionEyebrow}>CATALOGUE</Text>
+                <Text style={styles.sectionCount}>
+                  {categoryCount} {categoryCount === 1 ? 'category' : 'categories'}
+                </Text>
+              </View>
+            )}
+
+            {groupedProducts.map((data: any) => (
+              <View key={data.subCatId} style={styles.categoryBlock}>
+                <View style={styles.categoryHeader}>
+                  <View style={styles.categoryTitleWrap}>
+                    <Text style={styles.categoryName}>{data.name}</Text>
+                    <Text style={styles.categoryMeta}>{data.products.length}</Text>
+                  </View>
+                  <TouchableOpacity
+                    activeOpacity={0.6}
+                    onPress={() => handleViewAll(data.subCatId, data.name, data.categoryId)}
+                    style={styles.viewAllBtn}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text style={styles.viewAllText}>All</Text>
+                    <Ionicons name="chevron-forward" size={12} color={MUTED} />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  decelerationRate="normal"
+                  contentContainerStyle={styles.productListContent}
+                >
+                  {data.products.slice(0, 10).map((p: any) => (
+                    <ProductCard
+                      key={p._id || p.id}
+                      product={p}
+                      width={146}
+                      containerStyle={{ marginRight: 12 }}
+                      fromExplore={fromExplore === 'true'}
+                      fromStore={true}
+                      isOnline={merchant?.isOnline}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ))}
+
+            {categoryCount === 0 && (
+              <View style={styles.emptyState}>
+                <View style={styles.emptyIcon}>
+                  <Ionicons name="bag-outline" size={20} color={MUTED} />
+                </View>
+                <Text style={styles.emptyTitle}>Nothing here yet</Text>
+                <Text style={styles.emptyText}>
+                  {localSelectedGender
+                    ? `No products for ${localSelectedGender.toLowerCase()} at this store.`
+                    : 'No products currently available at this store.'}
+                </Text>
+              </View>
+            )}
           </View>
         )}
       </Animated.ScrollView>
+
+      {/* Filter and Sort Modals */}
+      {renderSortModal()}
+      {renderFilterModal()}
     </View>
   );
 }
@@ -670,7 +1340,7 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: '#fff', fontSize: 8, fontFamily: Typography.fontFamily.bold },
 
-  scrollContent: { paddingBottom: 56 },
+  scrollContent: { paddingBottom: 72 },
 
   heroContainer: { height: 300, width: '100%', overflow: 'hidden', backgroundColor: '#15161A' },
   heroFill: { width: '100%', height: '100%' },
@@ -725,7 +1395,7 @@ const styles = StyleSheet.create({
 
   tabRow: {
     flexDirection: 'row',
-    marginTop: 28,
+    marginTop: 24,
     paddingHorizontal: 22,
     gap: 24,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -739,9 +1409,132 @@ const styles = StyleSheet.create({
     height: 1.5, borderRadius: 2, backgroundColor: 'transparent',
   },
 
+  /* ── Multi-Brand & Warehouse Styles ── */
+  stickyFilterBarWrap: {
+    backgroundColor: CANVAS,
+    paddingTop: 6,
+    paddingBottom: 6,
+    zIndex: 10,
+  },
+  brandsSection: { marginTop: 8 },
+  brandsSectionHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
+    paddingHorizontal: 22, marginBottom: 12,
+  },
+  brandsSectionTitle: {
+    fontSize: 10, letterSpacing: 1.4, color: MUTED, fontFamily: Typography.fontFamily.bold,
+  },
+  brandsSectionCount: {
+    fontSize: 11, color: MUTED, fontFamily: Typography.fontFamily.medium,
+  },
+  brandsScroll: { paddingHorizontal: 20, gap: 8, paddingBottom: 4 },
+  brandChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingLeft: 5,
+    paddingRight: 14,
+    paddingVertical: 5,
+    borderRadius: 100,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  brandChipActive: { backgroundColor: '#0F172A', borderColor: '#0F172A' },
+  brandLogoCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  brandLogoCircleActive: { backgroundColor: '#1E293B' },
+  brandLogoImg: { width: '100%', height: '100%' },
+  brandLogoInitial: {
+    fontSize: 11,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#0F172A',
+  },
+  brandLogoInitialActive: { color: '#FFFFFF' },
+  brandChipText: { fontSize: 12, color: '#475569', fontFamily: Typography.fontFamily.medium },
+  brandChipTextActive: { color: '#FFFFFF', fontFamily: Typography.fontFamily.bold },
+
+  filterBar: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#FFFFFF', borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0',
+    paddingVertical: 8, paddingHorizontal: 12,
+    marginHorizontal: 20,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.03, shadowRadius: 4, elevation: 1,
+  },
+  filterBarButton: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+  },
+  filterBarButtonText: {
+    fontSize: 12, color: '#0F172A', fontFamily: Typography.fontFamily.medium,
+  },
+  filterDivider: { width: 1, height: 18, backgroundColor: '#E2E8F0', marginHorizontal: 8 },
+  filterBadge: {
+    width: 17, height: 17, borderRadius: 9, backgroundColor: '#0F172A',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  filterBadgeText: { color: '#fff', fontSize: 9.5, fontWeight: '700' },
+  clearBarButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
+  clearBarButtonText: { fontSize: 11.5, color: '#DC2626', fontFamily: Typography.fontFamily.semiBold },
+
+  activeBrandBanner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#F1F5F9', marginHorizontal: 20, marginTop: 12, paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0',
+  },
+  activeBrandBannerText: { fontSize: 12, color: '#475569', fontFamily: Typography.fontFamily.medium },
+  clearBrandChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#E2E8F0',
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6,
+  },
+  clearBrandChipText: { fontSize: 11, color: '#334155', fontFamily: Typography.fontFamily.semiBold },
+
+  bestsellerSection: { marginTop: 22 },
+  bestsellerHeader: { paddingHorizontal: 22, marginBottom: 12 },
+  bestsellerTitle: { fontSize: 15, color: INK, fontFamily: Typography.fontFamily.semiBold },
+  bestsellerSubtitle: { fontSize: 11, color: MUTED, fontFamily: Typography.fontFamily.medium, marginTop: 2 },
+  bestsellerScroll: { paddingHorizontal: 20, gap: 12, paddingBottom: 6 },
+
+  gridSection: { marginTop: 22, paddingHorizontal: 20 },
+  gridHeaderRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14,
+  },
+  gridTitle: { fontSize: 15, color: INK, fontFamily: Typography.fontFamily.semiBold },
+  gridSubtitle: { fontSize: 11, color: MUTED, fontFamily: Typography.fontFamily.medium, marginTop: 2 },
+  liveStockBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0',
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 100,
+  },
+  liveStockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#059669' },
+  liveStockText: { fontSize: 8.5, color: '#059669', fontFamily: Typography.fontFamily.bold, letterSpacing: 0.5 },
+  gridWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+
+  emptyGrid: {
+    alignItems: 'center', justifyContent: 'center', paddingVertical: 48, paddingHorizontal: 24,
+    backgroundColor: '#F8FAFC', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8,
+  },
+  emptyIconCircle: {
+    width: 60, height: 60, borderRadius: 30, backgroundColor: '#E2E8F0',
+    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
+  },
+  emptyGridTitle: { fontSize: 15, color: INK, fontFamily: Typography.fontFamily.semiBold, marginBottom: 4 },
+  emptyGridText: { fontSize: 12, color: MUTED, textAlign: 'center', fontFamily: Typography.fontFamily.medium, maxWidth: 260 },
+  emptyClearBtn: {
+    marginTop: 14, backgroundColor: '#0F172A', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 100,
+  },
+  emptyClearBtnText: { fontSize: 11.5, color: '#fff', fontFamily: Typography.fontFamily.semiBold },
+
+  /* ── Single-Brand Boutique Styles ── */
   sectionHead: {
     flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
-    paddingHorizontal: 22, marginTop: 30, marginBottom: 18,
+    paddingHorizontal: 22, marginTop: 12, marginBottom: 18,
   },
   sectionEyebrow: { fontSize: 9.5, letterSpacing: 1.4, color: MUTED, fontFamily: Typography.fontFamily.bold },
   sectionCount: { fontSize: 10.5, color: MUTED, fontFamily: Typography.fontFamily.medium },
@@ -766,4 +1559,49 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 13, color: INK, fontFamily: Typography.fontFamily.semiBold },
   emptyText: { fontSize: 11.5, color: MUTED, fontFamily: Typography.fontFamily.medium, textAlign: 'center' },
+
+  /* ── Modals Styles ── */
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24,
+  },
+  modalHandle: {
+    width: 40, height: 4, borderRadius: 2, backgroundColor: '#CBD5E1', alignSelf: 'center', marginBottom: 16,
+  },
+  modalHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18,
+  },
+  modalTitle: { fontSize: 16, color: '#0F172A', fontFamily: Typography.fontFamily.bold },
+  modalFilterScroll: { maxHeight: 380 },
+  sortOption: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#F1F5F9',
+  },
+  sortOptionText: { fontSize: 13.5, color: '#475569', fontFamily: Typography.fontFamily.medium },
+  filterSectionHeading: {
+    fontSize: 11.5, letterSpacing: 0.8, color: '#64748B', fontFamily: Typography.fontFamily.bold, marginBottom: 10,
+  },
+  filterTagsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filterChip: {
+    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 100, backgroundColor: '#F8FAFC',
+    borderWidth: 1, borderColor: '#E2E8F0',
+  },
+  filterChipActive: { backgroundColor: '#0F172A', borderColor: '#0F172A' },
+  filterChipText: { fontSize: 11.5, color: '#475569', fontFamily: Typography.fontFamily.medium },
+  filterChipTextActive: { color: '#FFFFFF', fontFamily: Typography.fontFamily.bold },
+
+  modalFooter: {
+    flexDirection: 'row', gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9', marginTop: 8,
+  },
+  modalResetBtn: {
+    flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: '#F1F5F9', alignItems: 'center',
+  },
+  modalResetBtnText: { fontSize: 13, color: '#475569', fontFamily: Typography.fontFamily.semiBold },
+  modalApplyBtn: {
+    flex: 2, paddingVertical: 13, borderRadius: 12, backgroundColor: '#0F172A', alignItems: 'center',
+  },
+  modalApplyBtnText: { fontSize: 13, color: '#FFFFFF', fontFamily: Typography.fontFamily.bold },
 });

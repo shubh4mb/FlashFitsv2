@@ -37,7 +37,7 @@ const SLIDES = [
         title: 'Style, Delivered.',
         description:
             'Order multiple sizes and styles to your doorstep. No upfront payment—just a tiny delivery fee.',
-        gradient: ['#FFFFFF', '#F8FAFC'] as const,
+        gradient: ['#FFFFFF', '#F0F9FF', '#E0F2FE'] as const,
         accentColor: BrandColors.primary,
     },
     {
@@ -46,7 +46,7 @@ const SLIDES = [
         title: 'Try Before You Buy',
         description:
             'Your room is the fitting room. Our rider brings your picks in 30 minutes for a relaxed home try-on.',
-        gradient: ['#FFFFFF', '#F8FAFC'] as const,
+        gradient: ['#FFFFFF', '#F0F9FF', '#E0F2FE'] as const,
         accentColor: BrandColors.primary,
     },
     {
@@ -55,7 +55,7 @@ const SLIDES = [
         title: 'Keep What Fits',
         description:
             "Found your perfect match? Keep it and pay securely. Smart discounts are applied instantly.",
-        gradient: ['#FFFFFF', '#F8FAFC'] as const,
+        gradient: ['#FFFFFF', '#F0F9FF', '#E0F2FE'] as const,
         accentColor: BrandColors.primary,
     },
     {
@@ -64,7 +64,7 @@ const SLIDES = [
         title: 'Instant Returns',
         description:
             "Not your vibe? Hand it back to the rider right away. Zero return hassle, zero extra cost.",
-        gradient: ['#FFFFFF', '#F8FAFC'] as const,
+        gradient: ['#FFFFFF', '#F0F9FF', '#E0F2FE'] as const,
         accentColor: BrandColors.primary,
     },
 ];
@@ -415,8 +415,8 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
                 ))}
             </View>
 
-            <View style={{ top: Math.max(top, 20) + 12 }} className="absolute left-6 z-10">
-                <Image source={logoSource} style={{ width: 110, height: 28 }} resizeMode="contain" />
+            <View style={{ top: Math.max(top, 20) + 8 }} className="absolute left-6 z-10">
+                <Image source={logoSource} style={{ width: 140, height: 38 }} resizeMode="contain" />
             </View>
 
             {!isLastSlide && (

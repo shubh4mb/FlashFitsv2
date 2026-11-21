@@ -6,17 +6,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
 import {
     Animated,
+    AppState,
     Dimensions,
     Easing,
-    NativeScrollEvent,
-    NativeSyntheticEvent,
+    PanResponder,
     Platform,
-    ScrollView,
     StyleSheet,
     Text,
     TouchableOpacity,
     View,
 } from "react-native";
+import AnimatedReanimated, {
+    useSharedValue,
+    useAnimatedStyle,
+    useFrameCallback,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -185,16 +189,12 @@ export default function MainHeader({
     const [loading, setLoading] = useState(true);
     const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
-    // Category Horizontal Scroll & Smooth Auto-Glide
-    const categoryScrollRef = useRef<ScrollView>(null);
-    const scrollPosRef = useRef(0);
-    const isInteractingRef = useRef(false);
-    const isDraggingRef = useRef(false);
-    const isMomentumRef = useRef(false);
-    const resumeTimeoutRef = useRef<any>(null);
-    const animFrameRef = useRef<number | null>(null);
-    const lastTimestampRef = useRef<number | null>(null);
-    const hasInitialScrolledRef = useRef(false);
+    const PIXELS_PER_SEC = 25; // Gentle, premium glide speed
+
+    const translateX = useSharedValue(0);
+    const isInteracting = useSharedValue(false);
+    const dragStartX = useRef(0);
+    const resumeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const categoryFadeAnim = useRef(new Animated.Value(1)).current;
     const isInitialGenderMount = useRef(true);
 
@@ -214,8 +214,8 @@ export default function MainHeader({
 
     const displayCategories = useMemo(() => {
         if (visibleCategories.length === 0) return [];
-        // Ensure track width is wide enough for seamless infinite scroll (at least 4 sets)
-        const setsNeeded = Math.max(4, Math.ceil((SCREEN_WIDTH * 3) / Math.max(singleSetWidth, 1)));
+        // Ensure track width is wide enough for seamless infinite scroll (at least 5 sets)
+        const setsNeeded = Math.max(5, Math.ceil((SCREEN_WIDTH * 3) / Math.max(singleSetWidth, 1)) + 1);
         const list: any[] = [];
         for (let i = 0; i < setsNeeded; i++) {
             for (let j = 0; j < visibleCategories.length; j++) {
@@ -225,130 +225,75 @@ export default function MainHeader({
         return list;
     }, [visibleCategories, singleSetWidth]);
 
-    const stopAutoGlide = () => {
-        if (animFrameRef.current !== null) {
-            cancelAnimationFrame(animFrameRef.current);
-            animFrameRef.current = null;
+    // Buttery-smooth hardware-accelerated UI worklet (runs directly on native UI thread / GPU at 60/120 FPS)
+    const frameCallback = useFrameCallback((frameInfo) => {
+        'worklet';
+        if (isInteracting.value || singleSetWidth <= 0) return;
+
+        const dt = (frameInfo.timeSincePreviousFrame ?? 16.67) / 1000;
+        const delta = Math.min(dt, 0.05); // Cap at 50ms to prevent jumps if thread paused
+
+        // Moving left-to-right: translateX increases towards 0 (items glide rightwards ➡️)
+        let nextX = translateX.value + PIXELS_PER_SEC * delta;
+
+        // Seamless wrap-around when reaching 0 (resets back by singleSetWidth to maintain infinite glide)
+        if (nextX >= 0) {
+            nextX = nextX - singleSetWidth;
         }
-        lastTimestampRef.current = null;
-    };
 
-    const startAutoGlide = () => {
-        stopAutoGlide();
-        if (singleSetWidth <= 0 || visibleCategories.length === 0) return;
+        translateX.value = nextX;
+    });
 
-        const PIXELS_PER_SEC = 25; // Gentle, premium glide speed
+    const animatedTrackStyle = useAnimatedStyle(() => ({
+        transform: [{ translateX: translateX.value }],
+    }));
 
-        const tick = (now: number) => {
-            if (!lastTimestampRef.current) {
-                lastTimestampRef.current = now;
-            }
-            const delta = Math.min((now - lastTimestampRef.current) / 1000, 0.05); // Cap at 50ms to prevent jumps
-            lastTimestampRef.current = now;
-
-            if (!isInteractingRef.current && singleSetWidth > 0 && !loading) {
-                let nextX = scrollPosRef.current + PIXELS_PER_SEC * delta;
-
-                // Seamless loop wrap-around
-                if (nextX >= singleSetWidth * 2) {
-                    nextX = nextX - singleSetWidth;
-                }
-
-                scrollPosRef.current = nextX;
-                categoryScrollRef.current?.scrollTo({ x: nextX, animated: false });
-            }
-
-            animFrameRef.current = requestAnimationFrame(tick);
-        };
-
-        animFrameRef.current = requestAnimationFrame(tick);
-    };
-
-    const pauseGlide = () => {
-        isInteractingRef.current = true;
-        if (resumeTimeoutRef.current) {
-            clearTimeout(resumeTimeoutRef.current);
-            resumeTimeoutRef.current = null;
+    // Reset initial position whenever singleSetWidth changes
+    useEffect(() => {
+        if (singleSetWidth > 0 && !loading) {
+            translateX.value = -singleSetWidth;
+            frameCallback.setActive(true);
         }
-        lastTimestampRef.current = null;
-    };
+    }, [singleSetWidth, loading]);
 
-    const scheduleResume = (delay = 1800) => {
-        if (resumeTimeoutRef.current) {
-            clearTimeout(resumeTimeoutRef.current);
-        }
-        resumeTimeoutRef.current = setTimeout(() => {
-            if (!isDraggingRef.current && !isMomentumRef.current) {
-                isInteractingRef.current = false;
-                lastTimestampRef.current = null;
-            }
-        }, delay);
-    };
-
-    const normalizeScrollPosition = (currentX: number) => {
-        if (singleSetWidth <= 0) return;
-        // Keep scroll position within a comfortable middle band [singleSetWidth, singleSetWidth * 2]
-        if (currentX >= singleSetWidth * 2) {
-            const normalizedX = currentX - singleSetWidth;
-            scrollPosRef.current = normalizedX;
-            categoryScrollRef.current?.scrollTo({ x: normalizedX, animated: false });
-        } else if (currentX < singleSetWidth * 0.5) {
-            const normalizedX = currentX + singleSetWidth;
-            scrollPosRef.current = normalizedX;
-            categoryScrollRef.current?.scrollTo({ x: normalizedX, animated: false });
-        }
-    };
-
-    const handleTouchStart = () => {
-        pauseGlide();
-    };
-
-    const handleTouchEnd = () => {
-        if (!isDraggingRef.current && !isMomentumRef.current) {
-            scheduleResume(1800);
-        }
-    };
-
-    const handleScrollBeginDrag = () => {
-        isDraggingRef.current = true;
-        pauseGlide();
-    };
-
-    const handleScrollEndDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-        isDraggingRef.current = false;
-        scrollPosRef.current = e.nativeEvent.contentOffset.x;
-        const velocityX = Math.abs(e.nativeEvent.velocity?.x || 0);
-        if (velocityX < 0.1) {
-            normalizeScrollPosition(e.nativeEvent.contentOffset.x);
-            scheduleResume(1800);
-        }
-    };
-
-    const handleMomentumScrollBegin = () => {
-        isMomentumRef.current = true;
-        pauseGlide();
-    };
-
-    const handleMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-        isMomentumRef.current = false;
-        scrollPosRef.current = e.nativeEvent.contentOffset.x;
-        normalizeScrollPosition(e.nativeEvent.contentOffset.x);
-        scheduleResume(1800);
-    };
-
-    const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-        if (isInteractingRef.current) {
-            scrollPosRef.current = e.nativeEvent.contentOffset.x;
-        }
-    };
-
-    const handleContentSizeChange = (contentWidth: number) => {
-        if (!hasInitialScrolledRef.current && singleSetWidth > 0 && contentWidth > singleSetWidth * 2) {
-            hasInitialScrolledRef.current = true;
-            scrollPosRef.current = singleSetWidth;
-            categoryScrollRef.current?.scrollTo({ x: singleSetWidth, animated: false });
-        }
-    };
+    const panResponder = useMemo(
+        () =>
+            PanResponder.create({
+                onStartShouldSetPanResponder: () => false,
+                onStartShouldSetPanResponderCapture: () => false,
+                onMoveShouldSetPanResponder: (_, gestureState) => {
+                    return Math.abs(gestureState.dx) > 8 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy);
+                },
+                onMoveShouldSetPanResponderCapture: (_, gestureState) => {
+                    return Math.abs(gestureState.dx) > 8 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy);
+                },
+                onPanResponderGrant: () => {
+                    isInteracting.value = true;
+                    if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+                    dragStartX.current = translateX.value;
+                },
+                onPanResponderMove: (_, gestureState) => {
+                    if (singleSetWidth <= 0) return;
+                    let newX = dragStartX.current + gestureState.dx;
+                    while (newX > 0) newX -= singleSetWidth;
+                    while (newX < -singleSetWidth) newX += singleSetWidth;
+                    translateX.value = newX;
+                },
+                onPanResponderRelease: () => {
+                    if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+                    resumeTimeoutRef.current = setTimeout(() => {
+                        isInteracting.value = false;
+                    }, 1200);
+                },
+                onPanResponderTerminate: () => {
+                    if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+                    resumeTimeoutRef.current = setTimeout(() => {
+                        isInteracting.value = false;
+                    }, 1200);
+                },
+            }),
+        [singleSetWidth]
+    );
 
     const handleCategoryPress = (cat: any) => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -373,8 +318,6 @@ export default function MainHeader({
                 if (topLevel.length > 0) {
                     setSelectedCategoryId(topLevel[0]._id);
                 }
-                hasInitialScrolledRef.current = false;
-                scrollPosRef.current = 0;
             } catch (error) {
                 console.error("Failed to load categories:", error);
             } finally {
@@ -386,15 +329,20 @@ export default function MainHeader({
         loadCategories();
     }, [refreshKey]);
 
+    // Pause glide when app goes to background, resume when active
     useEffect(() => {
-        if (loading || visibleCategories.length === 0 || singleSetWidth <= 0) return;
-
-        isInteractingRef.current = false;
-        startAutoGlide();
+        const subscription = AppState.addEventListener('change', (nextAppState) => {
+            if (nextAppState === 'active') {
+                if (!loading && visibleCategories.length > 0 && singleSetWidth > 0) {
+                    frameCallback.setActive(true);
+                }
+            } else {
+                frameCallback.setActive(false);
+            }
+        });
 
         return () => {
-            stopAutoGlide();
-            if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+            subscription.remove();
         };
     }, [loading, visibleCategories, singleSetWidth]);
 
@@ -402,36 +350,13 @@ export default function MainHeader({
     useEffect(() => {
         if (isInitialGenderMount.current) {
             isInitialGenderMount.current = false;
-            categoryFadeAnim.setValue(1);
             return;
         }
 
-        pauseGlide();
-        hasInitialScrolledRef.current = false;
-
-        categoryFadeAnim.setValue(0);
-        const animation = Animated.timing(categoryFadeAnim, {
-            toValue: 1,
-            duration: 300,
-            useNativeDriver: true,
-        });
-
-        animation.start(({ finished }) => {
-            if (!finished) {
-                categoryFadeAnim.setValue(1);
-            }
-            if (singleSetWidth > 0) {
-                scrollPosRef.current = singleSetWidth;
-                categoryScrollRef.current?.scrollTo({ x: singleSetWidth, animated: false });
-            }
-            scheduleResume(500);
-        });
-
-        return () => {
-            animation.stop();
-            categoryFadeAnim.setValue(1);
-        };
-    }, [selectedGender]);
+        if (singleSetWidth > 0) {
+            translateX.value = -singleSetWidth;
+        }
+    }, [selectedGender, singleSetWidth]);
 
     // Gradient transition
     const gradientAnim = useRef(new Animated.Value(0)).current;
@@ -573,7 +498,7 @@ export default function MainHeader({
                             activeOpacity={0.7}
                             onPress={() => {
                                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                router.push("/(app)/wishlist" as any);
+                                router.push("/wishlist" as any);
                             }}
                             hitSlop={{ top: 18, bottom: 18, left: 10, right: 10 }}
                         >
@@ -771,12 +696,7 @@ export default function MainHeader({
 
                 {/* ── Category List with Smooth Manual Scroll & Idle Auto-Glide ── */}
                 {!hideCategories && selectedGender !== 'Kids' && (
-                    <Animated.View
-                        style={{
-                            opacity: categoryFadeAnim,
-                            marginTop: 10,
-                        }}
-                    >
+                    <View style={{ marginTop: 10 }}>
                         {loading ? (
                             <View style={styles.skeletonRow}>
                                 {[1, 2, 3, 4, 5].map((i) => (
@@ -787,62 +707,56 @@ export default function MainHeader({
                                 ))}
                             </View>
                         ) : (
-                            <ScrollView
-                                ref={categoryScrollRef}
-                                horizontal
-                                showsHorizontalScrollIndicator={false}
-                                style={styles.categoriesScrollView}
-                                contentContainerStyle={styles.categoriesContainer}
-                                scrollEventThrottle={16}
-                                decelerationRate="normal"
-                                onContentSizeChange={handleContentSizeChange}
-                                onTouchStart={handleTouchStart}
-                                onTouchEnd={handleTouchEnd}
-                                onTouchCancel={handleTouchEnd}
-                                onScrollBeginDrag={handleScrollBeginDrag}
-                                onScrollEndDrag={handleScrollEndDrag}
-                                onMomentumScrollBegin={handleMomentumScrollBegin}
-                                onMomentumScrollEnd={handleMomentumScrollEnd}
-                                onScroll={handleScroll}
+                            <View
+                                style={styles.categoriesWrapper}
+                                {...panResponder.panHandlers}
                             >
-                                {displayCategories.map((cat, idx) => {
-                                    const isActive = selectedCategoryId === cat._id;
-                                    const genderKey = selectedGender.toUpperCase() as 'MEN' | 'WOMEN' | 'KIDS';
-                                    const logoUrl = (cat.logos?.[genderKey]?.url && typeof cat.logos[genderKey].url === 'string' && cat.logos[genderKey].url.trim() !== '')
-                                        ? cat.logos[genderKey].url
-                                        : (cat.logo?.url || cat.image?.url || null);
+                                <AnimatedReanimated.View
+                                    style={[
+                                        styles.categoriesTrack,
+                                        animatedTrackStyle,
+                                    ]}
+                                >
+                                    {displayCategories.map((cat, idx) => {
+                                        const isActive = selectedCategoryId === cat._id;
+                                        const genderKey = selectedGender.toUpperCase() as 'MEN' | 'WOMEN' | 'KIDS';
+                                        const logoUrl = (cat.logos?.[genderKey]?.url && typeof cat.logos[genderKey].url === 'string' && cat.logos[genderKey].url.trim() !== '')
+                                            ? cat.logos[genderKey].url
+                                            : (cat.logo?.url || cat.image?.url || null);
 
-                                    return (
-                                        <TouchableOpacity
-                                            key={`${cat._id}-${cat._repeatIndex || 0}-${idx}`}
-                                            style={styles.categoryItem}
-                                            activeOpacity={0.7}
-                                            onPress={() => handleCategoryPress(cat)}
-                                        >
-                                            <View style={[styles.logoWrapper, isActive && styles.logoWrapperActive]}>
-                                                {logoUrl ? (
-                                                    <Image
-                                                        source={{ uri: logoUrl }}
-                                                        style={styles.categoryLogo}
-                                                        contentFit="contain"
-                                                        cachePolicy="memory-disk"
-                                                        transition={150}
-                                                    />
-                                                ) : (
-                                                    <View style={styles.placeholderLogo}>
-                                                        <Text style={styles.placeholderText}>{cat.name ? cat.name[0] : '?'}</Text>
-                                                    </View>
-                                                )}
-                                            </View>
-                                            <Text style={[styles.categoryName, { color: 'grey' }]} numberOfLines={1}>
-                                                {cat.name}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </ScrollView>
+                                        return (
+                                            <TouchableOpacity
+                                                key={`${cat._id}-${cat._repeatIndex || 0}-${idx}`}
+                                                style={styles.categoryItem}
+                                                activeOpacity={0.9}
+                                                onPress={() => handleCategoryPress(cat)}
+                                            >
+                                                <View style={[styles.logoWrapper, isActive && styles.logoWrapperActive]}>
+                                                    {logoUrl ? (
+                                                        <Image
+                                                            source={{ uri: logoUrl }}
+                                                            style={styles.categoryLogo}
+                                                            contentFit="contain"
+                                                            cachePolicy="memory-disk"
+                                                            priority="high"
+                                                            transition={0}
+                                                        />
+                                                    ) : (
+                                                        <View style={styles.placeholderLogo}>
+                                                            <Text style={styles.placeholderText}>{cat.name ? cat.name[0] : '?'}</Text>
+                                                        </View>
+                                                    )}
+                                                </View>
+                                                <Text style={[styles.categoryName, { color: theme.text || '#FFFFFF' }]} numberOfLines={1}>
+                                                    {cat.name}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </AnimatedReanimated.View>
+                            </View>
                         )}
-                    </Animated.View>
+                    </View>
                 )}
             </LinearGradient>
         </Animated.View>
@@ -1103,14 +1017,15 @@ const styles = StyleSheet.create({
     subGenderTextActive: {
         color: '#FFFFFF',
     },
-    categoriesScrollView: {
+    categoriesWrapper: {
         marginHorizontal: -16,
+        overflow: 'hidden',
     },
-    categoriesContainer: {
-        paddingHorizontal: 16,
-        gap: CATEGORY_GAP,
+    categoriesTrack: {
         flexDirection: 'row',
         alignItems: 'center',
+        paddingLeft: 16,
+        gap: CATEGORY_GAP,
     },
     skeletonRow: {
         flexDirection: 'row',
@@ -1140,6 +1055,7 @@ const styles = StyleSheet.create({
         width: '100%',
         height: '100%',
         zIndex: 2,
+        opacity: 1,
     },
     placeholderLogo: {
         width: '150%',
@@ -1153,13 +1069,13 @@ const styles = StyleSheet.create({
         fontSize: 24,
         fontFamily: Typography.fontFamily.bold,
         color: '#fff',
-        opacity: 0.5,
+        opacity: 0.9,
     },
     categoryName: {
-        fontSize: 8.5,
+        fontSize: 9,
         fontFamily: Typography.fontFamily.serifSemiBold,
         textAlign: 'center',
-        opacity: 0.85,
+        opacity: 1,
         marginBottom: 8,
     },
     categoryNameActive: {

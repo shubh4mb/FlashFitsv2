@@ -35,132 +35,7 @@ import { BrandColors } from "../../constants/theme";
 import { GoogleSignin, statusCodes } from "@react-native-google-signin/google-signin";
 import { GOOGLE_AUTH_CONFIG } from "../../config/auth";
 
-// Safe import of expo-device — native module may not be available in Expo Go or Web
-let Device: { isDevice: boolean; totalMemory?: number } = { isDevice: Platform.OS !== 'web' };
-try {
-  Device = require('expo-device');
-} catch (e) {
-  console.warn('expo-device native module not available, using fallback');
-}
-
-const isLowSpec = !Device.isDevice || (Device.totalMemory ? Device.totalMemory < 3 * 1024 * 1024 * 1024 : false);
-
 const { width, height } = Dimensions.get("window");
-
-// Floating background assets
-const FLOATING_ASSETS_RESOURCES = [
-  require("../../assets/splashScreenAssests/24.png"),
-  require("../../assets/splashScreenAssests/25.png"),
-  require("../../assets/splashScreenAssests/26.png"),
-  require("../../assets/splashScreenAssests/27.png"),
-  require("../../assets/splashScreenAssests/28.png"),
-  require("../../assets/splashScreenAssests/29.png"),
-  require("../../assets/splashScreenAssests/30.png"),
-  require("../../assets/splashScreenAssests/31.png"),
-  require("../../assets/splashScreenAssests/32.png"),
-  require("../../assets/splashScreenAssests/33.png"),
-  require("../../assets/splashScreenAssests/34.png"),
-];
-
-interface MovingAssetProps {
-  source: any;
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-  baseScale: number;
-  isLowSpec?: boolean;
-}
-
-function MovingAsset({ source, minX, maxX, minY, maxY, baseScale, isLowSpec }: MovingAssetProps) {
-  const floatAnimX = useRef(new Animated.Value(0)).current;
-  const floatAnimY = useRef(new Animated.Value(0)).current;
-  const fadeAnim = useRef(new Animated.Value(0.75)).current;
-  const rotateAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(baseScale)).current;
-
-  useEffect(() => {
-    // Fade in
-    Animated.timing(fadeAnim, {
-      toValue: 0.75,
-      duration: 1200,
-      useNativeDriver: true,
-    }).start();
-
-    // Constant non-linear movements (only on high-spec devices)
-    const move = () => {
-      const targetX = minX + Math.random() * (maxX - minX);
-      const targetY = minY + Math.random() * (maxY - minY);
-      const targetRotate = (Math.random() - 0.5) * 60;
-      const targetScale = baseScale * (0.8 + Math.random() * 0.4);
-      const duration = 8000 + Math.random() * 6000;
-
-      Animated.parallel([
-        Animated.timing(floatAnimX, {
-          toValue: targetX,
-          duration,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatAnimY, {
-          toValue: targetY,
-          duration,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(rotateAnim, {
-          toValue: targetRotate,
-          duration,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: targetScale,
-          duration,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]).start(() => move());
-    };
-
-    // Set initial position immediately without transition
-    const startX = minX + Math.random() * (maxX - minX);
-    const startY = minY + Math.random() * (maxY - minY);
-    floatAnimX.setValue(startX);
-    floatAnimY.setValue(startY);
-
-    // Delay start of movement slightly if not low spec
-    if (!isLowSpec) {
-      const timer = setTimeout(move, 200);
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
-  const interpolatedRotate = rotateAnim.interpolate({
-    inputRange: [-180, 180],
-    outputRange: ["-180deg", "180deg"],
-  });
-
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.floatingAsset,
-        {
-          opacity: fadeAnim,
-          transform: [
-            { translateX: floatAnimX },
-            { translateY: floatAnimY },
-            { scale: scaleAnim },
-            { rotate: interpolatedRotate },
-          ],
-        },
-      ]}
-    >
-      <Image source={source} style={styles.floatingAssetImage} resizeMode="contain" />
-    </Animated.View>
-  );
-}
 
 interface PhoneLoginProps {
   returnUrl?: string;
@@ -233,51 +108,6 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
       AppleAuthentication.isAvailableAsync().then(setIsAppleAuthAvailable).catch(() => {});
     }
   }, []);
-
-  const randomAssets = useRef(
-    (() => {
-      const shuffled = [...FLOATING_ASSETS_RESOURCES].sort(() => 0.5 - Math.random());
-      const selected = shuffled.slice(0, isLowSpec ? 2 : 4);
-      return selected.map((source, index) => {
-        let minX = 0;
-        let maxX = 0;
-        let minY = 0;
-        let maxY = 0;
-        const baseScale = 0.45;
-
-        if (index === 0) {
-          minX = -30;
-          maxX = width * 0.35;
-          minY = height * 0.02;
-          maxY = height * 0.18;
-        } else if (index === 1) {
-          minX = width * 0.55;
-          maxX = width - 50;
-          minY = height * 0.02;
-          maxY = height * 0.18;
-        } else if (index === 2) {
-          minX = -30;
-          maxX = width * 0.35;
-          minY = height * 0.78;
-          maxY = height * 0.90;
-        } else {
-          minX = width * 0.55;
-          maxX = width - 50;
-          minY = height * 0.78;
-          maxY = height * 0.90;
-        }
-
-        return {
-          source,
-          minX,
-          maxX,
-          minY,
-          maxY,
-          baseScale,
-        };
-      });
-    })()
-  ).current;
 
   // Google Sign-In setup
   useEffect(() => {
@@ -593,16 +423,11 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
     <View style={styles.centerWrapper}>
       {/* Absolute background */}
       <LinearGradient
-        colors={["#FFFFFF", "#F8FAFC", "#F1F5F9"]}
+        colors={["#FFFFFF", "#F0F9FF", "#E0F2FE"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
         style={[StyleSheet.absoluteFillObject, { zIndex: -2 }]}
       />
-
-      {/* Floating Assets */}
-      <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
-        {randomAssets.map((asset, index) => (
-          <MovingAsset key={index} {...asset} isLowSpec={isLowSpec} />
-        ))}
-      </View>
 
       <KeyboardAvoidingView
         style={{ flex: 1, width: "100%" }}
@@ -1286,21 +1111,6 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
 }
 
 const styles = StyleSheet.create({
-  floatingAsset: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: 100,
-    height: 100,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: -1,
-  },
-  floatingAssetImage: {
-    width: "100%",
-    height: "100%",
-  },
-
   centerWrapper: {
     flex: 1,
     alignItems: "center",
@@ -1337,8 +1147,8 @@ const styles = StyleSheet.create({
   },
 
   /* ── LOGO ── */
-  logoWrapper: { marginBottom: 12, alignItems: "center" },
-  logo: { width: width * 0.52, height: 75 },
+  logoWrapper: { marginBottom: 16, alignItems: "center" },
+  logo: { width: Math.min(width * 0.72, 280), height: 95 },
 
   /* ── CARD ── */
   cardWrapper: { width: "100%", marginBottom: 20 },
@@ -1346,11 +1156,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 28,
     padding: 24,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
     borderWidth: 1,
     borderColor: "#F1F5F9",
   },
@@ -1374,11 +1179,6 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 1,
     borderColor: "rgba(0, 194, 232, 0.4)",
-    shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
   tabButton: {
     flex: 1,
@@ -1511,11 +1311,6 @@ const styles = StyleSheet.create({
   mainBtn: {
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: BrandColors.primary,
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
   },
   mainBtnGradient: {
     flexDirection: "row",
@@ -1614,11 +1409,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 24,
     padding: 24,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
   },
   modalHeader: {
     flexDirection: "row",
@@ -1656,11 +1446,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: "hidden",
     marginTop: 6,
-    shadowColor: BrandColors.primary,
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
   },
   modalActionBtnGradient: {
     paddingVertical: 14,
@@ -1756,11 +1541,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: Platform.OS === "ios" ? 36 : 24,
     maxHeight: height * 0.85,
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: -6 },
-    elevation: 12,
   },
   termsModalHeader: {
     flexDirection: "row",
@@ -1871,11 +1651,6 @@ const styles = StyleSheet.create({
   modalAcceptBtn: {
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: BrandColors.primary,
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
   },
   modalAcceptBtnGradient: {
     flexDirection: "row",

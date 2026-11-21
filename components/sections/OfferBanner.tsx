@@ -54,6 +54,7 @@ export default function OfferBanner() {
         horizontal
         pagingEnabled={false}
         snapToInterval={CARD_WIDTH + 12}
+        disableIntervalMomentum={true}
         decelerationRate="fast"
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}

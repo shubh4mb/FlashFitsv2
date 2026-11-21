@@ -100,6 +100,7 @@ export default function MerchantCouponCarousel({
         horizontal
         showsHorizontalScrollIndicator={false}
         snapToInterval={CARD_WIDTH + 12}
+        disableIntervalMomentum={true}
         decelerationRate="fast"
         onScroll={handleScroll}
         onScrollBeginDrag={handleScrollBeginDrag}

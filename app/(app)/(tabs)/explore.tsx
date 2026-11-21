@@ -7,14 +7,13 @@ import ProductCard from '@/components/common/ProductCard';
 import CompactStoreCard from '@/components/common/CompactStoreCard';
 import MainHeader from '@/components/layout/MainHeader';
 import KidsComingSoonSection from '@/components/sections/KidsComingSoonSection';
+import FeaturedCollectionsSection from '@/components/sections/FeaturedCollectionsSection';
 import SlimFreeDeliveryBanner from '@/components/common/SlimFreeDeliveryBanner';
 import { GenderThemes, Typography } from '@/constants/theme';
 import { useAddress, distanceInMeters, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
 import { useGender } from '@/context/GenderContext';
 import { Product } from '@/utils/recentlyViewed';
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -31,7 +30,6 @@ import {
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH - 34) / 2; // 2-column grid with reduced padding (12 left + 12 right + 10 gap)
-const COLLECTION_CARD_WIDTH = SCREEN_WIDTH - 24;
 
 interface Merchant {
   _id: string;
@@ -70,8 +68,6 @@ export default function ExploreScreen() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [collections, setCollections] = useState<any[]>([]);
-  const [activeCollectionIdx, setActiveCollectionIdx] = useState(0);
-  const collectionScrollRef = React.useRef<ScrollView>(null);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -160,19 +156,6 @@ export default function ExploreScreen() {
   useEffect(() => {
     loadData(1, false);
   }, [loadData, refreshKey]);
-
-  // Auto-scroll collection carousel when multiple collections exist
-  useEffect(() => {
-    if (collections.length <= 1) return;
-    const timer = setInterval(() => {
-      setActiveCollectionIdx((prev) => {
-        const next = (prev + 1) % collections.length;
-        collectionScrollRef.current?.scrollTo({ x: next * COLLECTION_CARD_WIDTH, animated: true });
-        return next;
-      });
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [collections.length]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -278,224 +261,10 @@ export default function ExploreScreen() {
                 </View>
               </View>
 
-              {/* ── Featured Collections Section (Carousel) ── */}
-              {collections.length > 0 && (() => {
-                const activeColl = collections[activeCollectionIdx] || collections[0];
-                return (
-                  <View style={styles.collectionContainer}>
-                    {collections.length > 1 ? (
-                      <View>
-                        {/* Horizontal Carousel of Hero Cards */}
-                        <ScrollView
-                          ref={collectionScrollRef}
-                          horizontal
-                          pagingEnabled
-                          showsHorizontalScrollIndicator={false}
-                          nestedScrollEnabled={true}
-                          onMomentumScrollEnd={(e) => {
-                            const offset = e.nativeEvent.contentOffset.x;
-                            const idx = Math.round(offset / COLLECTION_CARD_WIDTH);
-                            if (idx >= 0 && idx < collections.length) {
-                              setActiveCollectionIdx(idx);
-                            }
-                          }}
-                        >
-                          {collections.map((coll, idx) => {
-                            const bgImg = coll.heroBanner?.imageUrl || coll.banner?.imageUrl || coll.bannerImage?.url || 'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=1200&q=80';
-                            return (
-                              <TouchableOpacity
-                                key={`collection-card-${coll._id || coll.slug || idx}`}
-                                activeOpacity={0.92}
-                                style={[styles.collectionHeroCard, { width: COLLECTION_CARD_WIDTH }]}
-                                onPress={() => router.push(`/campaign/${coll.slug}` as any)}
-                              >
-                                <Image
-                                  source={{ uri: bgImg }}
-                                  style={StyleSheet.absoluteFillObject}
-                                  contentFit="cover"
-                                  transition={200}
-                                  cachePolicy="memory-disk"
-                                />
-                                <LinearGradient
-                                  colors={['transparent', 'rgba(15, 23, 42, 0.4)', 'rgba(15, 23, 42, 0.92)']}
-                                  locations={[0.1, 0.45, 0.95]}
-                                  style={StyleSheet.absoluteFillObject}
-                                />
-                                <View style={styles.collectionHeroContent}>
-                                  <View style={styles.collectionBadge}>
-                                    <Text style={styles.collectionBadgeText}>{coll.badgeText || '🔥 CURATED DROP'}</Text>
-                                  </View>
-                                  <Text style={styles.collectionHeroTitle} numberOfLines={1}>{coll.name}</Text>
-                                  <Text style={styles.collectionHeroSubtitle} numberOfLines={2}>
-                                    {coll.tagline || coll.description || 'Exclusive curated collection'}
-                                  </Text>
-                                  <View style={styles.collectionActionRow}>
-                                    <View style={styles.collectionActionBtn}>
-                                      <Text style={styles.collectionActionText}>Explore Drop</Text>
-                                      <Ionicons name="arrow-forward" size={13} color="#0F172A" />
-                                    </View>
-                                    {coll.products?.length > 0 && (
-                                      <Text style={styles.collectionProductCount}>
-                                        {coll.products.length}+ Styles
-                                      </Text>
-                                    )}
-                                  </View>
-                                </View>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </ScrollView>
-
-                        {/* Carousel Dot Indicators */}
-                        <View style={styles.carouselDotsRow}>
-                          {collections.map((coll, idx) => (
-                            <TouchableOpacity
-                              key={`dot-${coll._id || coll.slug || idx}`}
-                              onPress={() => {
-                                collectionScrollRef.current?.scrollTo({ x: idx * COLLECTION_CARD_WIDTH, animated: true });
-                                setActiveCollectionIdx(idx);
-                              }}
-                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                              style={[
-                                styles.carouselDot,
-                                idx === activeCollectionIdx && [styles.carouselDotActive, { backgroundColor: theme.primary }],
-                              ]}
-                            />
-                          ))}
-                        </View>
-
-                        {/* Quick Collection Switcher Pills */}
-                        <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={false}
-                          contentContainerStyle={styles.collectionTabsContainer}
-                        >
-                          {collections.map((coll, idx) => {
-                            const isSelected = idx === activeCollectionIdx;
-                            return (
-                              <TouchableOpacity
-                                key={`coll-tab-${coll._id || coll.slug || idx}`}
-                                onPress={() => {
-                                  collectionScrollRef.current?.scrollTo({ x: idx * COLLECTION_CARD_WIDTH, animated: true });
-                                  setActiveCollectionIdx(idx);
-                                }}
-                                style={[
-                                  styles.collectionTabChip,
-                                  isSelected && [styles.collectionTabChipActive, { backgroundColor: theme.primary }],
-                                ]}
-                                activeOpacity={0.8}
-                              >
-                                <Text
-                                  style={[
-                                    styles.collectionTabText,
-                                    isSelected && styles.collectionTabTextActive,
-                                  ]}
-                                >
-                                  {coll.name}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </ScrollView>
-                      </View>
-                    ) : (
-                      /* Single Collection Card */
-                      (() => {
-                        const coll = collections[0];
-                        const bgImg = coll.heroBanner?.imageUrl || coll.banner?.imageUrl || coll.bannerImage?.url || 'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=1200&q=80';
-                        return (
-                          <TouchableOpacity
-                            activeOpacity={0.92}
-                            style={styles.collectionHeroCard}
-                            onPress={() => router.push(`/campaign/${coll.slug}` as any)}
-                          >
-                            <Image
-                              source={{ uri: bgImg }}
-                              style={StyleSheet.absoluteFillObject}
-                              contentFit="cover"
-                              transition={150}
-                              cachePolicy="memory-disk"
-                            />
-                            <LinearGradient
-                              colors={['transparent', 'rgba(15, 23, 42, 0.4)', 'rgba(15, 23, 42, 0.92)']}
-                              locations={[0.1, 0.45, 0.95]}
-                              style={StyleSheet.absoluteFillObject}
-                            />
-                            <View style={styles.collectionHeroContent}>
-                              <View style={styles.collectionBadge}>
-                                <Text style={styles.collectionBadgeText}>{coll.badgeText || '🔥 CURATED DROP'}</Text>
-                              </View>
-                              <Text style={styles.collectionHeroTitle} numberOfLines={1}>{coll.name}</Text>
-                              <Text style={styles.collectionHeroSubtitle} numberOfLines={2}>
-                                {coll.tagline || coll.description || 'Exclusive curated collection'}
-                              </Text>
-                              <View style={styles.collectionActionRow}>
-                                <View style={styles.collectionActionBtn}>
-                                  <Text style={styles.collectionActionText}>Explore Drop</Text>
-                                  <Ionicons name="arrow-forward" size={13} color="#0F172A" />
-                                </View>
-                                {coll.products?.length > 0 && (
-                                  <Text style={styles.collectionProductCount}>
-                                    {coll.products.length}+ Styles
-                                  </Text>
-                                )}
-                              </View>
-                            </View>
-                          </TouchableOpacity>
-                        );
-                      })()
-                    )}
-
-                    {/* Horizontal Product Shelf for active collection */}
-                    {activeColl?.products && activeColl.products.length > 0 && (
-                      <View style={styles.shelfWrapper}>
-                        <View style={styles.shelfHeaderRow}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.shelfTitle}>{activeColl.name} Highlights</Text>
-                            <Text style={styles.shelfSubtitle} numberOfLines={1}>
-                              {activeColl.tagline || 'Top picks from this drop'}
-                            </Text>
-                          </View>
-                          <TouchableOpacity
-                            activeOpacity={0.7}
-                            style={styles.seeAllBtn}
-                            onPress={() => router.push(`/campaign/${activeColl.slug}` as any)}
-                          >
-                            <Text style={[styles.seeAllText, { color: theme.primary }]}>See All</Text>
-                            <Ionicons name="chevron-forward" size={15} color={theme.primary} />
-                          </TouchableOpacity>
-                        </View>
-
-                        {/* FlatList with removeClippedSubviews=false so horizontal scrolling NEVER blanks or morphs */}
-                        <FlatList
-                          data={activeColl.products}
-                          horizontal
-                          nestedScrollEnabled={true}
-                          removeClippedSubviews={false}
-                          initialNumToRender={8}
-                          maxToRenderPerBatch={8}
-                          windowSize={10}
-                          showsHorizontalScrollIndicator={false}
-                          contentContainerStyle={styles.horizontalListPadding}
-                          keyExtractor={(prod: any) => prod._id || prod.styleGroupId || prod.id}
-                          renderItem={({ item: prod }) => (
-                            <View style={{ width: 155, marginRight: 12 }}>
-                              <ProductCard
-                                product={prod}
-                                width={155}
-                                containerStyle={{ marginRight: 0 }}
-                                fromExplore={true}
-                                isNearby={prod.isNearby}
-                                isOnline={prod.isOnline}
-                              />
-                            </View>
-                          )}
-                        />
-                      </View>
-                    )}
-                  </View>
-                );
-              })()}
+              {/* ── Featured Collections Section ── */}
+              {collections.length > 0 && (
+                <FeaturedCollectionsSection collections={collections} fromExplore={true} />
+              )}
 
               {/* Available Stores Section */}
               {merchants.length > 0 && (
@@ -625,163 +394,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     lineHeight: 18,
-  },
-  // Collection styles
-  collectionContainer: {
-    marginBottom: 24,
-  },
-  collectionHeroCard: {
-    width: '100%',
-    height: 185,
-    borderRadius: 18,
-    overflow: 'hidden',
-    backgroundColor: '#0F172A',
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  carouselDotsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: -4,
-    marginBottom: 12,
-    gap: 6,
-  },
-  carouselDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#CBD5E1',
-  },
-  carouselDotActive: {
-    width: 18,
-    height: 6,
-    borderRadius: 3,
-  },
-  collectionTabsContainer: {
-    paddingHorizontal: 2,
-    paddingBottom: 14,
-    gap: 8,
-  },
-  collectionTabChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  collectionTabChipActive: {
-    borderColor: 'transparent',
-  },
-  collectionTabText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  collectionTabTextActive: {
-    color: '#FFFFFF',
-  },
-  collectionHeroContent: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    padding: 16,
-  },
-  collectionBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginBottom: 6,
-  },
-  collectionBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  collectionHeroTitle: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '800',
-    marginBottom: 2,
-  },
-  collectionHeroSubtitle: {
-    color: '#CBD5E1',
-    fontSize: 12,
-    lineHeight: 16,
-    marginBottom: 10,
-  },
-  collectionActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  collectionActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 13,
-    paddingVertical: 6,
-    borderRadius: 20,
-    gap: 5,
-  },
-  collectionActionText: {
-    color: '#0F172A',
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '700',
-  },
-  collectionProductCount: {
-    color: '#E2E8F0',
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.medium,
-  },
-  shelfWrapper: {
-    marginBottom: 8,
-  },
-  shelfHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-    marginBottom: 10,
-  },
-  shelfTitle: {
-    fontSize: 16,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  shelfSubtitle: {
-    fontSize: 11,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-    marginTop: 1,
-  },
-  seeAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-  },
-  seeAllText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '700',
-    color: '#0284C7',
-    marginRight: 2,
-  },
-  horizontalListPadding: {
-    paddingRight: 16,
   },
   // Divider
   dividerRow: {

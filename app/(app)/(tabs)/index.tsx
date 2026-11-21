@@ -44,6 +44,7 @@ export default function HomeScreen() {
     tbAvailable,
     tbOffline,
     openAddressModal,
+    requestInitialLocation,
   } = useAddress();
   const { setCampaignFromCollections } = useCampaign();
   const scrollY = React.useRef(new Animated.Value(0)).current;
@@ -97,6 +98,10 @@ export default function HomeScreen() {
   useEffect(() => {
     loadData();
   }, [loadData, refreshKey]);
+
+  useEffect(() => {
+    requestInitialLocation();
+  }, [requestInitialLocation]);
 
 
   // Derived state for readability

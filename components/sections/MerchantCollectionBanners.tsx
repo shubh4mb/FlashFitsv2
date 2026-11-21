@@ -29,6 +29,7 @@ export default function MerchantCollectionBanners({ merchantId, theme }: Props) 
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         snapToInterval={SCREEN_WIDTH - 60}
+        disableIntervalMomentum={true}
         decelerationRate="fast"
       >
         {collectionBanners.map((banner) => (

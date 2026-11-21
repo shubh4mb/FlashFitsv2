@@ -73,16 +73,10 @@ export default function RootLayout() {
     PlayfairDisplay_400Regular_Italic,
   });
 
+  const fontsLoaded = Boolean(manropeLoaded && workSansLoaded && playfairLoaded);
   const [showCustomSplash, setShowCustomSplash] = React.useState(true);
 
-  useEffect(() => {
-    if (manropeLoaded && workSansLoaded && playfairLoaded) {
-      // Hide the native splash screen as soon as our custom one is ready to take over
-      SplashScreen.hideAsync();
-    }
-  }, [manropeLoaded, workSansLoaded, playfairLoaded]);
-
-  if (!manropeLoaded || !workSansLoaded || !playfairLoaded) {
+  if (!fontsLoaded) {
     return null;
   }
 
@@ -95,7 +89,7 @@ export default function RootLayout() {
               <CartProvider>
                 <CourierCartProvider>
                   <OffersProvider>
-                    <RootNavigator />
+                    <RootNavigator fontsLoaded={fontsLoaded} />
                     <GlobalAlert />
                     <AppUpdateGatekeeper />
                     <RateAppGatekeeper />
@@ -169,7 +163,7 @@ function RateAppGatekeeper() {
   );
 }
 
-function RootNavigator() {
+function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { isAuthenticated, isLoading, signOut } = useAuth();
 
   useEffect(() => {
@@ -182,12 +176,11 @@ function RootNavigator() {
   }, [signOut]);
 
   useEffect(() => {
-    if (!isLoading) {
-      // The native splash is already hidden in RootLayout when fonts load.
-      // We don't need to do anything here regarding SplashScreen.hideAsync()
-      // because we are using a custom splash screen component.
+    if (fontsLoaded && !isLoading) {
+      // Hide the native splash screen cleanly once both fonts and auth state are ready
+      SplashScreen.hideAsync().catch(() => {});
     }
-  }, [isLoading]);
+  }, [fontsLoaded, isLoading]);
 
   if (isLoading) {
     return null;

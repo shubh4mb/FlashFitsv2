@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Linking,
   Dimensions,
   Platform,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -90,6 +91,33 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
     return () => backSubscription.remove();
   }, [visible, isMandatory, onDismiss]);
 
+  const defaultHighlights = useMemo(
+    () => [
+      {
+        icon: 'sparkles' as const,
+        iconBg: '#F3E8FF',
+        iconColor: '#9333EA',
+        title: 'New Features & Enhancements',
+        description: 'Refined shopping experience, faster catalog loading & upgraded visuals.',
+      },
+      {
+        icon: 'flash' as const,
+        iconBg: '#FEF08A',
+        iconColor: '#CA8A04',
+        title: 'Performance & Speed',
+        description: 'Instant search response, swift checkout & smoother screen transitions.',
+      },
+      {
+        icon: 'shield-checkmark' as const,
+        iconBg: '#DCFCE7',
+        iconColor: '#16A34A',
+        title: 'Bug Fixes & Stability',
+        description: 'Resolved checkout glitches, map accuracy improvements & stability boosts.',
+      },
+    ],
+    []
+  );
+
   if (!visible || type === 'UP_TO_DATE') {
     return null;
   }
@@ -122,15 +150,11 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
     if (onDismiss) onDismiss();
   };
 
-  const displayTitle =
-    title ||
-    (isMandatory ? 'App Update Required' : 'New Version Available');
-
-  const displayMessage =
-    message ||
-    (isMandatory
-      ? 'Please update FlashFits to the latest version to continue enjoying a seamless shopping and delivery experience.'
-      : 'Upgrade to the latest version to enjoy faster checkout, fresh collections, and stability improvements.');
+  // Friendly title & friendly message
+  const displayTitle = 'Update Available';
+  const displaySubtitle = isMandatory
+    ? 'A newer, faster version of FlashFits is ready. Please update to continue.'
+    : (message || 'A fresh update is ready to give you the fastest shopping experience.');
 
   return (
     <Modal
@@ -142,62 +166,94 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
     >
       <View style={styles.overlay}>
         <View style={styles.cardContainer}>
-          {/* Top Decorative Icon */}
-          <View
-            style={[
-              styles.iconWrapper,
-              isMandatory ? styles.mandatoryIconBg : styles.optionalIconBg,
-            ]}
-          >
-            <Ionicons
-              name={isMandatory ? 'alert-circle' : 'cloud-download'}
-              size={36}
-              color={isMandatory ? '#EF4444' : BrandColors.cyanDeep}
-            />
-          </View>
-
-          {/* Badge */}
-          <View
-            style={[
-              styles.badgePill,
-              isMandatory ? styles.mandatoryBadge : styles.optionalBadge,
-            ]}
-          >
-            <Text
-              style={[
-                styles.badgeText,
-                isMandatory ? styles.mandatoryBadgeText : styles.optionalBadgeText,
-              ]}
-            >
-              {isMandatory ? 'ACTION REQUIRED' : 'UPDATE AVAILABLE'}
-            </Text>
-          </View>
-
-          {/* Title */}
-          <Text style={styles.titleText}>{displayTitle}</Text>
-
-          {/* Version Diff Pill */}
-          <View style={styles.versionPill}>
-            <Text style={styles.versionOld}>v{currentVersion || '1.0.0'}</Text>
-            <Ionicons name="arrow-forward" size={12} color="#71717A" style={{ marginHorizontal: 6 }} />
-            <Text style={styles.versionNew}>v{latestVersion || '1.1.0'}</Text>
-          </View>
-
-          {/* Message Description */}
-          <Text style={styles.messageText}>{displayMessage}</Text>
-
-          {/* Optional Release Notes */}
-          {releaseNotes && releaseNotes.length > 0 && (
-            <View style={styles.releaseNotesContainer}>
-              <Text style={styles.releaseNotesHeader}>{"What's New:"}</Text>
-              {releaseNotes.slice(0, 3).map((note, index) => (
-                <View key={index} style={styles.noteRow}>
-                  <Ionicons name="checkmark-circle" size={14} color={BrandColors.cyanDeep} style={styles.noteIcon} />
-                  <Text style={styles.noteText}>{note}</Text>
-                </View>
-              ))}
+          {/* Top Header Badge & Icon */}
+          <View style={styles.topIconBadgeWrapper}>
+            <View style={styles.iconCircle}>
+              <Ionicons name="sparkles" size={26} color="#0D9488" />
             </View>
-          )}
+            <View style={styles.badgePill}>
+              <Text style={styles.badgeText}>
+                {isMandatory ? 'UPDATE REQUIRED' : 'NEW RELEASE'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Title & Subtitle */}
+          <Text style={styles.titleText}>{displayTitle}</Text>
+          <Text style={styles.subtitleText}>{displaySubtitle}</Text>
+
+          {/* Version Comparison Pill */}
+          <View style={styles.versionPill}>
+            <View style={styles.versionItem}>
+              <Text style={styles.versionLabel}>Current</Text>
+              <Text style={styles.versionOld}>v{currentVersion || '1.0.0'}</Text>
+            </View>
+            <View style={styles.arrowCircle}>
+              <Ionicons name="arrow-forward" size={13} color="#0D9488" />
+            </View>
+            <View style={styles.versionItem}>
+              <Text style={styles.versionLabel}>Latest</Text>
+              <Text style={styles.versionNew}>v{latestVersion || '1.1.0'}</Text>
+            </View>
+          </View>
+
+          {/* New Features & Bug Fixes Section */}
+          <View style={styles.highlightsContainer}>
+            <Text style={styles.sectionHeader}>WHAT'S NEW IN THIS VERSION</Text>
+            <ScrollView
+              style={styles.highlightsScroll}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+            >
+              {releaseNotes && releaseNotes.length > 0 ? (
+                releaseNotes.map((note, index) => {
+                  const isBug = /fix|bug|issue|crash|resolved|error/i.test(note);
+                  const isPerformance = /speed|perform|fast|optim/i.test(note);
+                  const iconName = isBug
+                    ? 'shield-checkmark'
+                    : isPerformance
+                    ? 'flash'
+                    : 'sparkles';
+                  const iconColor = isBug
+                    ? '#16A34A'
+                    : isPerformance
+                    ? '#CA8A04'
+                    : '#0D9488';
+                  const iconBg = isBug
+                    ? '#DCFCE7'
+                    : isPerformance
+                    ? '#FEF08A'
+                    : '#E6FFFA';
+
+                  return (
+                    <View key={index} style={styles.highlightItem}>
+                      <View style={[styles.highlightIconWrapper, { backgroundColor: iconBg }]}>
+                        <Ionicons name={iconName} size={15} color={iconColor} />
+                      </View>
+                      <View style={styles.highlightContent}>
+                        <Text style={styles.highlightTitle}>
+                          {isBug ? 'Bug Fix' : isPerformance ? 'Performance' : 'New Feature'}
+                        </Text>
+                        <Text style={styles.highlightDesc}>{note}</Text>
+                      </View>
+                    </View>
+                  );
+                })
+              ) : (
+                defaultHighlights.map((item, index) => (
+                  <View key={index} style={styles.highlightItem}>
+                    <View style={[styles.highlightIconWrapper, { backgroundColor: item.iconBg }]}>
+                      <Ionicons name={item.icon} size={15} color={item.iconColor} />
+                    </View>
+                    <View style={styles.highlightContent}>
+                      <Text style={styles.highlightTitle}>{item.title}</Text>
+                      <Text style={styles.highlightDesc}>{item.description}</Text>
+                    </View>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </View>
 
           {/* Action Buttons */}
           <View style={styles.actionsContainer}>
@@ -206,8 +262,8 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
               style={styles.primaryButton}
               onPress={handleUpdatePress}
             >
-              <Text style={styles.primaryButtonText}>Update Now</Text>
-              <Ionicons name="open-outline" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
+              <Text style={styles.primaryButtonText}>Update to Latest</Text>
+              <Ionicons name="arrow-forward-circle" size={20} color="#FFFFFF" style={{ marginLeft: 6 }} />
             </TouchableOpacity>
 
             {!isMandatory && (
@@ -216,14 +272,8 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
                 style={styles.secondaryButton}
                 onPress={handleDismissPress}
               >
-                <Text style={styles.secondaryButtonText}>Maybe Later</Text>
+                <Text style={styles.secondaryButtonText}>Later</Text>
               </TouchableOpacity>
-            )}
-
-            {isMandatory && (
-              <Text style={styles.mandatoryNoticeText}>
-                You must update to the latest version to proceed.
-              </Text>
             )}
           </View>
         </View>
@@ -235,126 +285,161 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    backgroundColor: 'rgba(0, 0, 0, 0.70)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
   },
   cardContainer: {
-    width: Math.min(SCREEN_WIDTH - 48, 380),
+    width: Math.min(SCREEN_WIDTH - 40, 390),
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
-    paddingTop: 28,
-    paddingBottom: 24,
-    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.2,
     shadowRadius: 20,
     elevation: 12,
   },
-  iconWrapper: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+  topIconBadgeWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8,
+  },
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 14,
-  },
-  mandatoryIconBg: {
-    backgroundColor: '#FEE2E2', // soft red
-  },
-  optionalIconBg: {
-    backgroundColor: '#EBFDFF', // soft cyan
   },
   badgePill: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-    marginBottom: 10,
-  },
-  mandatoryBadge: {
-    backgroundColor: '#FEE2E2',
-  },
-  optionalBadge: {
-    backgroundColor: '#E0F2FE',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
   },
   badgeText: {
     fontFamily: Typography.fontFamily.semiBold,
-    fontSize: 11,
-    letterSpacing: 0.5,
-  },
-  mandatoryBadgeText: {
-    color: '#DC2626',
-  },
-  optionalBadgeText: {
-    color: '#0284C7',
+    fontSize: 10.5,
+    color: '#0D9488',
+    letterSpacing: 0.8,
   },
   titleText: {
     fontFamily: Typography.fontFamily.bold,
-    fontSize: 20,
-    color: '#121212',
+    fontSize: 21,
+    color: '#111827',
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
+  },
+  subtitleText: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 13,
+    color: '#4B5563',
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 14,
+    paddingHorizontal: 6,
   },
   versionPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F4F4F5',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 8,
-    marginBottom: 12,
+    justifyContent: 'space-between',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    width: '100%',
+    marginBottom: 16,
+  },
+  versionItem: {
+    alignItems: 'center',
+  },
+  versionLabel: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 10,
+    color: '#9CA3AF',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
   },
   versionOld: {
-    fontFamily: Typography.fontFamily.medium,
-    fontSize: 12,
-    color: '#71717A',
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 13,
+    color: '#6B7280',
+  },
+  arrowCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#E6FFFA',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   versionNew: {
     fontFamily: Typography.fontFamily.bold,
-    fontSize: 12,
-    color: '#0891B2',
+    fontSize: 13,
+    color: '#0D9488',
   },
-  messageText: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: 13.5,
-    color: '#52525B',
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 16,
-  },
-  releaseNotesContainer: {
+  highlightsContainer: {
     width: '100%',
-    backgroundColor: '#F8F9FA',
-    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
     padding: 12,
-    marginBottom: 18,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#EEF2F6',
+    marginBottom: 18,
   },
-  releaseNotesHeader: {
+  sectionHeader: {
     fontFamily: Typography.fontFamily.semiBold,
-    fontSize: 12,
-    color: '#121212',
-    marginBottom: 6,
+    fontSize: 10.5,
+    color: '#64748B',
+    letterSpacing: 0.6,
+    marginBottom: 10,
+    marginLeft: 2,
   },
-  noteRow: {
+  highlightsScroll: {
+    maxHeight: 170,
+  },
+  highlightItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginTop: 4,
+    marginBottom: 10,
   },
-  noteIcon: {
-    marginRight: 6,
+  highlightIconWrapper: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
     marginTop: 1,
   },
-  noteText: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: 12,
-    color: '#4B5563',
+  highlightContent: {
     flex: 1,
-    lineHeight: 17,
+  },
+  highlightTitle: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 12,
+    color: '#1F2937',
+    marginBottom: 1,
+  },
+  highlightDesc: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 11.5,
+    color: '#4B5563',
+    lineHeight: 16,
   },
   actionsContainer: {
     width: '100%',
@@ -363,16 +448,16 @@ const styles = StyleSheet.create({
   primaryButton: {
     width: '100%',
     height: 48,
-    backgroundColor: '#121212',
+    backgroundColor: '#0F172A',
     borderRadius: 14,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#121212',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowRadius: 6,
+    elevation: 3,
   },
   primaryButtonText: {
     fontFamily: Typography.fontFamily.semiBold,
@@ -381,21 +466,15 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     width: '100%',
-    height: 40,
+    height: 38,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 6,
   },
   secondaryButtonText: {
     fontFamily: Typography.fontFamily.medium,
-    fontSize: 14,
-    color: '#71717A',
-  },
-  mandatoryNoticeText: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: 11,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    marginTop: 10,
+    fontSize: 13.5,
+    color: '#6B7280',
   },
 });
+

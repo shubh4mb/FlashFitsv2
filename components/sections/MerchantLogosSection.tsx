@@ -146,8 +146,7 @@ export default function MerchantLogosSection({
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        decelerationRate="fast"
-        snapToInterval={140 + 12} // card width + margin
+        decelerationRate="normal"
       >
         {filteredMerchants.map((merchant) => {
           const distanceStr = getDistanceStr(merchant);
