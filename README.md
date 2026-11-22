@@ -1,50 +1,64 @@
-# Welcome to your Expo app 👋
+# FlashFitsv2
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+The FlashFits **customer app** — Try & Buy shopping with a 30-minute doorstep trial, plus standard courier
+orders. Expo SDK 54, expo-router, NativeWind, TypeScript.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Setup
 
 ```bash
-npm run reset-project
+git config core.hooksPath .githooks     # once per clone
+npm install
+npx expo start                          # then press a / i, or scan with a dev build
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Needs a running backend. Point the app at it via `api/axiosConfig.ts`.
 
-## Learn more
+## Commands
 
-To learn more about developing your project with Expo, look at the following resources:
+| | |
+|---|---|
+| `npx expo start` | dev server |
+| `npm run android` / `ios` / `web` | platform targets |
+| `npm run lint` | eslint |
+| `eas build --profile production` | store build (profiles in `eas.json`) |
+| `eas update --branch production` | OTA JS-only update |
+| `bash .githooks/test-hooks.sh` | self-check the git hooks |
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+**No test runner is configured yet** — the chosen stack is `jest-expo` + `@testing-library/react-native`
+with Maestro for E2E. See
+[../FF_api_web/docs/ecosystem/TESTING.md](../FF_api_web/docs/ecosystem/TESTING.md).
 
-## Join the community
+## Where things are
 
-Join our community of developers creating universal apps.
+```
+app/(auth)/            onboarding, OTP sign-in
+app/(app)/(tabs)/      home, categories, explore, stores, flashmart, wishlist
+app/(app)/             product/[id], merchant/[id], campaign/[slug], cart, checkout,
+                       order-tracking, courier-tracking, return-items, orders, profile,
+                       refer-earn, help-center, search, select-location, …
+api/                   REST clients, one file per domain
+context/               Auth, Cart, CourierCart, Address, Wishlist, Gender, Offers, Campaign, Alert
+sockets/               socket.io client + listeners
+components/ hooks/ utils/ constants/
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Over-the-air updates
+
+`expo-updates` is configured. **`runtimeVersion.policy` is `appVersion`**, so bumping `version` in
+`app.json` stops OTA updates reaching existing installs until they update from the store. JS-only changes
+without a version bump ship to everyone.
+
+Prefer server-driven data over OTA for anything content-shaped — it reaches every install instantly. See
+[../FF_api_web/docs/reports/server-driven-campaigns.md](../FF_api_web/docs/reports/server-driven-campaigns.md).
+
+## Documentation
+
+| | |
+|---|---|
+| [PRODUCT.md](PRODUCT.md) | what the app is for, the customer journeys |
+| [DESIGN.md](DESIGN.md) | architecture, state, navigation, known debt |
+| [AGENTS.md](AGENTS.md) | rules for AI coding agents |
+| [VERIFY.md](VERIFY.md) | post-build verification flows |
+| [../FF_api_web/docs/ecosystem/README.md](../FF_api_web/docs/ecosystem/README.md) | cross-repo facts: IST, money, the order lifecycle |
+
+Branch `production` is latest; releases are cut by another developer.
