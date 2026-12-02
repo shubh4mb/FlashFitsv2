@@ -364,6 +364,22 @@ export const AddressProvider = ({ children }: { children: ReactNode }) => {
                 return;
             }
 
+            // No saved address within 500m: if the currently selected address is >1000m away
+            // (or lacks coordinates), clear it so the app falls back to live GPS location.
+            if (currentSelected && !isManualLocationRef.current) {
+                const currentCoords = getAddressCoords(currentSelected);
+                const distToCurrent = currentCoords
+                    ? distanceInMeters(lat, lng, currentCoords.lat, currentCoords.lng)
+                    : Infinity;
+
+                if (distToCurrent > 1000) {
+                    console.log(`[AddressContext] Clearing distant selected address (${Math.round(distToCurrent)}m away), falling back to GPS`);
+                    setSelectedAddressState(null);
+                    selectedAddressRef.current = null;
+                    SecureStore.deleteItemAsync(SELECTED_ADDRESS_KEY).catch(() => {});
+                }
+            }
+
             // 5. Native On-Device Reverse Geocode (0 external network requests, instant)
             try {
                 const results = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });

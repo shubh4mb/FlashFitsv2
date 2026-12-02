@@ -15,6 +15,7 @@ import ProductCard from '@/components/common/ProductCard';
 import Skeleton from '@/components/common/Skeleton';
 import { Typography, BrandColors } from '@/constants/theme';
 import { useAddress } from '@/context/AddressContext';
+import { useGender } from '@/context/GenderContext';
 
 interface MerchantMoreProductsProps {
   merchantId: string;
@@ -41,6 +42,7 @@ export default function MerchantMoreProducts({
 }: MerchantMoreProductsProps) {
   const router = useRouter();
   const { selectedAddress, userLocation } = useAddress();
+  const { selectedGender } = useGender();
 
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,13 +98,13 @@ export default function MerchantMoreProducts({
     const loadMerchantProducts = async () => {
       try {
         setLoading(true);
-        const res = await fetchProductsByMerchant(merchantId, effectiveLat, effectiveLng).catch(() => null);
+        const res = await fetchProductsByMerchant(merchantId, effectiveLat, effectiveLng, selectedGender).catch(() => null);
 
         let items = res?.products || res?.data?.products || res?.data || (Array.isArray(res) ? res : []);
 
         // Fallback for warehouse stores if merchant products are empty
         if ((!items || items.length === 0) && isWarehouseMerchant) {
-          const whRes = await fetchWarehouseProducts('All', 1, effectiveLat, effectiveLng).catch(() => null);
+          const whRes = await fetchWarehouseProducts(selectedGender || 'All', 1, effectiveLat, effectiveLng).catch(() => null);
           items = whRes?.cards || whRes?.data?.cards || whRes?.products || whRes?.data || [];
         }
 
@@ -125,7 +127,7 @@ export default function MerchantMoreProducts({
     return () => {
       isMounted = false;
     };
-  }, [merchantId, effectiveLat, effectiveLng, isWarehouseMerchant]);
+  }, [merchantId, effectiveLat, effectiveLng, isWarehouseMerchant, selectedGender]);
 
   // Exclude products that are already in the cart so recommendations stay fresh
   const filteredProducts = useMemo(() => {

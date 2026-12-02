@@ -162,10 +162,14 @@ export const fetchProductsByCollection = async (merchantId: string, collectionId
     }
 };
 
-export const fetchProductsByMerchant = async (merchantId: string, lat?: number, lng?: number) => {
+export const fetchProductsByMerchant = async (merchantId: string, lat?: number, lng?: number, gender?: string) => {
     try {
+        const params: Record<string, any> = { lat, lng };
+        if (gender && gender !== 'All') {
+            params.gender = gender;
+        }
         const res = await api.get(`user/products/merchant/${merchantId}`, {
-            params: { lat, lng }
+            params
         });
         return res.data;
     } catch (error: any) {
@@ -188,10 +192,14 @@ export const fetchWarehouseProducts = async (gender?: string, page: number = 1, 
     }
 };
 
-export const fetchWarehouseMerchants = async (lat?: number, lng?: number) => {
+export const fetchWarehouseMerchants = async (lat?: number, lng?: number, gender?: string) => {
     try {
+        const params: Record<string, any> = { lat, lng };
+        if (gender && gender !== 'All') {
+            params.gender = gender;
+        }
         const res = await api.get('user/warehouse/merchants', {
-            params: { lat, lng }
+            params
         });
         return res.data;
     } catch (error) {

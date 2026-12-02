@@ -16,6 +16,8 @@ import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Typography } from '@/constants/theme';
 import { fetchPromotions, PromoAnnouncement } from '@/api/promotions';
+import { useOffers } from '@/context/OffersContext';
+import { useAuth } from '@/context/AuthContext';
 
 interface SlimFreeDeliveryBannerProps {
   style?: object;
@@ -26,6 +28,17 @@ interface SlimFreeDeliveryBannerProps {
 
 const DEFAULT_PROMOTIONS: PromoAnnouncement[] = [
   {
+    id: 'promo_100_off',
+    badge: 'FLAT ₹100 OFF',
+    title: 'Flat ₹100 OFF coupon on your order!',
+    subtitle: 'Apply ₹100 coupon at checkout • Limited time offer',
+    highlightText: 'Flat ₹100 OFF',
+    actionUrl: '/(app)/offers',
+    icon: 'pricetag',
+    isActive: true,
+    order: 0,
+  },
+  {
     id: 'promo_free_delivery',
     badge: '2 FREE DELIVERIES',
     title: '2 Free Deliveries on your first 2 orders!',
@@ -34,7 +47,7 @@ const DEFAULT_PROMOTIONS: PromoAnnouncement[] = [
     actionUrl: '',
     icon: 'flash',
     isActive: true,
-    order: 0,
+    order: 1,
   },
   {
     id: 'promo_refer_earn',
@@ -45,7 +58,7 @@ const DEFAULT_PROMOTIONS: PromoAnnouncement[] = [
     actionUrl: '/(app)/refer-earn',
     icon: 'gift',
     isActive: true,
-    order: 1,
+    order: 2,
   },
 ];
 
@@ -57,6 +70,8 @@ export default function SlimFreeDeliveryBanner({
 }: SlimFreeDeliveryBannerProps) {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
+  const { isAuthenticated } = useAuth();
+  const { offers } = useOffers();
   const [promotions, setPromotions] = useState<PromoAnnouncement[]>(DEFAULT_PROMOTIONS);
   const [selectedPromo, setSelectedPromo] = useState<PromoAnnouncement>(DEFAULT_PROMOTIONS[0]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -71,7 +86,10 @@ export default function SlimFreeDeliveryBanner({
       try {
         const remotePromos = await fetchPromotions();
         if (isMounted && Array.isArray(remotePromos) && remotePromos.length > 0) {
-          setPromotions(remotePromos);
+          const has100Promo = remotePromos.some(
+            (p) => p.id === 'promo_100_off' || p.title?.includes('100') || p.badge?.includes('100')
+          );
+          setPromotions(has100Promo ? remotePromos : [DEFAULT_PROMOTIONS[0], ...remotePromos]);
         }
       } catch (err) {
         // Fallback to default promotions
@@ -83,11 +101,34 @@ export default function SlimFreeDeliveryBanner({
     };
   }, []);
 
+  // Hide the welcome free-delivery promo once an authenticated user has exhausted it
+  const hasExhaustedFreeDelivery = useMemo(() => {
+    if (!isAuthenticated || !offers || offers.length === 0) return false;
+    const freeDeliveryOffers = offers.filter(
+      (o) => o.type === 'FREE_DELIVERY' || o.freeDelivery
+    );
+    if (freeDeliveryOffers.length === 0) return false;
+    return freeDeliveryOffers.every(
+      (o) =>
+        o.eligible === false &&
+        (o.reason === 'You have already used this offer' ||
+          o.reason === 'This offer is for first-time users only' ||
+          o.reason === 'Offer usage limit reached')
+    );
+  }, [isAuthenticated, offers]);
+
   // Filter active promotions
   const activePromos = useMemo(() => {
-    const valid = promotions.filter((p) => p.isActive !== false);
-    return valid.length > 0 ? valid : DEFAULT_PROMOTIONS;
-  }, [promotions]);
+    const valid = promotions.filter((p) => {
+      if (p.isActive === false) return false;
+      if (hasExhaustedFreeDelivery && p.id === 'promo_free_delivery') return false;
+      return true;
+    });
+    if (valid.length > 0) return valid;
+    return hasExhaustedFreeDelivery
+      ? DEFAULT_PROMOTIONS.filter((p) => p.id !== 'promo_free_delivery')
+      : DEFAULT_PROMOTIONS;
+  }, [promotions, hasExhaustedFreeDelivery]);
 
   // Ensure the track has enough items to span across screens smoothly
   const trackItems = useMemo(() => {

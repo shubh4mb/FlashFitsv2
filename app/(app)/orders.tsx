@@ -276,6 +276,9 @@ const OrdersScreen = () => {
             <Animated.View style={{ opacity: fadeAnim }}>
               {filteredOrders.map((order, index) => {
                 const isCourier = Boolean(order._isCourier);
+                const isWarehouseFulfilled = Boolean(order.isWarehouseOrder || order.fulfillmentSource === 'warehouse' || order.warehouseId);
+                const brandLabel = order.merchantDetails?.name || order.merchantId?.shopName || (isWarehouseFulfilled ? 'FlashFits Brand' : 'Store');
+                const hubLabel = order.warehouseDetails?.name || order.warehouseId?.name;
                 const totalPayable = isCourier
                   ? ((order.totalAmount || 0) + (order.deliveryCharge || 40))
                   : (order.finalBilling?.totalPayable || order.totalAmount || 0);
@@ -299,6 +302,9 @@ const OrdersScreen = () => {
                       <View style={styles.orderIdSection}>
                         <Text style={styles.orderId} numberOfLines={1}>
                           Order ID #{order?._id ? String(order._id).slice(-6).toUpperCase() : '------'}
+                        </Text>
+                        <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }} numberOfLines={1}>
+                          {brandLabel}{isWarehouseFulfilled && hubLabel && hubLabel !== brandLabel ? ` · Fulfilled by ${hubLabel}` : ''}
                         </Text>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

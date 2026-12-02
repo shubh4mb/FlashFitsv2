@@ -59,11 +59,19 @@ export default function OffersScreen() {
     }
   };
 
+  // Exclude offers the user has already exhausted or is permanently ineligible for
+  const visibleOffers = offers.filter(
+    o =>
+      o.reason !== 'You have already used this offer' &&
+      o.reason !== 'This offer is for first-time users only' &&
+      o.reason !== 'Offer usage limit reached'
+  );
+
   // Categorize offers
   const activeFlashSales = flashSales.filter(o => new Date(o.endDate) > new Date());
-  const adminOffers = offers.filter(o => o.scope === 'admin' && !o.isFlashSale);
-  const merchantOffers = offers.filter(o => o.scope === 'merchant');
-  const couponOffers = offers.filter(o => o.requiresCoupon && o.couponCode);
+  const adminOffers = visibleOffers.filter(o => o.scope === 'admin' && !o.isFlashSale);
+  const merchantOffers = visibleOffers.filter(o => o.scope === 'merchant');
+  const couponOffers = visibleOffers.filter(o => o.requiresCoupon && o.couponCode);
 
   const sections = [
     { title: '⚡ Flash Sales', data: activeFlashSales, empty: 'No active flash sales' },
@@ -106,7 +114,7 @@ export default function OffersScreen() {
         {/* Stats Bar */}
         <View style={styles.statsBar}>
           <View style={styles.statItem}>
-            <Text style={[styles.statNumber, { color: theme.primary }]}>{offers.length}</Text>
+            <Text style={[styles.statNumber, { color: theme.primary }]}>{visibleOffers.length}</Text>
             <Text style={styles.statLabel}>Active Offers</Text>
           </View>
           <View style={styles.statDivider} />

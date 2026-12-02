@@ -183,13 +183,34 @@ export default function CouponOffersModal({
     }
   };
 
+  const hasActiveAutoFreeDelivery = useMemo(() => {
+    return appliedOffers.some(
+      (o: any) =>
+        (o.freeDelivery || o.type === 'FREE_DELIVERY') &&
+        o.requiresCoupon !== true &&
+        (!appliedCouponCode || o.couponCode?.toUpperCase() !== appliedCouponCode.toUpperCase())
+    );
+  }, [appliedOffers, appliedCouponCode]);
+
   const isItemApplied = (item: OfferItem) => {
     if (appliedCouponCode && item.couponCode && item.couponCode.toUpperCase() === appliedCouponCode.toUpperCase()) {
       return true;
     }
-    return appliedOffers.some(
-      (o: any) => (o._id?.toString() || o.offerId?.toString()) === item._id.toString()
-    );
+    if (
+      appliedOffers.some(
+        (o: any) => (o._id?.toString() || o.offerId?.toString()) === item._id.toString()
+      )
+    ) {
+      return true;
+    }
+    if (
+      (item.freeDelivery || item.type === 'FREE_DELIVERY') &&
+      !item.requiresCoupon &&
+      hasActiveAutoFreeDelivery
+    ) {
+      return true;
+    }
+    return false;
   };
 
   return (
@@ -310,6 +331,16 @@ export default function CouponOffersModal({
             </TouchableOpacity>
           </View>
 
+          {/* Stacking reassurance banner when Free Delivery auto-offer is active */}
+          {hasActiveAutoFreeDelivery && (
+            <View style={styles.stackingBanner}>
+              <Ionicons name="checkmark-circle" size={16} color="#059669" />
+              <Text style={styles.stackingBannerText}>
+                Free Delivery is auto-applied and stays active when you apply a coupon!
+              </Text>
+            </View>
+          )}
+
           {/* Offers / Coupons Scrollable List */}
           <ScrollView
             style={styles.listContainer}
@@ -325,6 +356,7 @@ export default function CouponOffersModal({
             ) : (
               filteredList.map((item) => {
                 const isApplied = isItemApplied(item);
+                const isIneligible = !isApplied && item.eligible === false;
                 const isThisLoading = loadingOfferId === item._id;
                 const isCoupon = !!(item.requiresCoupon || item.couponCode);
 
@@ -340,6 +372,7 @@ export default function CouponOffersModal({
                         styles.offerCard,
                         isCoupon ? styles.couponBorder : styles.dealBorder,
                         isApplied && { borderColor: '#10B981', backgroundColor: '#ECFDF5' },
+                        isIneligible && { opacity: 0.6, backgroundColor: '#F8FAFC' },
                         showTryAndBuyWarning && styles.cardNoBottomRadius,
                       ]}
                     >
@@ -458,6 +491,12 @@ export default function CouponOffersModal({
                             </Text>
                           )}
 
+                          {isIneligible && item.reason ? (
+                            <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.semiBold, color: '#EF4444', marginTop: 3 }}>
+                              {item.reason}
+                            </Text>
+                          ) : null}
+
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 4 }}>
                             <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.bold, color: themeColor }}>
                               View Details & Terms
@@ -469,27 +508,39 @@ export default function CouponOffersModal({
                         {/* Action Button */}
                         <View style={styles.cardRight}>
                           {isApplied ? (
-                            <TouchableOpacity
-                              style={styles.removeBtn}
-                              onPress={() => handleRemoveItem(item)}
-                              disabled={isThisLoading}
-                            >
-                              {isThisLoading ? (
-                                <ActivityIndicator size="small" color="#EF4444" />
-                              ) : (
-                                <Text style={styles.removeBtnText}>Remove</Text>
-                              )}
-                            </TouchableOpacity>
+                            !isCoupon && (item.autoApply || item.freeDelivery || item.type === 'FREE_DELIVERY' || !onRemoveOffer) ? (
+                              <View style={styles.activeAutoBtn}>
+                                <Ionicons name="checkmark-circle" size={14} color="#059669" />
+                                <Text style={styles.activeAutoBtnText}>Active</Text>
+                              </View>
+                            ) : (
+                              <TouchableOpacity
+                                style={styles.removeBtn}
+                                onPress={() => handleRemoveItem(item)}
+                                disabled={isThisLoading}
+                              >
+                                {isThisLoading ? (
+                                  <ActivityIndicator size="small" color="#EF4444" />
+                                ) : (
+                                  <Text style={styles.removeBtnText}>Remove</Text>
+                                )}
+                              </TouchableOpacity>
+                            )
                           ) : (
                             <TouchableOpacity
-                              style={[styles.applyCardBtn, { backgroundColor: themeColor }]}
+                              style={[
+                                styles.applyCardBtn,
+                                { backgroundColor: isIneligible ? '#CBD5E1' : themeColor },
+                              ]}
                               onPress={() => handleApplyItem(item)}
-                              disabled={isThisLoading}
+                              disabled={isThisLoading || isIneligible}
                             >
                               {isThisLoading ? (
                                 <ActivityIndicator size="small" color="#fff" />
                               ) : (
-                                <Text style={styles.applyCardBtnText}>APPLY</Text>
+                                <Text style={styles.applyCardBtnText}>
+                                  {isIneligible ? 'UNAVAILABLE' : 'APPLY'}
+                                </Text>
                               )}
                             </TouchableOpacity>
                           )}
@@ -523,11 +574,16 @@ export default function CouponOffersModal({
           setDetailModalVisible(false);
           setSelectedOfferForDetail(null);
         }}
-        onApplyOffer={() => {
-          if (selectedOfferForDetail) {
-            handleApplyItem(selectedOfferForDetail);
-          }
-        }}
+        onApplyOffer={
+          selectedOfferForDetail &&
+          (selectedOfferForDetail.eligible !== false || isItemApplied(selectedOfferForDetail))
+            ? () => {
+                if (selectedOfferForDetail) {
+                  handleApplyItem(selectedOfferForDetail);
+                }
+              }
+            : undefined
+        }
         isApplied={selectedOfferForDetail ? isItemApplied(selectedOfferForDetail) : false}
       />
     </Modal>
@@ -802,6 +858,40 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: Typography.fontFamily.bold,
     color: '#EF4444',
+  },
+  activeAutoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  activeAutoBtnText: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#059669',
+  },
+  stackingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  stackingBannerText: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.semiBold,
+    color: '#065F46',
+    flex: 1,
   },
   tryNotice: {
     flexDirection: 'row',

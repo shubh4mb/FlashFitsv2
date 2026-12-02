@@ -899,7 +899,9 @@ export default function OrderTrackingScreen() {
     );
   }, [order?.merchantDetails, order?.merchantId, order?.warehouseDetails]);
 
-  // ── Sync active coupon from order if available ──
+  // ── Sync active manual coupon from order if available ──
+  // Auto-applied offers (such as First 2 Free Deliveries) are tracked separately in
+  // autoAppliedOffers so applying a coupon (e.g. ₹100 cash) never hides or replaces them.
   useEffect(() => {
     if (isCouponRemovedByUser || appliedCoupon) return;
 
@@ -923,45 +925,8 @@ export default function OrderTrackingScreen() {
         conditions: (matchedOffer as any)?.conditions,
         rawOffer: matchedOffer,
       });
-    } else if (order?.appliedOffers && order.appliedOffers.length > 0) {
-      // Find an auto-applied offer (e.g. Free Delivery or platform auto-apply offer)
-      const autoOffer = order.appliedOffers.find((o: any) =>
-        (o.autoApply || o.requiresCoupon === false || o.type === 'FREE_DELIVERY' || o.freeDelivery) && o.requiresCoupon !== true
-      );
-      if (autoOffer) {
-        const offerCode = autoOffer.couponCode || (autoOffer.type === 'FREE_DELIVERY' || autoOffer.freeDelivery ? 'FREEDELIVERY' : (autoOffer.code || 'AUTOAPPLY'));
-        const sName = autoOffer.merchantName || (autoOffer.scope === 'merchant' ? storeName : (autoOffer.scope === 'admin' ? undefined : storeName));
-        setAppliedCoupon({
-          code: offerCode,
-          discount: autoOffer.discountApplied || 0,
-          title: autoOffer.title || 'Free Delivery by FlashFits',
-          description: autoOffer.description || 'Enjoy free delivery, returns & waiting on your order',
-          discountType: autoOffer.discountType,
-          discountValue: autoOffer.discountValue,
-          maxDiscount: (autoOffer as any)?.maxDiscount,
-          minCartValue: (autoOffer as any)?.conditions?.minCartValue,
-          freeDelivery: Boolean(autoOffer.freeDelivery || autoOffer.type === 'FREE_DELIVERY'),
-          freeReturn: Boolean((autoOffer as any)?.freeReturn || autoOffer.freeDelivery || autoOffer.type === 'FREE_DELIVERY'),
-          freeWaiting: Boolean((autoOffer as any)?.freeWaiting || autoOffer.freeDelivery || autoOffer.type === 'FREE_DELIVERY'),
-          merchantName: sName,
-          scope: (autoOffer as any)?.scope,
-          conditions: (autoOffer as any)?.conditions,
-          rawOffer: autoOffer,
-        });
-      }
-    } else if (order?.deliveryCharge === 0) {
-      // Platform gave free delivery at order placement
-      setAppliedCoupon({
-        code: 'FREEDELIVERY',
-        discount: 0,
-        title: 'Free Delivery by FlashFits',
-        description: 'Free delivery applied on your order',
-        freeDelivery: true,
-        freeReturn: true,
-        freeWaiting: true,
-      });
     }
-  }, [order?.couponCode, order?.appliedOffers, order?.deliveryCharge, storeName, isCouponRemovedByUser, appliedCoupon]);
+  }, [order?.couponCode, order?.appliedOffers, storeName, isCouponRemovedByUser, appliedCoupon]);
 
   // ── Calculate discount on kept items ──
   const appliedOffersList = order?.appliedOffers || [];
@@ -974,49 +939,23 @@ export default function OrderTrackingScreen() {
 
   // ── Fetch available offers for final stage & try phase ──
   useEffect(() => {
-    if (!order) return;
+    if (!order || isCompleted || isCancelled) return;
     const mid = order.merchantId?._id ? order.merchantId._id.toString() : (order.merchantId?.toString() || undefined);
     const subtotalToPass = keptSubtotal > 0 ? keptSubtotal : (order.totalAmount || undefined);
     getAvailableOffers(subtotalToPass, mid, 'try_and_buy')
       .then((offers) => {
-        setAvailableOffers(offers || []);
-        // Strictly auto-apply ONLY auto-applied offers (e.g. Free Delivery or platform auto-apply)
-        // User must manually apply any coupon that requires a code / requiresCoupon === true
-        if (!isCouponRemovedByUser) {
-          setAppliedCoupon((prev) => {
-            if (prev) return prev;
-            const autoOffer: any = (offers || []).find((o: any) =>
-              (o.autoApply || o.requiresCoupon === false || o.type === 'FREE_DELIVERY') && o.requiresCoupon !== true
-            );
-            if (autoOffer) {
-              const sName = autoOffer.merchantName || (autoOffer.scope === 'merchant' ? storeName : (autoOffer.scope === 'admin' ? undefined : storeName));
-              const code = autoOffer.couponCode || autoOffer.code || (autoOffer.type === 'FREE_DELIVERY' || autoOffer.freeDelivery ? 'FREEDELIVERY' : 'SPECIAL');
-              return {
-                code,
-                discount: autoOffer.discountAmount || 0,
-                title: autoOffer.title || 'Free Delivery by FlashFits',
-                description: autoOffer.description,
-                discountType: autoOffer.discountType,
-                discountValue: autoOffer.discountValue,
-                maxDiscount: autoOffer.maxDiscount,
-                minCartValue: autoOffer.conditions?.minCartValue,
-                freeDelivery: Boolean(autoOffer.freeDelivery || autoOffer.type === 'FREE_DELIVERY'),
-                freeReturn: Boolean(autoOffer.freeReturn || autoOffer.freeDelivery || autoOffer.type === 'FREE_DELIVERY'),
-                freeWaiting: Boolean(autoOffer.freeWaiting || autoOffer.freeDelivery || autoOffer.type === 'FREE_DELIVERY'),
-                merchantName: sName,
-                scope: autoOffer.scope,
-                conditions: autoOffer.conditions,
-                rawOffer: autoOffer,
-              };
-            }
-            return null;
-          });
-        }
+        const usableOffers = (offers || []).filter(
+          (o: any) =>
+            o.reason !== 'You have already used this offer' &&
+            o.reason !== 'This offer is for first-time users only' &&
+            o.reason !== 'Offer usage limit reached'
+        );
+        setAvailableOffers(usableOffers);
       })
       .catch((err) => {
         console.error('Failed to load available offers for order:', err);
       });
-  }, [cleanOrderId, order?.merchantId, order?.totalAmount, keptSubtotal, isCouponRemovedByUser, storeName]);
+  }, [cleanOrderId, order?.merchantId, order?.totalAmount, keptSubtotal, isCompleted, isCancelled]);
 
   // ── Apply Coupon Code Handler ──
   const handleApplyCouponCode = async (codeToApply?: string) => {
@@ -1039,16 +978,29 @@ export default function OrderTrackingScreen() {
       const effectiveSubtotal = Math.max(keptSubtotal, totalOrderSubtotal);
 
       const cartContext = {
-        items: candidateItems.map(item => ({
-          ...item,
-          productId: (item as any).productId || item._id,
-          categoryId: (item as any).categoryId,
-          price: item.price,
-          quantity: item.quantity || 1,
-          merchantId: mid,
-        })),
+        items: candidateItems.map(item => {
+          const itemMid = (item as any).merchantId?._id
+            ? String((item as any).merchantId._id)
+            : ((item as any).merchantId ? String((item as any).merchantId) : mid);
+          return {
+            ...item,
+            productId: (item as any).productId || item._id,
+            categoryId: (item as any).categoryId,
+            price: item.price,
+            quantity: item.quantity || 1,
+            merchantId: itemMid,
+          };
+        }),
         subtotal: effectiveSubtotal,
-        merchantTotals: mid ? { [mid]: effectiveSubtotal } : {},
+        merchantTotals: candidateItems.reduce((acc: Record<string, number>, item: any) => {
+          const itemMid = item.merchantId?._id
+            ? String(item.merchantId._id)
+            : (item.merchantId ? String(item.merchantId) : mid);
+          if (itemMid) {
+            acc[itemMid] = (acc[itemMid] || 0) + ((item.price || 0) * (item.quantity || 1));
+          }
+          return acc;
+        }, {}),
       };
 
       const res = await applyCouponApi(code, cartContext, 'try_and_buy');
@@ -1172,15 +1124,105 @@ export default function OrderTrackingScreen() {
     setDetailModalVisible(true);
   };
 
+  // ── Auto-applied & stacked non-coupon offers (always visible alongside manual coupons) ──
+  const autoAppliedOffers = useMemo(() => {
+    const isSameAsAppliedCoupon = (o: any) => {
+      if (!appliedCoupon) return false;
+      const couponCodeUpper = appliedCoupon.code?.toUpperCase();
+      if (o.couponCode && couponCodeUpper && o.couponCode.toUpperCase() === couponCodeUpper) {
+        return true;
+      }
+      const rawId = appliedCoupon.rawOffer?._id?.toString() || appliedCoupon.rawOffer?.offerId?.toString();
+      const itemId = o.offerId?.toString() || o._id?.toString();
+      if (rawId && itemId && rawId === itemId) {
+        return true;
+      }
+      return false;
+    };
+
+    const result: any[] = [];
+    const seenKeys = new Set<string>();
+
+    // 1. Keep all auto-applied / non-manual offers from order.appliedOffers
+    appliedOffersList.forEach((o: any) => {
+      if (isSameAsAppliedCoupon(o)) return;
+      // Skip an unapplied/replaced explicit coupon from the original order
+      if (o.requiresCoupon === true) return;
+      const key = o.offerId?.toString() || o._id?.toString() || o.title || 'applied';
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        result.push(o);
+      }
+    });
+
+    // 2. Include eligible auto-applied Free Delivery offer from availableOffers if order has free delivery
+    //    or user qualifies, and it isn't already represented in result or appliedCoupon.
+    const hasFreeDelInResult = result.some((o: any) => o.freeDelivery || o.type === 'FREE_DELIVERY');
+    const appliedCouponCoversFreeDel = Boolean(appliedCoupon?.freeDelivery);
+    if (!hasFreeDelInResult) {
+      const availAutoFreeDel = availableOffers.find((o: any) =>
+        o.eligible !== false &&
+        (o.autoApply || o.requiresCoupon === false || o.type === 'FREE_DELIVERY') &&
+        o.requiresCoupon !== true &&
+        (o.freeDelivery || o.type === 'FREE_DELIVERY') &&
+        !isSameAsAppliedCoupon(o)
+      );
+      const inherentlyFree = !order?.couponCode && (order?.deliveryCharge === 0 || order?.originalDeliveryCharge === 0);
+
+      if (availAutoFreeDel && (order?.deliveryCharge === 0 || order?.originalDeliveryCharge === 0 || !order?.appliedOffers?.length)) {
+        result.push({
+          ...availAutoFreeDel,
+          offerId: availAutoFreeDel._id,
+          autoApply: true,
+        });
+      } else if (inherentlyFree && !appliedCouponCoversFreeDel) {
+        result.push({
+          _id: 'platform_free_delivery',
+          title: 'Free Delivery by FlashFits',
+          description: 'Free delivery, doorstep returns & waiting time applied on your order',
+          scope: 'admin',
+          freeDelivery: true,
+          freeReturn: true,
+          freeWaiting: true,
+          autoApply: true,
+          requiresCoupon: false,
+        });
+      }
+    }
+
+    return result;
+  }, [appliedOffersList, availableOffers, appliedCoupon, order?.couponCode, order?.deliveryCharge, order?.originalDeliveryCharge, order?.appliedOffers?.length]);
+
+  const effectiveAppliedOffersForModal = useMemo(() => {
+    const map = new Map<string, any>();
+    [...appliedOffersList, ...autoAppliedOffers].forEach((o: any) => {
+      if (o.requiresCoupon === true && appliedCoupon && o.couponCode?.toUpperCase() !== appliedCoupon.code?.toUpperCase()) {
+        return;
+      }
+      const key = o.offerId?.toString() || o._id?.toString() || o.couponCode;
+      if (key && !map.has(key)) {
+        map.set(key, o);
+      }
+    });
+    return Array.from(map.values());
+  }, [appliedOffersList, autoAppliedOffers, appliedCoupon]);
+
   const combinedOffersForModal = useMemo(() => {
     const map = new Map<string, any>();
-    availableOffers.forEach((o: any) => {
-      const key = o._id?.toString() || o.couponCode || Math.random().toString();
-      map.set(key, {
-        ...o,
-        merchantName: o.merchantName || (o.scope === 'merchant' ? storeName : undefined),
+    availableOffers
+      .filter(
+        (o: any) =>
+          o.reason !== 'You have already used this offer' &&
+          o.reason !== 'This offer is for first-time users only' &&
+          o.reason !== 'Offer usage limit reached'
+      )
+      .forEach((o: any) => {
+        const key = o._id?.toString() || o.couponCode || Math.random().toString();
+        map.set(key, {
+          ...o,
+          merchantName: o.merchantName || (o.scope === 'merchant' ? storeName : undefined),
+        });
       });
-    });
     appliedOffersList.forEach((o: any) => {
       const key = o._id?.toString() || o.offerId?.toString() || o.couponCode || 'applied';
       if (!map.has(key)) {
@@ -1188,7 +1230,7 @@ export default function OrderTrackingScreen() {
           _id: key,
           title: o.title || o.couponCode || 'Applied Discount',
           couponCode: o.couponCode,
-          requiresCoupon: !!o.couponCode,
+          requiresCoupon: !!o.requiresCoupon,
           discountAmount: o.discountApplied,
           discountType: o.discountType,
           discountValue: o.discountValue,
@@ -1205,11 +1247,11 @@ export default function OrderTrackingScreen() {
     return Array.from(map.values());
   }, [availableOffers, appliedOffersList, storeName]);
 
-  // ── Auto-applied Store promotions (excluding coupon code offers) ──
+  // ── Auto-applied Store promotions (excluding manual coupon code offers) ──
   let storeOffersDiscount = 0;
-  if (appliedOffersList.length > 0 && keptSubtotal > 0) {
-    for (const appliedOffer of appliedOffersList) {
-      if (appliedOffer.couponCode) {
+  if (autoAppliedOffers.length > 0 && keptSubtotal > 0) {
+    for (const appliedOffer of autoAppliedOffers) {
+      if (appliedOffer.requiresCoupon) {
         continue;
       }
       const minSpend = (appliedOffer as any).conditions?.minCartValue || (appliedOffer as any).conditions?.minOrderValue || 0;
@@ -1252,34 +1294,31 @@ export default function OrderTrackingScreen() {
 
   // ── Free Logistics Status & Charges ──
   const couponThresholdMet = !appliedCoupon?.minCartValue || keptSubtotal >= appliedCoupon.minCartValue;
+  const hasAutoFreeDeliveryOffer = autoAppliedOffers.some((o: any) => o.freeDelivery || o.type === 'FREE_DELIVERY');
+  const hasAutoFreeReturnOffer = autoAppliedOffers.some((o: any) => o.freeReturn || o.freeDelivery || o.type === 'FREE_DELIVERY');
+  const hasAutoFreeWaitingOffer = autoAppliedOffers.some((o: any) => o.freeWaiting || o.freeDelivery || o.type === 'FREE_DELIVERY');
 
   const isFreeDelivery = Boolean(
-    (!isCouponRemovedByUser && (
-      (appliedCoupon?.freeDelivery && couponThresholdMet) || 
-      appliedOffersList.some((o: any) => o.freeDelivery || o.type === 'FREE_DELIVERY') ||
-      order?.deliveryCharge === 0
-    )) ||
-    (order?.originalDeliveryCharge === 0 && (!order?.appliedOffers || order?.appliedOffers.length === 0))
+    (appliedCoupon?.freeDelivery && couponThresholdMet) ||
+    hasAutoFreeDeliveryOffer ||
+    (!order?.couponCode && order?.deliveryCharge === 0) ||
+    (order?.couponCode && !isCouponRemovedByUser && order?.deliveryCharge === 0) ||
+    order?.originalDeliveryCharge === 0
   );
 
   const isFreeReturn = Boolean(
     isFreeDelivery ||
-    (!isCouponRemovedByUser && (
-      (appliedCoupon?.freeReturn && couponThresholdMet) ||
-      (appliedCoupon?.freeDelivery && couponThresholdMet) ||
-      appliedOffersList.some((o: any) => o.freeReturn || o.freeDelivery || o.type === 'FREE_DELIVERY') ||
-      order?.returnCharge === 0
-    )) ||
-    (order?.originalReturnCharge === 0 && (!order?.appliedOffers || order?.appliedOffers.length === 0))
+    (appliedCoupon?.freeReturn && couponThresholdMet) ||
+    hasAutoFreeReturnOffer ||
+    (!order?.couponCode && order?.returnCharge === 0) ||
+    (order?.couponCode && !isCouponRemovedByUser && order?.returnCharge === 0) ||
+    order?.originalReturnCharge === 0
   );
 
   const isFreeWaiting = Boolean(
     isFreeDelivery ||
-    (!isCouponRemovedByUser && (
-      (appliedCoupon?.freeWaiting && couponThresholdMet) ||
-      (appliedCoupon?.freeDelivery && couponThresholdMet) ||
-      appliedOffersList.some((o: any) => o.freeWaiting || o.freeDelivery || o.type === 'FREE_DELIVERY')
-    ))
+    (appliedCoupon?.freeWaiting && couponThresholdMet) ||
+    hasAutoFreeWaitingOffer
   );
 
   const originalDeliveryCharge = Number(order?.originalDeliveryCharge ?? order?.deliveryCharge ?? 0);
@@ -1946,19 +1985,18 @@ export default function OrderTrackingScreen() {
           </View>
         )}
 
-        {/* Auto-applied store offers (if any non-coupon offers exist in order) */}
-        {appliedOffersList
-          .filter((o: any) => !o.couponCode && (!appliedCoupon || o.offerId !== (appliedCoupon as any)._id))
-          .map((appliedItem: any, idx: number) => {
+        {/* Auto-applied platform / store offers (stay active alongside any applied coupon) */}
+        {autoAppliedOffers.map((appliedItem: any, idx: number) => {
             const minSpend = appliedItem.conditions?.minCartValue || appliedItem.conditions?.minOrderValue || 0;
             const thresholdMet = minSpend === 0 || keptSubtotal >= minSpend;
-            const offerStoreName = appliedItem.merchantName || (appliedItem.scope === 'merchant' ? storeName : (appliedItem.scope === 'admin' ? 'FlashFits Platform' : storeName));
+            const offerStoreName = appliedItem.merchantName || (appliedItem.scope === 'merchant' ? storeName : 'FlashFits Platform');
+            const isFreeDeliveryOffer = Boolean(appliedItem.freeDelivery || appliedItem.type === 'FREE_DELIVERY');
 
             const discountTag = appliedItem.discountType === 'percentage' && appliedItem.discountValue
               ? `${appliedItem.discountValue}% OFF${appliedItem.maxDiscount ? ` (Up to ₹${appliedItem.maxDiscount})` : ''}`
               : appliedItem.discountType === 'flat' && appliedItem.discountValue
               ? `Flat ₹${appliedItem.discountValue} OFF`
-              : appliedItem.freeDelivery
+              : isFreeDeliveryOffer
               ? 'Free Delivery'
               : null;
 
@@ -2059,7 +2097,7 @@ export default function OrderTrackingScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 2 }}>
                   <View style={{ flex: 1, marginRight: 8 }}>
                     <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#0F172A' }}>
-                      {appliedItem.title || 'Store promotion'}
+                      {appliedItem.title || (isFreeDeliveryOffer ? 'Free Delivery by FlashFits' : 'Store promotion')}
                     </Text>
                     {appliedItem.description ? (
                       <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }} numberOfLines={2}>
@@ -2075,6 +2113,15 @@ export default function OrderTrackingScreen() {
                       </Text>
                       <Text style={{ fontSize: 9.5, color: '#16A34A', fontFamily: Typography.fontFamily.medium }}>
                         Applied on bill
+                      </Text>
+                    </View>
+                  ) : thresholdMet && isFreeDeliveryOffer ? (
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#16A34A' }}>
+                        FREE
+                      </Text>
+                      <Text style={{ fontSize: 9.5, color: '#16A34A', fontFamily: Typography.fontFamily.medium }}>
+                        {originalDeliveryCharge > 0 ? `Saved ₹${originalDeliveryCharge}` : 'Active on order'}
                       </Text>
                     </View>
                   ) : null}
@@ -2148,6 +2195,21 @@ export default function OrderTrackingScreen() {
           <Text style={{ fontSize: 14, fontWeight: '700', color: theme.primary }}>Help</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Fixed OTP Bar (Always visible during active order flow) */}
+      {(otp || order?.otp) && !isCompleted && !isCancelled && !isRiderVerified && (
+        <View style={styles.fixedOtpBar}>
+          <View style={styles.fixedOtpLeft}>
+            <Ionicons name="key-outline" size={16} color="#1D4ED8" />
+            <Text style={styles.fixedOtpLabel}>
+              {isTryPhase ? 'Trial Completion OTP' : 'Handover OTP'}
+            </Text>
+          </View>
+          <View style={styles.fixedOtpPill}>
+            <Text style={styles.fixedOtpValue}>{otp || order?.otp}</Text>
+          </View>
+        </View>
+      )}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -2330,18 +2392,6 @@ export default function OrderTrackingScreen() {
                   <Ionicons name="call" size={18} color="#fff" />
                 </TouchableOpacity>
               )}
-            </View>
-          </View>
-        )}
-
-        {/* ─── Handover OTP Badge (Only in-transit before delivery) ─── */}
-        {otp && status === 'in_transit' && (
-          <View style={styles.otpCard}>
-            <Ionicons name="key-outline" size={18} color="#1A73E8" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.otpText}>
-                Handover OTP: <Text style={{ fontWeight: '900', letterSpacing: 2 }}>{otp}</Text>
-              </Text>
             </View>
           </View>
         )}
@@ -3959,7 +4009,7 @@ export default function OrderTrackingScreen() {
         visible={offersModalVisible}
         onClose={() => setOffersModalVisible(false)}
         offers={combinedOffersForModal}
-        appliedOffers={appliedOffersList}
+        appliedOffers={effectiveAppliedOffersForModal}
         appliedCouponCode={appliedCoupon?.code || null}
         onApplyCoupon={handleApplyCouponCode}
         onApplyOffer={handleApplyOffer}
@@ -4408,6 +4458,38 @@ const styles = StyleSheet.create({
   callBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 
   // OTP
+  fixedOtpBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#EFF6FF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#BFDBFE',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  fixedOtpLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  fixedOtpLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E3A8A',
+  },
+  fixedOtpPill: {
+    backgroundColor: '#1D4ED8',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  fixedOtpValue: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 3,
+  },
   otpCard: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#EFF6FF', borderRadius: 12,
     padding: 14, marginBottom: 16, gap: 10,

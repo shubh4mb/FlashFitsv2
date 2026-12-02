@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import {
     View,
     Text,
@@ -34,8 +34,7 @@ const getBackendBaseUrl = (): string => {
   return (Constants.expoConfig?.extra?.BACKEND_URL || 'https://api.theflashfits.com').replace(/\/+$/, '');
 };
 
-// Constant static HTML to ensure the WebView NEVER reloads on React state updates
-const STATIC_MAP_HTML = `
+const buildMapHtml = (backendBaseUrl: string, initialLat: number, initialLng: number): string => `
 <!DOCTYPE html>
 <html>
   <head>
@@ -60,6 +59,7 @@ const STATIC_MAP_HTML = `
       #map {
         height: 100%;
         width: 100%;
+        background: #F1F5F9;
       }
       .leaflet-control-attribution {
         display: none !important;
@@ -71,9 +71,16 @@ const STATIC_MAP_HTML = `
     <script>
       var map = null;
       var isProgrammaticMove = false;
+      var pendingCoords = [${initialLat}, ${initialLng}];
+      var pendingZoom = 16;
+      var fallbackLayerAdded = false;
 
       function init(lat, lng) {
-        if (map) return;
+        if (typeof lat === 'number' && typeof lng === 'number') {
+          pendingCoords = [lat, lng];
+        }
+        if (map || typeof L === 'undefined') return;
+
         map = L.map('map', {
           zoomControl: false,
           attributionControl: false,
@@ -84,16 +91,25 @@ const STATIC_MAP_HTML = `
           keyboard: false,
           inertia: true,
           inertiaDeceleration: 3000,
-        }).setView([lat, lng], 16);
+        }).setView(pendingCoords, pendingZoom);
 
-        L.tileLayer('${getBackendBaseUrl()}/api/map/tiles/{s}/voyager/{z}/{x}/{y}{r}.png', {
+        var primaryLayer = L.tileLayer('${backendBaseUrl}/api/map/tiles/{s}/voyager/{z}/{x}/{y}{r}.png', {
           maxZoom: 19,
           subdomains: 'abcd',
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'
         }).addTo(map);
 
+        primaryLayer.on('tileerror', function() {
+          if (fallbackLayerAdded) return;
+          fallbackLayerAdded = true;
+          try { map.removeLayer(primaryLayer); } catch (e) {}
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+          }).addTo(map);
+        });
+
         map.on('movestart', function() {
-          if (!isProgrammaticMove) {
+          if (!isProgrammaticMove && window.ReactNativeWebView) {
             window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'dragStart' }));
           }
         });
@@ -104,27 +120,36 @@ const STATIC_MAP_HTML = `
             return;
           }
           var c = map.getCenter();
-          window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'centerChanged',
-            lat: c.lat,
-            lng: c.lng
-          }));
+          if (window.ReactNativeWebView) {
+            window.ReactNativeWebView.postMessage(JSON.stringify({
+              type: 'centerChanged',
+              lat: c.lat,
+              lng: c.lng
+            }));
+          }
         });
 
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapReady' }));
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapReady' }));
+        }
       }
 
       function moveTo(lat, lng, zoom) {
+        pendingCoords = [lat, lng];
+        pendingZoom = zoom || (map ? map.getZoom() : 16) || 16;
         if (!map) {
           init(lat, lng);
           return;
         }
         isProgrammaticMove = true;
-        map.setView([lat, lng], zoom || map.getZoom() || 16, { animate: true, duration: 0.8 });
+        map.setView([lat, lng], pendingZoom, { animate: true, duration: 0.8 });
       }
 
       window.init = init;
       window.moveTo = moveTo;
+      window.addEventListener('load', function() {
+        init(pendingCoords[0], pendingCoords[1]);
+      });
     </script>
   </body>
 </html>
@@ -143,6 +168,11 @@ export default function SelectLocationScreen() {
         latitude: userLocation?.latitude || DEFAULT_FALLBACK_COORDS.latitude,
         longitude: userLocation?.longitude || DEFAULT_FALLBACK_COORDS.longitude,
     });
+
+    const mapHtml = useMemo(
+        () => buildMapHtml(getBackendBaseUrl(), initialCoords.current.latitude, initialCoords.current.longitude),
+        []
+    );
 
     const [centerCoords, setCenterCoords] = useState(initialCoords.current);
     const centerCoordsRef = useRef(initialCoords.current);
@@ -494,17 +524,21 @@ export default function SelectLocationScreen() {
             {/* Map WebView with disabled native scroll for buttery smooth dragging */}
             <WebView
                 ref={webviewRef}
+                originWhitelist={['*']}
                 onMessage={onMessage}
-                source={{ html: STATIC_MAP_HTML }}
+                source={{ html: mapHtml }}
                 onLoadEnd={() => {
                     sendToWebview(`init(${initialCoords.current.latitude}, ${initialCoords.current.longitude})`);
                 }}
-                style={{ flex: 1 }}
+                onError={(e) => console.warn('[SelectLocation] WebView error:', e.nativeEvent)}
+                onHttpError={(e) => console.warn('[SelectLocation] WebView HTTP error:', e.nativeEvent)}
+                style={{ flex: 1, backgroundColor: '#F8FAFC' }}
                 scrollEnabled={false}
                 bounces={false}
                 overScrollMode="never"
                 javaScriptEnabled={true}
                 domStorageEnabled={true}
+                mixedContentMode="always"
             />
 
             {/* Center Fixed Marker with Lift Animation */}

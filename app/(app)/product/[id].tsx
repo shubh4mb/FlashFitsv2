@@ -1,11 +1,14 @@
 import { fetchRelatedProducts, productDetailPage } from '@/api/products';
+import { getMerchantOffers, Offer } from '@/api/offers';
 import flashfitsLogo from '@/assets/images/logo/logo.png';
 import Loader from '@/components/common/Loader';
+import MerchantCouponCarousel from '@/components/common/MerchantCouponCarousel';
 import ProductCard from '@/components/common/ProductCard';
 import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
 import { useAddress } from '@/context/AddressContext';
 import { useCart } from '@/context/CartContext';
 import { useGender } from '@/context/GenderContext';
+import { useOffers } from '@/context/OffersContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { addToRecentlyViewed } from '@/utils/recentlyViewed';
 import { Ionicons } from '@expo/vector-icons';
@@ -75,6 +78,8 @@ const ProductDetailPage = () => {
   const { toggleWishlist, isInWishlist } = useWishlist();
   const { cart, addToCart: addItemToCart } = useCart();
   const { courierCart, addToCourierCart: addItemToCourierCart } = useCourierCart();
+  const { offers: availableOffers, flashSales } = useOffers();
+  const [merchantOffers, setMerchantOffers] = useState<Offer[]>([]);
   const instantCartCount = cart?.merchantCarts?.length || 0;
   const courierCartCount = courierCart?.items?.length || 0;
 
@@ -713,6 +718,148 @@ const ProductDetailPage = () => {
 
   const isMaxStockInCart = selectedSize ? (activeVariantStock > 0 && currentInCartQty >= activeVariantStock) : false;
 
+  // Fetch merchant-specific offers for this product's store
+  const productMerchantId = useMemo(() => {
+    const rawMid =
+      product?.merchantId?._id ||
+      product?.merchantId ||
+      product?.shopMerchantId ||
+      product?.sourceMerchantId;
+    return rawMid ? String(rawMid) : null;
+  }, [product]);
+
+  useEffect(() => {
+    if (!productMerchantId || productMerchantId.length !== 24) {
+      setMerchantOffers([]);
+      return;
+    }
+    let mounted = true;
+    getMerchantOffers(productMerchantId)
+      .then((res) => {
+        if (mounted) setMerchantOffers(Array.isArray(res) ? res : []);
+      })
+      .catch(() => {
+        if (mounted) setMerchantOffers([]);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [productMerchantId]);
+
+  // Filter offers & coupons applicable to this product
+  const applicableOffers = useMemo(() => {
+    if (!product) return [];
+
+    const now = Date.now();
+    const offerMap = new Map<string, any>();
+
+    [...availableOffers, ...flashSales, ...merchantOffers].forEach((o: any) => {
+      if (!o || !o._id) return;
+      const key = String(o._id);
+      if (!offerMap.has(key)) {
+        offerMap.set(key, o);
+      }
+    });
+
+    const prodIds = [
+      product._id,
+      product.styleGroupId,
+      product.productCode,
+      product.warehouseProductId,
+      activeVariant?._id,
+      ...(Array.isArray(product.variants) ? product.variants.map((v: any) => v._id) : []),
+    ]
+      .filter(Boolean)
+      .map((x: any) => String(x));
+
+    const prodCatId = product.categoryId?._id ? String(product.categoryId._id) : (product.categoryId ? String(product.categoryId) : null);
+    const prodSubCatId = product.subCategoryId?._id ? String(product.subCategoryId._id) : (product.subCategoryId ? String(product.subCategoryId) : null);
+    const prodCollectionIds = Array.isArray(product.collectionIds)
+      ? product.collectionIds.map((c: any) => String(c?._id || c))
+      : [];
+    const prodGenders = (Array.isArray(product.gender) ? product.gender : (product.gender ? [product.gender] : []))
+      .map((g: any) => String(g).toUpperCase());
+
+    return Array.from(offerMap.values())
+      .filter((offer: any) => {
+        if (offer.isActive === false) return false;
+        if (offer.startDate && new Date(offer.startDate).getTime() > now) return false;
+        if (offer.endDate && new Date(offer.endDate).getTime() <= now) return false;
+
+        // Exclude offers permanently unavailable to this user
+        if (
+          offer.reason === 'You have already used this offer' ||
+          offer.reason === 'This offer is for first-time users only' ||
+          offer.reason === 'Offer usage limit reached' ||
+          offer.reason === 'This coupon is not valid for your account'
+        ) {
+          return false;
+        }
+
+        // Scope / merchant match
+        if (offer.scope === 'merchant') {
+          const offerMid = offer.merchantId?._id ? String(offer.merchantId._id) : (offer.merchantId ? String(offer.merchantId) : null);
+          if (!offerMid || !productMerchantId || offerMid !== productMerchantId) {
+            return false;
+          }
+        }
+
+        // Fulfillment / order type match
+        if (offer.applicableTo && offer.applicableTo !== 'both') {
+          if (offer.applicableTo === 'try_and_buy' && !hasAnyTryAndBuy) {
+            return false;
+          }
+        }
+
+        // Item-level conditions (matches backend offerEngine.isItemApplicable)
+        const cond = offer.conditions || {};
+        const condProductIds = cond.productIds || [];
+        const condCategoryIds = cond.categoryIds || [];
+        const condSubCategoryIds = cond.subCategoryIds || [];
+        const condCollectionId = cond.collectionId;
+        const condGenders = cond.genders || [];
+
+        const hasItemRestrictions =
+          condProductIds.length > 0 ||
+          condCategoryIds.length > 0 ||
+          condSubCategoryIds.length > 0 ||
+          Boolean(condCollectionId) ||
+          condGenders.length > 0;
+
+        if (!hasItemRestrictions) return true;
+
+        if (condProductIds.length > 0) {
+          const matchPid = condProductIds.some((pid: any) => prodIds.includes(String(pid?._id || pid)));
+          if (matchPid) return true;
+        }
+        if (condCollectionId && prodCollectionIds.includes(String(condCollectionId?._id || condCollectionId))) {
+          return true;
+        }
+        if (condCategoryIds.length > 0) {
+          const catStrs = condCategoryIds.map((cid: any) => String(cid?._id || cid));
+          if ((prodCatId && catStrs.includes(prodCatId)) || (prodSubCatId && catStrs.includes(prodSubCatId))) {
+            return true;
+          }
+        }
+        if (condSubCategoryIds.length > 0 && prodSubCatId) {
+          const subCatStrs = condSubCategoryIds.map((sid: any) => String(sid?._id || sid));
+          if (subCatStrs.includes(prodSubCatId)) return true;
+        }
+        if (condGenders.length > 0 && prodGenders.length > 0) {
+          const condGendersUpper = condGenders.map((g: any) => String(g).toUpperCase());
+          if (prodGenders.some((g: string) => condGendersUpper.includes(g))) return true;
+        }
+
+        return false;
+      })
+      .sort((a: any, b: any) => {
+        const aIsCoupon = a.requiresCoupon || a.couponCode ? 1 : 0;
+        const bIsCoupon = b.requiresCoupon || b.couponCode ? 1 : 0;
+        if (bIsCoupon !== aIsCoupon) return bIsCoupon - aIsCoupon;
+        return (b.priority || 0) - (a.priority || 0);
+      });
+  }, [product, activeVariant, availableOffers, flashSales, merchantOffers, productMerchantId, hasAnyTryAndBuy]);
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -881,6 +1028,24 @@ const ProductDetailPage = () => {
               </View>
             )}
           </View>
+
+          {/* Applicable Offers & Coupons */}
+          {applicableOffers.length > 0 && (
+            <View style={styles.offersSection}>
+              <View style={styles.offersSectionHeader}>
+                <View style={styles.offersSectionTitleRow}>
+                  <Ionicons name="pricetag" size={14} color={theme.primary} />
+                  <Text style={styles.offersSectionTitle}>Applicable Offers & Coupons</Text>
+                </View>
+                <View style={[styles.offersCountPill, { backgroundColor: theme.primary + '14' }]}>
+                  <Text style={[styles.offersCountText, { color: theme.primary }]}>
+                    {applicableOffers.length} available
+                  </Text>
+                </View>
+              </View>
+              <MerchantCouponCarousel offers={applicableOffers} theme={theme} />
+            </View>
+          )}
 
           {/* Store Inactive or Out of Stock Alert Banner */}
           {isStoreInactive && (
@@ -2777,6 +2942,34 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFBFC',
     borderRadius: 14,
     marginBottom: 18,
+  },
+  offersSection: {
+    marginBottom: 16,
+  },
+  offersSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  offersSectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  offersSectionTitle: {
+    fontSize: 13.5,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#0F172A',
+  },
+  offersCountPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 10,
+  },
+  offersCountText: {
+    fontSize: 11,
+    fontFamily: Typography.fontFamily.bold,
   },
   fulfillmentSection: {
     marginBottom: 16,

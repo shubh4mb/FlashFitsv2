@@ -1205,9 +1205,13 @@ export default function CartScreen() {
                           cartContext={{
                             items: mc.items,
                             subtotal: mTotals?.subtotal,
-                            merchantTotals: {
-                              [mc.merchantId]: mTotals?.subtotal,
-                            },
+                            merchantTotals: (mc.items || []).reduce((acc: Record<string, number>, item: any) => {
+                              const mid = item.merchantId?._id || item.merchantId || mc.merchantId;
+                              if (mid) {
+                                acc[String(mid)] = (acc[String(mid)] || 0) + ((item.price || 0) * (item.quantity || 1));
+                              }
+                              return acc;
+                            }, mc.merchantId ? { [mc.merchantId]: mTotals?.subtotal || 0 } : {}),
                           }}
                           themeColor={BrandColors.matteBlack}
                           orderType="try_and_buy"

@@ -268,7 +268,7 @@ export default function LiveOrderMap({
             });
 
             // High performance CartoDB Voyager tiles proxied through Backend (keeps API key secure)
-            L.tileLayer('${backendBaseUrl}/api/map/tiles/{s}/voyager/{z}/{x}/{y}{r}.png', {
+            const primaryLayer = L.tileLayer('${backendBaseUrl}/api/map/tiles/{s}/voyager/{z}/{x}/{y}{r}.png', {
               maxZoom: 19,
               minZoom: 4,
               subdomains: 'abcd',
@@ -277,6 +277,17 @@ export default function LiveOrderMap({
               keepBuffer: 3,
               attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
             }).addTo(map);
+
+            let fallbackLayerAdded = false;
+            primaryLayer.on('tileerror', function() {
+              if (fallbackLayerAdded) return;
+              fallbackLayerAdded = true;
+              try { map.removeLayer(primaryLayer); } catch (e) {}
+              L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                minZoom: 4,
+              }).addTo(map);
+            });
 
             // Store Marker
             const storeIcon = L.divIcon({
@@ -434,6 +445,7 @@ export default function LiveOrderMap({
           }}
           javaScriptEnabled={true}
           domStorageEnabled={true}
+          mixedContentMode="always"
           scalesPageToFit={false}
           scrollEnabled={false}
           nestedScrollEnabled={true}
@@ -529,6 +541,7 @@ export default function LiveOrderMap({
               }}
               javaScriptEnabled={true}
               domStorageEnabled={true}
+              mixedContentMode="always"
               scalesPageToFit={false}
               scrollEnabled={false}
               overScrollMode="never"

@@ -117,10 +117,12 @@ export default function MerchantCouponCarousel({
           const offerTag =
             offer.discountAmount
               ? `Save ₹${offer.discountAmount}`
-              : offer.discountType === 'percentage'
+              : offer.discountType === 'percentage' && offer.discountValue
               ? `${offer.discountValue}% OFF`
               : offer.discountValue
               ? `FLAT ₹${offer.discountValue} OFF`
+              : (offer.freeDelivery || offer.type === 'FREE_DELIVERY')
+              ? 'FREE DELIVERY'
               : 'Special Offer';
 
           return (

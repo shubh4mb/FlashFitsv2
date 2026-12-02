@@ -5,6 +5,7 @@ import Skeleton from '@/components/common/Skeleton';
 import MainHeader from '@/components/layout/MainHeader';
 import FeaturedCollectionsSection from '@/components/sections/FeaturedCollectionsSection';
 import MerchantLogosSection from '@/components/sections/MerchantLogosSection';
+import WarehousePartnersSection from '@/components/sections/WarehousePartnersSection';
 import OfferBanner from '@/components/sections/OfferBanner';
 import ProductHorizontalSection from '@/components/sections/ProductHorizontalSection';
 import PromotionalCarousel from '@/components/sections/PromotionalCarousel';
@@ -59,6 +60,7 @@ export default function HomeScreen() {
   const [collections, setCollections] = useState<any[]>([]);
   const [banners, setBanners] = useState<any>({});
   const [merchants, setMerchants] = useState<any[]>([]);
+  const [warehousePartners, setWarehousePartners] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const targetLat = selectedAddress?.location?.coordinates?.[1] ?? userLocation?.latitude ?? DEFAULT_FALLBACK_COORDS.latitude;
@@ -85,6 +87,7 @@ export default function HomeScreen() {
       setCampaignFromCollections(parsedCollections);
 
       setMerchants(feedData?.merchants?.merchants || feedData?.merchants?.data?.merchants || []);
+      setWarehousePartners(feedData?.merchants?.warehousePartners || feedData?.merchants?.data?.warehousePartners || []);
       setBanners(feedData?.banners?.banners || feedData?.banners || {});
     } catch (error: any) {
       if (!error?.isAuthError) {
@@ -179,6 +182,13 @@ export default function HomeScreen() {
 
               {/* Verified Partner Stores Near You */}
               <MerchantLogosSection refreshKey={refreshKey} initialMerchants={merchants} />
+
+              {/* Warehouse Partners (Consignment Boutiques at FlashFits Hub) */}
+              <WarehousePartnersSection
+                refreshKey={refreshKey}
+                initialPartners={warehousePartners}
+                warehouseStores={merchants}
+              />
 
               {/* Offers & Flash Deals */}
               <OfferBanner />

@@ -111,7 +111,7 @@ export default function FlashMartScreen() {
           lng
         ),
         fetchMerchants(lat, lng, selectedGender, true).catch(() => null),
-        fetchWarehouseMerchants(lat, lng).catch(() => null),
+        fetchWarehouseMerchants(lat, lng, selectedGender).catch(() => null),
       ]);
 
       const items = Array.isArray(warehouseData)
@@ -157,10 +157,13 @@ export default function FlashMartScreen() {
     return warehouseMerchants.filter((m) => {
       if (isWarehouseEntity(m)) return false;
       if (!m.genderCategory || m.genderCategory.length === 0) return true;
-      return (
-        m.genderCategory.includes(selectedGender) ||
-        m.genderCategory.some((g: string) => g.toUpperCase() === selectedGender.toUpperCase())
-      );
+      const targetUpper = selectedGender.toUpperCase();
+      return m.genderCategory.some((g: string) => {
+        const gUpper = String(g).toUpperCase();
+        if (gUpper === targetUpper || gUpper === 'UNISEX' || gUpper === 'ALL') return true;
+        if (targetUpper === 'KIDS') return ['KIDS', 'BOYS', 'GIRLS'].includes(gUpper);
+        return false;
+      });
     });
   }, [warehouseMerchants, selectedGender]);
 

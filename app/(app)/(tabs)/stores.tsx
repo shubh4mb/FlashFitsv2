@@ -136,12 +136,14 @@ export default function StoresScreen() {
   };
 
   const filteredMerchants = useMemo(() => {
+    const targetUpper = selectedGender.toUpperCase();
     return merchants.filter(m => {
-      const matchesGender = m.genderCategory && (
-        m.genderCategory.includes(selectedGender) || 
-        m.genderCategory.includes('Unisex') ||
-        m.genderCategory.some(g => g.toUpperCase() === selectedGender.toUpperCase())
-      );
+      const matchesGender = m.genderCategory && m.genderCategory.some(g => {
+        const gUpper = String(g).toUpperCase();
+        if (gUpper === targetUpper || gUpper === 'UNISEX' || gUpper === 'ALL') return true;
+        if (targetUpper === 'KIDS') return ['KIDS', 'BOYS', 'GIRLS'].includes(gUpper);
+        return false;
+      });
 
       if (hasLocation && instantTry) {
         return matchesGender && m.isOnline && m.isNearby;
