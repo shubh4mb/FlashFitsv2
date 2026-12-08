@@ -18,7 +18,7 @@ The FlashFits **customer app**. Expo SDK 54, expo-router, NativeWind, TypeScript
 **Read the versioned docs for the installed SDK before writing code:**
 https://docs.expo.dev/versions/v54.0.0/
 
-SDK 54 with `newArchEnabled: true` and the React Compiler on. Patterns from older SDKs, from blog posts, or
+SDK 54 with `newArchEnabled: true`. The React Compiler is **off** (`app.json` `experiments.reactCompiler: false`). Patterns from older SDKs, from blog posts, or
 from memory are frequently wrong — `expo-av` is deprecated in favour of `expo-audio`/`expo-video`,
 `expo-file-system` has a legacy import path, and the notification APIs changed. Check the docs for the
 specific version.
@@ -50,7 +50,7 @@ npx expo start --android|--ios
 npm run lint
 
 eas build --profile production    # channels: development | preview | production (eas.json)
-eas update --branch production    # OTA JS-only update
+npm run ota:publish -- --notes "…"  # OTA JS-only update, self-hosted (scripts/publish-ota.mjs)
 
 git config core.hooksPath .githooks   # once per clone
 ```
@@ -81,8 +81,9 @@ local.
 
 ## Over-the-air updates
 
-`expo-updates` is configured (`app.json`: `updates.url`, `checkAutomatically: ON_LOAD`,
-`runtimeVersion.policy: "appVersion"`).
+`expo-updates` is configured against **our own server** (`app.json` `updates.url` →
+`api.theflashfits.com/api/ota/customer/manifest`, channel `production`, `runtimeVersion.policy: "appVersion"`).
+Publish with `npm run ota:publish`, **not** `eas update`. Updates are **not code-signed** yet.
 
 **`runtimeVersion` is tied to `version`.** Bumping `version` in `app.json` means an OTA update no longer
 reaches existing installs until they update from the store. So:
@@ -122,6 +123,20 @@ Run `VERIFY.md`. Walk the flows on a **real device at a small screen size** with
 most of this app's defects are layout, empty-state and permission-prompt bugs that only appear there.
 
 Three failed fix attempts on one problem → stop, revert, record it in `docs/KNOWN-ISSUES.md`, tell the human.
+
+## Agent skills
+
+Before starting a task below, open that skill’s `SKILL.md` in `.agents/skills/<name>/` (Claude Code also lists it
+automatically). Repo rules win over a skill.
+
+| When you are doing this | Read this skill first |
+|---|---|
+| Writing or reviewing React Native screens, lists, animation | `react-native-skills` |
+| Slow screens, dropped frames, memory, bundle size | `react-native-best-practices` |
+
+**Design work:** the screen canvas is `../FF_api_web/docs/design/` (read its `README.md`) — update the canvas first, then implement.
+
+What is installed, what was rejected and why: `../FF_api_web/docs/ecosystem/AGENT-SKILLS.md`.
 
 ## Git
 

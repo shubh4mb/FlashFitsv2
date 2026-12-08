@@ -1,0 +1,6 @@
+source: https://github.com/callstackincubator/agent-skills
+commit: 59e9d17446a248b21d86f078fcd0bd2d36db1ca4
+path: skills/react-native-best-practices
+license: MIT
+copied: 2026-12-08
+note: 12 screenshot PNGs (about 6 MB) left out to keep the repo small; text is unchanged.
