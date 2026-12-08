@@ -12,6 +12,7 @@ import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGender } from '@/context/GenderContext';
 import { GenderThemes, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { listenOrderUpdates } from '@/sockets/order.socket';
 
 type Item = {
@@ -137,7 +138,7 @@ export default function ReturnItemsScreen() {
     <View style={styles.itemCard}>
       <View style={styles.imageContainer}>
         {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.image} />
+          <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.image} />
         ) : (
           <View style={[styles.image, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
             <Ionicons name="shirt-outline" size={24} color="#CBD5E1" />

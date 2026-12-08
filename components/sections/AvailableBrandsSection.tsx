@@ -17,6 +17,7 @@ import { useGender } from '@/context/GenderContext';
 import { useAddress, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
 import { fetchCourierProducts } from '@/api/products';
 import { GenderThemes, Typography, BrandColors } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 
 interface Merchant {
   _id: string;
@@ -116,7 +117,7 @@ export default function AvailableBrandsSection({
         <View style={styles.merchantLogoContainer}>
           {hasLogo ? (
             <Image 
-              source={{ uri: item.logo?.url }} 
+              source={{ uri: optimizeCloudinaryUrl(item.logo?.url, 'THUMB') }} 
               style={styles.merchantLogo} 
               contentFit="cover"
               transition={200}

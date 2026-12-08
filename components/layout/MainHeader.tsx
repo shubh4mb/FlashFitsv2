@@ -37,6 +37,7 @@ import { useCourierCart } from "@/context/CourierCartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { fetchCategories } from "../../api/categories";
 import { BrandColors, GenderThemes, Typography } from "../../constants/theme";
+import { optimizeCloudinaryUrl } from "../../utils/cloudinary";
 import { useAddress } from "../../context/AddressContext";
 import { Gender, useGender } from "../../context/GenderContext";
 import Skeleton from "../common/Skeleton";
@@ -734,7 +735,7 @@ export default function MainHeader({
                                                 <View style={[styles.logoWrapper, isActive && styles.logoWrapperActive]}>
                                                     {logoUrl ? (
                                                         <Image
-                                                            source={{ uri: logoUrl }}
+                                                            source={{ uri: optimizeCloudinaryUrl(logoUrl, 'THUMB') }}
                                                             style={styles.categoryLogo}
                                                             contentFit="contain"
                                                             cachePolicy="memory-disk"

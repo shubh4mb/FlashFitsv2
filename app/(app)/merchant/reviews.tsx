@@ -1,5 +1,6 @@
 import { getReviews } from '@/api/reviews';
 import { GenderThemes } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useGender } from '@/context/GenderContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
@@ -90,7 +91,7 @@ export default function MerchantReviewsScreen() {
       {item.images && item.images.length > 0 && (
         <View style={styles.imageGallery}>
           {item.images.map((img: string, i: number) => (
-            <Image key={i} source={{ uri: img }} style={styles.reviewImage} />
+            <Image key={i} source={{ uri: optimizeCloudinaryUrl(img, 'CARD') }} style={styles.reviewImage} />
           ))}
         </View>
       )}

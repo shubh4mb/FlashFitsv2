@@ -13,6 +13,7 @@ import { useAddress, DEFAULT_FALLBACK_COORDS } from '../../context/AddressContex
 import { getRecentlyViewed, Product } from '../../utils/recentlyViewed';
 import ProductCard from '../common/ProductCard';
 import Skeleton from '../common/Skeleton';
+import ViewAllCard from '../common/ViewAllCard';
 import { ScrollView } from 'react-native';
 
 const ProductSectionSkeleton = () => (
@@ -120,6 +121,12 @@ const RecentlyViewedSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         windowSize={10}
+        ListFooterComponent={
+          <ViewAllCard
+            onPress={() => router.push('/(app)/recently-viewed' as any)}
+            subtitle="See your full history"
+          />
+        }
       />
     </View>
   );

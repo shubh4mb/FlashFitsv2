@@ -15,6 +15,7 @@ import {
   Dimensions,
   TouchableWithoutFeedback,
   Platform,
+  AppState,
 } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { Image } from 'expo-image';
@@ -25,7 +26,8 @@ import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGender } from '@/context/GenderContext';
 import { GenderThemes, Typography, BrandColors } from '@/constants/theme';
-import { getOrderById, finalpaymentInitiate, finalPaymentVerify, confirmCodSelection, reportUnresponsiveRider, confirmClothSelection, cancelOrder } from '@/api/orders';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
+import { getOrderById, finalpaymentInitiate, finalPaymentVerify, confirmCodSelection, reportUnresponsiveRider, confirmClothSelection, updateOrderCoupon, cancelOrder } from '@/api/orders';
 import { getMyReviews } from '@/api/reviews';
 import { joinOrderRoom, listenOrderUpdates, removeOrderListeners, leaveOrderRoom } from '@/sockets/order.socket';
 import { getSocket } from '@/config/socket';
@@ -66,7 +68,7 @@ type OrderData = {
   unavailableItemsCount?: number;
   trialPhaseStart?: string | number | null;
   trialPhaseDuration?: number;
-  deliveryRiderDetails?: { name?: string; phone?: string };
+  deliveryRiderDetails?: { name?: string; phone?: string; location?: { coordinates?: [number, number] } };
   deliveryLocation?: any;
   pickupLocation?: any;
   deliveryCharge?: number;
@@ -136,47 +138,77 @@ const statusToSteps = (status?: string, deliveryRiderStatus?: string): OrderStep
 };
 
 // ── Trial Timer Component ──
-const TrialTimer = ({ start, duration }: { start: string | number | null; duration: number }) => {
-  const [minutesLeft, setMinutesLeft] = useState(duration);
+const FREE_TRIAL_MINUTES = 10;
+
+const TrialTimer = ({
+  start,
+  duration,
+  isFreeWaiting = false,
+}: {
+  start: string | number | null;
+  duration: number;
+  isFreeWaiting?: boolean;
+}) => {
+  const effectiveDuration = Math.min(duration || FREE_TRIAL_MINUTES, FREE_TRIAL_MINUTES);
+  const [secondsLeft, setSecondsLeft] = useState(effectiveDuration * 60);
+  const [overtimeMinutes, setOvertimeMinutes] = useState(0);
   const [startTimeFormatted, setStartTimeFormatted] = useState('');
 
   useEffect(() => {
     if (!start) return;
     const startTime = new Date(start as string);
-    
-    // Format start time e.g., 2:30 PM
+    if (isNaN(startTime.getTime())) return;
+
     const formatted = startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     setStartTimeFormatted(formatted);
 
     const updateCalculations = () => {
-      const elapsedMs = Date.now() - startTime.getTime();
-      const elapsedMins = Math.floor(elapsedMs / 60000);
-      setMinutesLeft(Math.max(0, duration - elapsedMins));
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000));
+      const totalFreeSec = effectiveDuration * 60;
+      setSecondsLeft(Math.max(0, totalFreeSec - elapsedSec));
+      const elapsedMins = Math.floor(elapsedSec / 60);
+      setOvertimeMinutes(Math.max(0, elapsedMins - FREE_TRIAL_MINUTES));
     };
 
     updateCalculations();
-    const id = setInterval(updateCalculations, 60000); // update every minute
+    const id = setInterval(updateCalculations, 1000);
     return () => clearInterval(id);
-  }, [start, duration]);
+  }, [start, effectiveDuration]);
 
-  if (minutesLeft <= 0) return null;
-
-  const progress = duration > 0 ? (duration - minutesLeft) / duration : 0;
-  const isUrgent = minutesLeft < 5;
+  const totalFreeSec = effectiveDuration * 60;
+  const isOvertime = secondsLeft <= 0;
+  const progress = totalFreeSec > 0 ? Math.min(1, (totalFreeSec - secondsLeft) / totalFreeSec) : 1;
+  const isUrgent = secondsLeft < 180;
 
   return (
-    <View style={[styles.timerCard, isUrgent && { borderColor: '#EF4444' }]}>
+    <View style={[styles.timerCard, (isUrgent || isOvertime) && { borderColor: '#EF4444' }]}>
       <View style={styles.timerHeader}>
-        <Ionicons name="time-outline" size={20} color={isUrgent ? '#EF4444' : '#F59E0B'} />
-        <Text style={[styles.timerLabel, isUrgent && { color: '#EF4444' }]}>Trial Period Active</Text>
+        <Ionicons name="time-outline" size={20} color={isUrgent || isOvertime ? '#EF4444' : '#F59E0B'} />
+        <Text style={[styles.timerLabel, (isUrgent || isOvertime) && { color: '#EF4444' }]}>
+          {isOvertime ? 'Free Trial Window Ended' : 'Free Trial Period Active'}
+        </Text>
       </View>
-      <Text style={[styles.timerValue, { fontSize: 18, marginVertical: 4 }, isUrgent && { color: '#EF4444' }]}>
-        Started at: {startTimeFormatted}
+      <Text style={[styles.timerValue, { fontSize: 22, marginVertical: 4 }, (isUrgent || isOvertime) && { color: '#EF4444' }]}>
+        {isOvertime
+          ? isFreeWaiting
+            ? 'Free Waiting Applied'
+            : `+₹${overtimeMinutes * 2} Waiting Fee (${overtimeMinutes}m over)`
+          : `${formatTime(secondsLeft)} left`}
       </Text>
       <View style={styles.timerBar}>
-        <View style={[styles.timerBarFill, { width: `${progress * 100}%`, backgroundColor: isUrgent ? '#EF4444' : '#F59E0B' }]} />
+        <View
+          style={[
+            styles.timerBarFill,
+            {
+              width: `${progress * 100}%`,
+              backgroundColor: isUrgent || isOvertime ? '#EF4444' : '#F59E0B',
+            },
+          ]}
+        />
       </View>
-      <Text style={styles.timerHint}>Time remaining: {minutesLeft} mins</Text>
+      <Text style={styles.timerHint}>
+        Started at {startTimeFormatted || '...'} • {isOvertime ? (isFreeWaiting ? 'No extra charge with your offer' : '₹2/min while rider waits at doorstep') : `${FREE_TRIAL_MINUTES} mins free trial included`}
+      </Text>
     </View>
   );
 };
@@ -351,6 +383,8 @@ export default function OrderTrackingScreen() {
   const [rider, setRider] = useState<{ name: string; phone?: string } | null>(null);
   const [reviews, setReviews] = useState<any[]>([]);
   const hasNotifiedArrival = useRef(false);
+  const userSwitchedToOnlineRef = useRef(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [trialActive, setTrialActive] = useState(false);
   const [trialStart, setTrialStart] = useState<string | number | null>(null);
   const [trialDuration, setTrialDuration] = useState(0);
@@ -456,8 +490,17 @@ export default function OrderTrackingScreen() {
         hasNotifiedArrival.current = true;
       }
 
-      setOrder(data);
-      setOtp(data.otp || '');
+      setOrder((prev) => {
+        if (userSwitchedToOnlineRef.current && data.paymentStatus !== 'paid') {
+          return {
+            ...data,
+            paymentMethod: 'online',
+            deliveryRiderStatus: data.deliveryRiderStatus === 'collecting_cash' ? 'try_phase' : data.deliveryRiderStatus,
+          };
+        }
+        return data;
+      });
+      setOtp(data.trialPhaseEnd ? '' : (data.otp || ''));
       setSteps(statusToSteps(data.orderStatus, data.deliveryRiderStatus));
 
       if (data.deliveryRiderDetails?.name) {
@@ -758,20 +801,54 @@ export default function OrderTrackingScreen() {
     };
   }, [cleanOrderId]);
 
-  // ── Auto-poll fallback during active delivery / handover transition ──
+  // ── Auto-poll fallback during active delivery, trial, OTP, and cash/payment sync ──
   useEffect(() => {
     if (!cleanOrderId) return;
+    const statusVal = order?.orderStatus || '';
+    if (['completed', 'cancelled', 'rejected'].includes(statusVal) && order?.paymentStatus === 'paid') {
+      return;
+    }
+
+    const isPostHandover =
+      ['try_phase', 'selection_made'].includes(statusVal) ||
+      order?.deliveryRiderStatus === 'collecting_cash';
     const activePollingStatuses = ['in_transit', 'packed', 'accepted', 'placed'];
     const riderAtDelivery = order?.deliveryRiderStatus === 'at_delivery';
 
-    // Poll every 12 seconds as fallback while awaiting handover or rider arrival (sockets handle instant updates)
-    if (!order?.orderStatus || activePollingStatuses.includes(order.orderStatus) || riderAtDelivery) {
+    if (isPostHandover) {
       const pollInterval = setInterval(() => {
         fetchOrder();
-      }, 12000);
+      }, 4000);
       return () => clearInterval(pollInterval);
     }
-  }, [cleanOrderId, order?.orderStatus, order?.deliveryRiderStatus, fetchOrder]);
+
+    if (!statusVal || activePollingStatuses.includes(statusVal) || riderAtDelivery) {
+      const pollInterval = setInterval(() => {
+        fetchOrder();
+      }, 6000);
+      return () => clearInterval(pollInterval);
+    }
+  }, [cleanOrderId, order?.orderStatus, order?.deliveryRiderStatus, order?.paymentStatus, fetchOrder]);
+
+  // Live clock tick while trial is active (keeps estimated overtime & bill accurate)
+  useEffect(() => {
+    if (!trialActive || order?.trialPhaseEnd) return;
+    const interval = setInterval(() => setNowTick(Date.now()), 5000);
+    return () => clearInterval(interval);
+  }, [trialActive, order?.trialPhaseEnd]);
+
+  // Immediately re-sync order when returning to foreground (e.g. after UPI app switch or backgrounding)
+  useEffect(() => {
+    if (!cleanOrderId) return;
+    let prevState = AppState.currentState;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (prevState.match(/inactive|background/) && nextState === 'active') {
+        fetchOrder();
+      }
+      prevState = nextState;
+    });
+    return () => sub.remove();
+  }, [cleanOrderId, fetchOrder]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -822,13 +899,13 @@ export default function OrderTrackingScreen() {
     status === 'rejected' ||
     order?.customerDeliveryStatus === 'cancelled' ||
     order?.deliveryRiderStatus === 'cancelled';
-  const isTryPhase = !isCancelled && ['try_phase', 'selection_made'].includes(status);
   const isCompleted =
     !isCancelled &&
     (status === 'completed' ||
-      (order?.paymentStatus === 'paid' && (['completed', 'return_in_progress'].includes(status) || status === 'selection_made')) ||
+      (order?.paymentStatus === 'paid' && (['completed', 'return_in_progress', 'selection_made'].includes(status))) ||
       (status === 'return_in_progress' && (order?.paymentStatus === 'paid' || order?.customerDeliveryStatus === 'completed')) ||
-      (order?.customerDeliveryStatus === 'completed' && (order?.paymentStatus === 'paid' || isAllReturned)));
+      (order?.customerDeliveryStatus === 'completed' && order?.paymentStatus === 'paid'));
+  const isTryPhase = !isCancelled && !isCompleted && ['try_phase', 'selection_made'].includes(status);
   const isTracking = !isCancelled && ['placed', 'accepted', 'packed', 'in_transit'].includes(status);
   const isRiderVerified = Boolean(order?.trialPhaseEnd || order?.photoVerified || (order as any)?.isPhotoVerified);
   const hasSubmittedSelection = isSelectionSubmitted || order?.orderStatus === 'selection_made' || isRiderVerified;
@@ -1003,7 +1080,31 @@ export default function OrderTrackingScreen() {
         }, {}),
       };
 
-      const res = await applyCouponApi(code, cartContext, 'try_and_buy');
+      const inActiveOrderSync = ['try_phase', 'selection_made'].includes(order?.orderStatus || '') && order?.paymentStatus !== 'paid' && Boolean(cleanOrderId);
+      let res: any = null;
+      if (inActiveOrderSync) {
+        const orderRes = await updateOrderCoupon({
+          orderId: cleanOrderId,
+          couponCode: code,
+        });
+        if (orderRes?.success && orderRes.order) {
+          setOrder((prev) => ({ ...(prev || {}), ...orderRes.order }));
+          const matched = orderRes.order.appliedOffers?.find(
+            (o: any) => o.couponCode?.toUpperCase() === code
+          ) || {};
+          res = {
+            success: true,
+            offer: {
+              ...matched,
+              title: matched.title || code,
+              conditions: matched.conditions || {},
+            },
+            discountAmount: matched.discountApplied || 0,
+          };
+        }
+      } else {
+        res = await applyCouponApi(code, cartContext, 'try_and_buy');
+      }
       if (res && res.success) {
         const offer = res.offer || {};
         const minCartVal = offer.conditions?.minCartValue;
@@ -1079,6 +1180,16 @@ export default function OrderTrackingScreen() {
     setAppliedCoupon(null);
     setCouponCodeInput('');
     setIsCouponRemovedByUser(true);
+    if (['try_phase', 'selection_made'].includes(order?.orderStatus || '') && order?.paymentStatus !== 'paid' && cleanOrderId) {
+      try {
+        const res = await updateOrderCoupon({ orderId: cleanOrderId, removeCoupon: true });
+        if (res?.order) {
+          setOrder((prev) => ({ ...(prev || {}), ...res.order }));
+        }
+      } catch (err) {
+        console.warn('Could not sync coupon removal to order:', err);
+      }
+    }
     showToast({ message: 'Coupon removed', type: 'info' });
   };
 
@@ -1338,10 +1449,10 @@ export default function OrderTrackingScreen() {
     const start = order?.trialPhaseStart || trialStart;
     if (!start) return 0;
     const startTime = new Date(start as string).getTime();
-    const endTime = order?.trialPhaseEnd ? new Date(order.trialPhaseEnd).getTime() : Date.now();
-    const elapsedMins = Math.floor((endTime - startTime) / 60000);
+    const endTime = order?.trialPhaseEnd ? new Date(order.trialPhaseEnd).getTime() : nowTick;
+    const elapsedMins = Math.max(0, Math.floor((endTime - startTime) / 60000));
     return elapsedMins > 10 ? (elapsedMins - 10) * 2 : 0;
-  }, [isFreeWaiting, order?.finalBilling?.overtimePenalty, order?.overtimePenalty, order?.trialPhaseStart, order?.trialPhaseEnd, trialStart]);
+  }, [isFreeWaiting, order?.finalBilling?.overtimePenalty, order?.overtimePenalty, order?.trialPhaseStart, order?.trialPhaseEnd, trialStart, nowTick]);
 
   useEffect(() => {
     if (items.length > 0) {
@@ -1394,7 +1505,13 @@ export default function OrderTrackingScreen() {
         removeCoupon: isCouponRemovedByUser,
       };
 
-      await confirmClothSelection(payload);
+      const res = await confirmClothSelection(payload);
+      if (res?.order) {
+        setOrder((prev) => ({ ...(prev || {}), ...res.order }));
+        if (res.order.otp && !res.order.trialPhaseEnd) {
+          setOtp(String(res.order.otp));
+        }
+      }
       setShowConfirmModal(false);
       setIsSelectionSubmitted(true);
       showToast({ message: 'Selection saved! Please share your OTP with your delivery partner.', type: 'success' });
@@ -1452,7 +1569,7 @@ export default function OrderTrackingScreen() {
           paymentStatus: 'paid',
           finalBilling: {
             ...prev.finalBilling,
-            baseAmount: 0,
+            baseAmount: billingSummary.baseAmount,
             totalPayable: 0,
             deliveryCharge: 0,
             discount: billingSummary.discountApplied,
@@ -1477,6 +1594,7 @@ export default function OrderTrackingScreen() {
 
       // If customer returned all items and fee > 0: Customer MUST pay directly to rider (Cash / UPI)
       if (isAllReturned && billingSummary.totalPayable > 0) {
+        userSwitchedToOnlineRef.current = false;
         const activeCoupon = appliedCoupon ? appliedCoupon.code : (isCouponRemovedByUser ? '' : (order?.couponCode || undefined));
         const codRes = await confirmCodSelection({
           orderId: orderId!,
@@ -2200,7 +2318,7 @@ export default function OrderTrackingScreen() {
       {(otp || order?.otp) && !isCompleted && !isCancelled && !isRiderVerified && (
         <View style={styles.fixedOtpBar}>
           <View style={styles.fixedOtpLeft}>
-            <Ionicons name="key-outline" size={16} color="#1D4ED8" />
+            <Ionicons name="key-outline" size={18} color="#1D4ED8" />
             <Text style={styles.fixedOtpLabel}>
               {isTryPhase ? 'Trial Completion OTP' : 'Handover OTP'}
             </Text>
@@ -2283,7 +2401,7 @@ export default function OrderTrackingScreen() {
             ) : (
               <View style={{ marginTop: 8 }}>
                 <Text style={{ fontSize: 11, color: '#64748B' }}>
-                  Package is with rider • You can return any unwanted items during your 30-min trial.
+                  Package is with rider • You can return any unwanted items during your 10-min free trial.
                 </Text>
               </View>
             )}
@@ -2337,6 +2455,7 @@ export default function OrderTrackingScreen() {
             deliveryRiderStatus={order?.deliveryRiderStatus}
             pickupCoordinates={order?.pickupLocation?.coordinates}
             deliveryCoordinates={order?.deliveryLocation?.coordinates}
+            initialRiderCoordinates={order?.deliveryRiderDetails?.location?.coordinates}
             merchantName={order?.merchantDetails?.name || 'Store'}
             riderName={rider?.name || 'Rider'}
             estimatedMinutes={order?.estimatedTime}
@@ -2404,7 +2523,7 @@ export default function OrderTrackingScreen() {
               <>
                 {/* Active Trial Timer */}
                 {trialActive && !order?.trialPhaseEnd && (
-                  <TrialTimer start={trialStart} duration={trialDuration} />
+                  <TrialTimer start={trialStart} duration={trialDuration} isFreeWaiting={isFreeWaiting} />
                 )}
 
                 {/* Item Selection Card */}
@@ -2419,7 +2538,7 @@ export default function OrderTrackingScreen() {
                         <View key={item._id || idx} style={[styles.itemCard, { opacity: 0.65, backgroundColor: '#F8FAFC' }]}>
                           <View style={styles.itemRow}>
                             {item.image ? (
-                              <Image source={{ uri: item.image }} style={styles.itemImage} contentFit="cover" />
+                              <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemImage} contentFit="cover" />
                             ) : (
                               <View style={[styles.itemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
                                 <Ionicons name="shirt-outline" size={24} color="#CBD5E1" />
@@ -2445,7 +2564,7 @@ export default function OrderTrackingScreen() {
                       <View key={item._id} style={styles.itemCard}>
                         <View style={styles.itemRow}>
                           {item.image ? (
-                            <Image source={{ uri: item.image }} style={styles.itemImage} contentFit="cover" />
+                            <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemImage} contentFit="cover" />
                           ) : (
                             <View style={[styles.itemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
                               <Ionicons name="shirt-outline" size={24} color="#CBD5E1" />
@@ -2568,7 +2687,7 @@ export default function OrderTrackingScreen() {
                   <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: 1 }}>
                     Share Completion OTP with Delivery Partner
                   </Text>
-                  <Text style={{ fontSize: 32, fontWeight: '900', color: theme.primary, letterSpacing: 6, marginVertical: 6 }}>
+                  <Text style={{ fontSize: 36, fontWeight: '900', color: theme.primary, letterSpacing: 8, marginVertical: 6 }}>
                     {otp || order?.otp || '••••'}
                   </Text>
                   <Text style={{ fontSize: 11, color: '#64748B', textAlign: 'center' }}>
@@ -2620,9 +2739,36 @@ export default function OrderTrackingScreen() {
                 <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, padding: 12, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Ionicons name="information-circle" size={18} color="#2563EB" />
                   <Text style={{ flex: 1, fontSize: 12, color: '#1D4ED8', lineHeight: 16 }}>
-                    Your bill summary and final payment screen will unlock as soon as your delivery partner enters your OTP.
+                    Your bill summary, coupon options, and final payment screen will unlock as soon as your delivery partner enters this OTP.
                   </Text>
                 </View>
+
+                <TouchableOpacity
+                  onPress={onRefresh}
+                  disabled={refreshing}
+                  style={{
+                    marginTop: 12,
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    borderRadius: 10,
+                    backgroundColor: '#F1F5F9',
+                    borderWidth: 1,
+                    borderColor: '#CBD5E1',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  {refreshing ? (
+                    <ActivityIndicator size="small" color={theme.primary} />
+                  ) : (
+                    <Ionicons name="refresh" size={16} color={theme.primary} />
+                  )}
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>
+                    Already shared OTP? Tap to sync status
+                  </Text>
+                </TouchableOpacity>
               </View>
             )}
 
@@ -2647,7 +2793,10 @@ export default function OrderTrackingScreen() {
                       Trial Verified! Bill Summary
                     </Text>
                     <Text style={{ fontSize: 12, color: '#166534', marginTop: 2 }}>
-                      {order?.trialPhaseDuration ? `Trial duration: ${order.trialPhaseDuration} mins.` : 'Trial verified by delivery partner.'} Please review your bill and complete payment.
+                      {order?.trialPhaseDuration !== undefined && order?.trialPhaseDuration !== null
+                        ? `Trial duration: ${order.trialPhaseDuration} mins.`
+                        : 'Trial verified by delivery partner.'}{' '}
+                      Please review your bill, apply coupons if any, and complete payment.
                     </Text>
                     {order?.photoVerified && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
@@ -2662,11 +2811,20 @@ export default function OrderTrackingScreen() {
 
                 {/* Items Summary */}
                 <View style={{ marginBottom: 16 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#0F172A', marginBottom: 8 }}>
-                    Items Breakdown ({items.filter(isItemKept).length} kept, {items.filter(isItemReturned).length} returned)
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#0F172A' }}>
+                      Items Breakdown ({items.filter(isItemKept).length} kept, {items.filter(isItemReturned).length} returned)
+                    </Text>
+                    {Boolean(order?.trialPhaseEnd && hasSubmittedSelection) && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+                        <Ionicons name="lock-closed" size={11} color="#64748B" />
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748B' }}>LOCKED</Text>
+                      </View>
+                    )}
+                  </View>
                   {items.filter(item => item.status !== 'out_of_stock').map((item) => {
                     const originalIdx = items.findIndex(i => i._id === item._id);
+                    const selectionLocked = Boolean(order?.trialPhaseEnd && hasSubmittedSelection);
                     return (
                       <View key={item._id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
                         <View style={{ flex: 1, marginRight: 10 }}>
@@ -2679,21 +2837,36 @@ export default function OrderTrackingScreen() {
                           <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
                             {isItemKept(item) ? `₹${item.price * (item.quantity || 1)}` : '₹0'}
                           </Text>
-                          <TouchableOpacity
-                            style={{
-                              paddingHorizontal: 8,
-                              paddingVertical: 3,
-                              borderRadius: 6,
-                              backgroundColor: isItemKept(item) ? '#FEF2F2' : '#DCFCE7',
-                              borderWidth: 1,
-                              borderColor: isItemKept(item) ? '#FECACA' : '#BBF7D0',
-                            }}
-                            onPress={() => handleItemUpdate(originalIdx, isItemKept(item) ? 'returned' : 'keep', isItemKept(item) ? (item.returnReason || '') : null)}
-                          >
-                            <Text style={{ fontSize: 10, fontWeight: '700', color: isItemKept(item) ? '#EF4444' : '#16A34A' }}>
-                              {isItemKept(item) ? 'Return item' : 'Keep item'}
-                            </Text>
-                          </TouchableOpacity>
+                          {!selectionLocked ? (
+                            <TouchableOpacity
+                              style={{
+                                paddingHorizontal: 8,
+                                paddingVertical: 3,
+                                borderRadius: 6,
+                                backgroundColor: isItemKept(item) ? '#FEF2F2' : '#DCFCE7',
+                                borderWidth: 1,
+                                borderColor: isItemKept(item) ? '#FECACA' : '#BBF7D0',
+                              }}
+                              onPress={() => handleItemUpdate(originalIdx, isItemKept(item) ? 'returned' : 'keep', isItemKept(item) ? (item.returnReason || '') : null)}
+                            >
+                              <Text style={{ fontSize: 10, fontWeight: '700', color: isItemKept(item) ? '#EF4444' : '#16A34A' }}>
+                                {isItemKept(item) ? 'Return item' : 'Keep item'}
+                              </Text>
+                            </TouchableOpacity>
+                          ) : (
+                            <View
+                              style={{
+                                paddingHorizontal: 8,
+                                paddingVertical: 3,
+                                borderRadius: 6,
+                                backgroundColor: isItemKept(item) ? '#DCFCE7' : '#FEF2F2',
+                              }}
+                            >
+                              <Text style={{ fontSize: 10, fontWeight: '700', color: isItemKept(item) ? '#15803D' : '#DC2626' }}>
+                                {isItemKept(item) ? 'KEPT' : 'RETURNED'}
+                              </Text>
+                            </View>
+                          )}
                         </View>
                       </View>
                     );
@@ -2791,7 +2964,9 @@ export default function OrderTrackingScreen() {
                             Rider Waiting Charge
                           </Text>
                           <Text style={styles.billLabelSmall} numberOfLines={1}>
-                            {order?.trialPhaseDuration ? `Trial time: ${order.trialPhaseDuration}m (10m free)` : 'Extra trial time beyond 10 mins'}
+                            {order?.trialPhaseDuration !== undefined && order?.trialPhaseDuration !== null
+                              ? `Trial time: ${order.trialPhaseDuration}m (10m free)`
+                              : 'Extra trial time beyond 10 mins'}
                           </Text>
                         </View>
                       </View>
@@ -2937,8 +3112,13 @@ export default function OrderTrackingScreen() {
                           borderColor: '#93C5FD',
                         }}
                         onPress={() => {
+                          userSwitchedToOnlineRef.current = true;
                           setFinalPaymentMethod('online');
-                          setOrder(prev => prev ? { ...prev, paymentMethod: 'online' } : prev);
+                          setOrder(prev => prev ? {
+                            ...prev,
+                            paymentMethod: 'online',
+                            deliveryRiderStatus: prev.deliveryRiderStatus === 'collecting_cash' ? 'try_phase' : prev.deliveryRiderStatus,
+                          } : prev);
                         }}
                         activeOpacity={0.8}
                       >
@@ -3030,7 +3210,9 @@ export default function OrderTrackingScreen() {
                 <View style={styles.metaChip}>
                   <Ionicons name="time-outline" size={13} color="#64748B" />
                   <Text style={styles.metaChipText}>
-                    {order?.trialPhaseDuration ? `${order.trialPhaseDuration}m trial` : 'Instant Delivery'}
+                    {order?.trialPhaseDuration !== undefined && order?.trialPhaseDuration !== null
+                      ? `${order.trialPhaseDuration}m trial`
+                      : 'Instant Delivery'}
                   </Text>
                 </View>
                 <View style={styles.metaDot} />
@@ -3225,7 +3407,7 @@ export default function OrderTrackingScreen() {
                   return (
                     <View key={item._id} style={[styles.itemLuxuryRow, isOos && { opacity: 0.7 }]}>
                       {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.itemLuxuryImage} contentFit="cover" />
+                        <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemLuxuryImage} contentFit="cover" />
                       ) : (
                         <View style={[styles.itemLuxuryImage, styles.placeholderImage]}>
                           <Ionicons name="shirt-outline" size={20} color="#94A3B8" />
@@ -3718,7 +3900,7 @@ export default function OrderTrackingScreen() {
                         }}
                       >
                         {item.image ? (
-                          <Image source={{ uri: item.image }} style={styles.itemLuxuryImage} contentFit="cover" />
+                          <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemLuxuryImage} contentFit="cover" />
                         ) : (
                           <View style={[styles.itemLuxuryImage, styles.placeholderImage]}>
                             <Ionicons name="shirt-outline" size={20} color="#94A3B8" />
@@ -3867,7 +4049,7 @@ export default function OrderTrackingScreen() {
                   return (
                     <View key={item._id} style={[styles.packageItem, isOos && { opacity: 0.65 }]}>
                       {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.packageImage} contentFit="cover" />
+                        <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.packageImage} contentFit="cover" />
                       ) : (
                         <View style={[styles.packageImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
                           <Ionicons name="shirt-outline" size={16} color="#CBD5E1" />
@@ -4109,7 +4291,7 @@ export default function OrderTrackingScreen() {
                   keptItems.map(item => (
                     <View key={item._id} style={styles.confirmItemRow}>
                       {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.confirmItemImage} contentFit="cover" />
+                        <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.confirmItemImage} contentFit="cover" />
                       ) : (
                         <View style={[styles.confirmItemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
                           <Ionicons name="shirt-outline" size={18} color="#94A3B8" />
@@ -4152,7 +4334,7 @@ export default function OrderTrackingScreen() {
                   returnedItems.map(item => (
                     <View key={item._id} style={styles.confirmItemRow}>
                       {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.confirmItemImage} contentFit="cover" />
+                        <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.confirmItemImage} contentFit="cover" />
                       ) : (
                         <View style={[styles.confirmItemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
                           <Ionicons name="shirt-outline" size={18} color="#94A3B8" />
@@ -4204,7 +4386,7 @@ export default function OrderTrackingScreen() {
                   {outOfStockItems.map(item => (
                     <View key={item._id} style={[styles.confirmItemRow, { borderBottomWidth: 1, borderBottomColor: '#FEE2E2', paddingBottom: 8 }]}>
                       {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.confirmItemImage} contentFit="cover" />
+                        <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.confirmItemImage} contentFit="cover" />
                       ) : (
                         <View style={[styles.confirmItemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
                           <Ionicons name="shirt-outline" size={18} color="#94A3B8" />
@@ -4466,7 +4648,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#BFDBFE',
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   fixedOtpLeft: {
     flexDirection: 'row',
@@ -4474,21 +4656,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   fixedOtpLabel: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: '#1E3A8A',
   },
   fixedOtpPill: {
     backgroundColor: '#1D4ED8',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 10,
   },
   fixedOtpValue: {
-    fontSize: 15,
+    fontSize: 19,
     fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: 3,
+    letterSpacing: 4,
   },
   otpCard: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#EFF6FF', borderRadius: 12,

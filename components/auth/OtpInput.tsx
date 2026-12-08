@@ -34,6 +34,8 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const inputs = useRef<Array<TextInput | null>>([]);
+  const isVerifyingRef = useRef(false);
+  const autoVerifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { signIn, returnUrl: contextReturnUrl } = useAuth();
   const effectiveReturnUrl = returnUrl || contextReturnUrl;
 
@@ -77,6 +79,15 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
         useNativeDriver: true,
       }),
     ]).start();
+  }, []);
+
+  // Cleanup pending auto-verify timer on unmount
+  useEffect(() => {
+    return () => {
+      if (autoVerifyTimerRef.current) {
+        clearTimeout(autoVerifyTimerRef.current);
+      }
+    };
   }, []);
 
   // Countdown timer
@@ -132,8 +143,12 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
   const handleChange = (text: string, index: number) => {
     if (error) clearError();
 
-    // Handle multi-character paste or iOS SMS auto-fill (e.g. "123456")
+    // Strip non-digit characters for all inputs (typing, paste, iOS/Android autofill)
     const cleanDigits = text.replace(/[^0-9]/g, "");
+    if (text !== "" && cleanDigits.length === 0) {
+      return;
+    }
+
     if (cleanDigits.length > 1) {
       const newOtp = [...otp];
       for (let i = 0; i < OTP_LENGTH; i++) {
@@ -147,33 +162,33 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
       inputs.current[lastIndex]?.focus();
 
       if (newOtp.every((d) => d !== "")) {
-        setTimeout(() => handleVerifyOtp(newOtp.join("")), 300);
+        if (autoVerifyTimerRef.current) clearTimeout(autoVerifyTimerRef.current);
+        autoVerifyTimerRef.current = setTimeout(() => handleVerifyOtp(newOtp.join("")), 300);
       }
       return;
     }
 
-    if (text.length > 1) {
-      text = text.slice(-1);
-    }
+    const singleDigit = cleanDigits.slice(-1);
 
     const newOtp = [...otp];
-    newOtp[index] = text;
+    newOtp[index] = singleDigit;
     setOtp(newOtp);
 
     // Animate the filled box
-    if (text) {
+    if (singleDigit) {
       animateBox(index);
     }
 
-    if (text && index < OTP_LENGTH - 1) {
+    if (singleDigit && index < OTP_LENGTH - 1) {
       inputs.current[index + 1]?.focus();
     }
 
     // Auto-verify when all digits are entered
-    if (text && index === OTP_LENGTH - 1) {
+    if (singleDigit && index === OTP_LENGTH - 1) {
       const fullOtp = [...newOtp];
       if (fullOtp.every((digit) => digit !== "")) {
-        setTimeout(() => handleVerifyOtp(fullOtp.join("")), 300);
+        if (autoVerifyTimerRef.current) clearTimeout(autoVerifyTimerRef.current);
+        autoVerifyTimerRef.current = setTimeout(() => handleVerifyOtp(fullOtp.join("")), 300);
       }
     }
   };
@@ -186,6 +201,13 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
 
   // ── Verify OTP against backend ────────────────────────────────────
   const handleVerifyOtp = async (otpCode?: string) => {
+    if (autoVerifyTimerRef.current) {
+      clearTimeout(autoVerifyTimerRef.current);
+      autoVerifyTimerRef.current = null;
+    }
+    if (isVerifyingRef.current) return;
+    isVerifyingRef.current = true;
+
     try {
       setIsLoading(true);
       clearError();
@@ -275,6 +297,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
       setOtp(Array(OTP_LENGTH).fill(""));
       inputs.current[0]?.focus();
     } finally {
+      isVerifyingRef.current = false;
       setIsLoading(false);
     }
   };

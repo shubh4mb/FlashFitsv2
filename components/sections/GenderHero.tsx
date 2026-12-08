@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInUp, FadeInRight } from 'react-native-reanimated';
 import { useGender } from '../../context/GenderContext';
 import { GenderThemes } from '../../constants/theme';
+import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { fetchBanners } from '../../api/products';
 
 const { width } = Dimensions.get('window');
@@ -58,7 +59,7 @@ const GenderHero = () => {
             />
             
             <Image
-                source={currentBanner?.imageUrl || 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=800&q=80'}
+                source={optimizeCloudinaryUrl(currentBanner?.imageUrl, 'HERO') || 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=800&q=80'}
                 style={{ width: '100%', height: 240 }}
                 contentFit="cover"
                 transition={400}

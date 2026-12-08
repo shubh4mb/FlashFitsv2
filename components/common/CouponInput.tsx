@@ -285,6 +285,9 @@ export default function CouponInput({
                   onPress={handleRemoveCouponCode}
                   style={styles.inlineRemoveBtn}
                   disabled={localLoading || couponLoading}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove coupon ${activeCouponCode}`}
                 >
                   <Text style={styles.inlineRemoveText}>Remove</Text>
                 </TouchableOpacity>
@@ -367,6 +370,9 @@ export default function CouponInput({
                       }
                       style={styles.inlineRemoveBtn}
                       disabled={localLoading}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${appliedItem.title || appliedItem.couponCode || 'offer'}`}
                     >
                       <Text style={styles.inlineRemoveText}>Remove</Text>
                     </TouchableOpacity>
@@ -405,6 +411,9 @@ export default function CouponInput({
             style={styles.changeOffersBtn}
             onPress={() => setModalVisible(true)}
             activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="View or change coupons and offers"
           >
             <Text style={[styles.changeOffersText, { color: themeColor }]}>
               View or change coupons & offers ›
@@ -434,6 +443,9 @@ export default function CouponInput({
                 onPress={handleRemoveCouponCode}
                 style={styles.ineligibleRemoveBtn}
                 disabled={localLoading || couponLoading}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ineligible coupon ${activeCouponCode}`}
               >
                 <Text style={styles.ineligibleRemoveText}>Remove</Text>
               </TouchableOpacity>
@@ -443,15 +455,17 @@ export default function CouponInput({
           {/* Sleek Input Bar */}
           <View style={styles.inputRow}>
             <View style={styles.inputWrapper}>
-              <Ionicons name="ticket-outline" size={16} color="#94A3B8" />
+              <Ionicons name="ticket-outline" size={16} color="#64748B" />
               <TextInput
                 style={styles.input}
                 placeholder="Enter coupon code"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#64748B"
                 value={inputCode}
                 onChangeText={(text) => setInputCode(text.toUpperCase())}
                 autoCapitalize="characters"
                 editable={!couponLoading && !localLoading}
+                accessibilityLabel="Coupon code"
+                accessibilityHint="Enter a promo or coupon code to apply"
               />
             </View>
             <TouchableOpacity
@@ -461,6 +475,9 @@ export default function CouponInput({
               ]}
               onPress={() => handleApplyCode()}
               disabled={!inputCode.trim() || couponLoading || localLoading}
+              accessibilityRole="button"
+              accessibilityLabel="Apply coupon code"
+              accessibilityState={{ disabled: !inputCode.trim() || couponLoading || localLoading }}
             >
               {couponLoading || localLoading ? (
                 <ActivityIndicator size="small" color="#fff" />
@@ -468,7 +485,7 @@ export default function CouponInput({
                 <Text
                   style={[
                     styles.applyText,
-                    { color: inputCode.trim() ? '#fff' : '#94A3B8' },
+                    { color: inputCode.trim() ? '#fff' : '#475569' },
                   ]}
                 >
                   Apply
@@ -479,8 +496,8 @@ export default function CouponInput({
 
           {/* Error Row */}
           {couponError && (
-            <View style={styles.errorRow}>
-              <Ionicons name="alert-circle" size={14} color="#EF4444" />
+            <View style={styles.errorRow} accessibilityLiveRegion="polite">
+              <Ionicons name="alert-circle" size={14} color="#DC2626" />
               <Text style={styles.errorText}>{couponError}</Text>
             </View>
           )}
@@ -493,6 +510,8 @@ export default function CouponInput({
               setModalVisible(true);
             }}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`View available offers and coupons. ${combinedOffers.length > 0 ? `${combinedOffers.length} offers available` : ''}`}
           >
             <View style={styles.triggerLeft}>
               <View style={[styles.triggerIconCircle, { backgroundColor: themeColor + '12' }]}>

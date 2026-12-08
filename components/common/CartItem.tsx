@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCart } from '@/context/CartContext';
 import { useCourierCart } from '@/context/CourierCartContext';
 import { GenderThemes, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useGender } from '@/context/GenderContext';
 import { useRouter } from 'expo-router';
 import { useToast, useAlert } from '@/context/AlertContext';
@@ -340,41 +341,63 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
     (item.productId?.image?.url || item.productId?.image) ||
     'https://via.placeholder.com/300';
 
+  const rawShopName =
+    item.merchantId?.shopName ||
+    (item as any).shopName ||
+    item.productId?.shopMerchantName ||
+    item.productId?.merchantId?.shopName ||
+    item.productId?.shopName;
+  const resolvedShopName =
+    typeof rawShopName === 'string' && rawShopName.trim() && rawShopName.trim().toLowerCase() !== 'store'
+      ? rawShopName.trim()
+      : null;
+
   return (
     <View style={styles.container}>
       <TouchableOpacity 
         style={styles.productTouchable} 
         onPress={handleProductPress}
         activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.productId?.name || 'Product'}, size ${item.size}, ₹${item.price}, quantity ${item.quantity}${resolvedShopName ? `, from ${resolvedShopName}` : ''}`}
+        accessibilityHint="Opens product details"
       >
         <Image 
-          source={{ uri: imageUrl }} 
+          source={{ uri: optimizeCloudinaryUrl(imageUrl, 'THUMB') }} 
           style={styles.image} 
           contentFit="cover"
           transition={200}
+          accessibilityIgnoresInvertColors
         />
         
         <View style={styles.details}>
           <View style={styles.header}>
-            <Text style={styles.name} numberOfLines={1}>{item.productId?.name}</Text>
+            <Text style={styles.name} numberOfLines={2}>{item.productId?.name}</Text>
             <TouchableOpacity 
               onPress={() => removeItem(item._id)}
               style={styles.removeButton}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${item.productId?.name || 'item'} from cart`}
             >
-              <Ionicons name="close" size={20} color="#94A3B8" />
+              <Ionicons name="close" size={20} color="#64748B" />
             </TouchableOpacity>
           </View>
 
           <Text style={styles.variantInfo}>
-            Size: <Text style={styles.variantSizeHighlight}>{item.size}</Text> • Store: {item.merchantId?.shopName || (item as any).shopName || item.productId?.shopMerchantName || item.productId?.merchantId?.shopName || item.productId?.shopName || 'Store'}
+            Size: <Text style={styles.variantSizeHighlight}>{item.size}</Text>
+            {resolvedShopName ? ` • ${resolvedShopName}` : ''}
           </Text>
 
           {item.isOutOfStock || (item.stockQuantity !== undefined && item.stockQuantity <= 0) ? (
-            <Text style={{ color: '#EF4444', fontSize: 11, fontWeight: '700', marginTop: 2 }}>
+            <Text
+              style={{ color: '#DC2626', fontSize: 11, fontWeight: '700', marginTop: 2 }}
+              accessibilityLiveRegion="polite"
+            >
               ⚠️ Out of stock - please remove
             </Text>
           ) : (item.stockQuantity !== undefined && item.stockQuantity <= 3) ? (
-            <Text style={{ color: '#D97706', fontSize: 11, fontWeight: '600', marginTop: 2 }}>
+            <Text style={{ color: '#B45309', fontSize: 11, fontWeight: '600', marginTop: 2 }}>
               Only {item.stockQuantity} left in stock
             </Text>
           ) : null}
@@ -383,7 +406,7 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
             <View style={styles.priceContainer}>
               <Text style={styles.price}>₹{item.price}</Text>
               {item.mrp > item.price && (
-                <Text style={styles.mrp}>₹{item.mrp}</Text>
+                <Text style={styles.mrp} accessibilityLabel={`MRP ₹${item.mrp}`}>₹{item.mrp}</Text>
               )}
             </View>
 
@@ -391,15 +414,21 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
               <TouchableOpacity 
                 onPress={handleDecrement}
                 style={[styles.qtyButton, { borderColor: '#E2E8F0' }]}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={item.quantity === 1 ? `Remove ${item.productId?.name || 'item'} from cart` : `Decrease quantity of ${item.productId?.name || 'item'}`}
               >
-                <Ionicons name={item.quantity === 1 ? "trash-outline" : "remove"} size={16} color={item.quantity === 1 ? "#EF4444" : "#1E293B"} />
+                <Ionicons name={item.quantity === 1 ? "trash-outline" : "remove"} size={16} color={item.quantity === 1 ? "#DC2626" : "#1E293B"} />
               </TouchableOpacity>
               
-              <Text style={styles.qtyText}>{item.quantity}</Text>
+              <Text style={styles.qtyText} accessibilityLabel={`Quantity ${item.quantity}`}>{item.quantity}</Text>
               
               <TouchableOpacity 
                 onPress={handleIncrement}
                 style={[styles.qtyButton, { borderColor: '#E2E8F0', backgroundColor: '#F8FAFC' }]}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Increase quantity of ${item.productId?.name || 'item'}`}
               >
                 <Ionicons name="add" size={16} color="#1E293B" />
               </TouchableOpacity>
@@ -446,6 +475,10 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
                   onPress={() => handleAddOtherSize(sizeObj)}
                   activeOpacity={0.7}
                   disabled={isAdding}
+                  hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Size ${sizeObj.size}${inCart ? ', already in bag' : isOut ? ', out of stock' : ', tap to add for Try and Buy'}${isLowStock ? `, only ${sizeObj.stock} left` : ''}`}
+                  accessibilityState={{ disabled: isAdding || isOut, selected: inCart }}
                 >
                   {isAdding ? (
                     <ActivityIndicator size={12} color="#0F172A" style={{ marginRight: 4 }} />
@@ -561,8 +594,8 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   mrp: {
-    fontSize: 10,
-    color: '#94A3B8',
+    fontSize: 11,
+    color: '#64748B',
     textDecorationLine: 'line-through',
   },
   qtyContainer: {
@@ -571,9 +604,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   qtyButton: {
-    width: 26,
-    height: 26,
-    borderRadius: 6,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -670,7 +703,7 @@ const styles = StyleSheet.create({
     color: '#065F46',
   },
   sizeChipTextOutOfStock: {
-    color: '#94A3B8',
+    color: '#64748B',
     textDecorationLine: 'line-through',
   },
   sizeChipSubBadgeInCart: {

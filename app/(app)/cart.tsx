@@ -12,6 +12,7 @@ import SwipeToBuy from '@/components/common/SwipeToBuy';
 import { ThemedText } from '@/components/common/themed-text';
 import { ThemedView } from '@/components/common/themed-view';
 import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useAddress } from '@/context/AddressContext';
 import { useAuth } from '@/context/AuthContext';
 import { useAlert, useToast } from '@/context/AlertContext';
@@ -30,6 +31,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSystemStatus } from '@/hooks/useSystemStatus';
 import {
+  AccessibilityInfo,
   Animated,
   Dimensions,
   Modal,
@@ -48,7 +50,7 @@ type CartTab = 'instant' | 'standard';
 
 export default function CartScreen() {
   const { isAuthenticated, setReturnUrl } = useAuth();
-  const { cart, loading, clearCart, deliveryTip, setDeliveryTip, moveToCourier, refreshCart, applyOffer, removeOffer } = useCart();
+  const { cart, loading, clearCart, deliveryTip, setDeliveryTip, getMerchantTip, setMerchantTip, moveToCourier, refreshCart, applyOffer, removeOffer } = useCart();
   const showToast = useToast();
   const showAlert = useAlert();
   const { isOrderPlacementEnabled, maintenanceTitle, maintenanceMessage, refreshSystemStatus } = useSystemStatus();
@@ -108,6 +110,21 @@ export default function CartScreen() {
   const merchantHubScrollRef = useRef<ScrollView>(null);
   const swipeAnim = useRef(new Animated.Value(0)).current;
   const [showSwipeCoachmark, setShowSwipeCoachmark] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) setReduceMotion(enabled);
+    });
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      setReduceMotion(enabled);
+    });
+    return () => {
+      mounted = false;
+      sub.remove();
+    };
+  }, []);
   // Safe helper to extract actual merchant shop name without ever falling back to product title
   const getMerchantShopName = useCallback((mc: any) => {
     if (!mc) return 'Store';
@@ -273,8 +290,12 @@ export default function CartScreen() {
     }
   }, [activeIndex, merchantCarts.length]);
 
-  // Looping gentle horizontal animation for swipe cue
+  // Looping gentle horizontal animation for swipe cue (respects Reduce Motion)
   useEffect(() => {
+    if (reduceMotion) {
+      swipeAnim.setValue(0);
+      return;
+    }
     if (activeTab === 'instant' && merchantCarts.length > 1) {
       const anim = Animated.loop(
         Animated.sequence([
@@ -299,7 +320,7 @@ export default function CartScreen() {
       anim.start();
       return () => anim.stop();
     }
-  }, [activeTab, merchantCarts.length]);
+  }, [activeTab, merchantCarts.length, reduceMotion, swipeAnim]);
 
   // Check if user has dismissed the multi-cart swipe coachmark
   useEffect(() => {
@@ -361,7 +382,8 @@ export default function CartScreen() {
     setPlacingOrder(true);
     try {
       const addressId = selectedAddress._id || (selectedAddress as any)?.id;
-      const tipToApply = Number(deliveryTip) > 0 ? Number(deliveryTip) : (Number(merchantCart?.totals?.deliveryTip) || 0);
+      const merchantTip = getMerchantTip(merchantId);
+      const tipToApply = merchantTip > 0 ? merchantTip : (Number(merchantCart?.totals?.deliveryTip) || 0);
       const result = await createRazorpayOrder(
         addressId,
         tipToApply,
@@ -689,44 +711,91 @@ export default function CartScreen() {
       {/* Header */}
       <View style={{ backgroundColor: '#fff', paddingTop: insets.top }}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.backButton}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
             <Ionicons name="chevron-back" size={22} color="#0F172A" />
           </TouchableOpacity>
-          <ThemedText type="subtitle" style={styles.headerTitle}>Shopping Cart</ThemedText>
+          <ThemedText type="subtitle" style={styles.headerTitle} accessibilityRole="header">Shopping Cart</ThemedText>
           <TouchableOpacity
             onPress={() => {
               if (activeTab === 'instant') {
                 if (currentMerchantCart) {
-                  clearCart(currentMerchantCart.merchantId);
+                  const storeName = getMerchantShopName(currentMerchantCart);
+                  showAlert({
+                    title: `Clear ${storeName} Cart?`,
+                    message: `Remove all items from ${storeName} in your Try & Buy bag?`,
+                    type: 'warning',
+                    buttons: [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Clear',
+                        style: 'destructive',
+                        onPress: () => clearCart(currentMerchantCart.merchantId),
+                      },
+                    ],
+                  });
                 }
               } else {
-                clearCourierCart();
+                showAlert({
+                  title: 'Clear Cart?',
+                  message: 'Remove all items from your standard cart?',
+                  type: 'warning',
+                  buttons: [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Clear',
+                      style: 'destructive',
+                      onPress: () => clearCourierCart(),
+                    },
+                  ],
+                });
               }
             }}
             disabled={(activeTab === 'instant' ? merchantCarts : courierItems).length === 0}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              activeTab === 'instant' && currentMerchantCart
+                ? `Clear ${getMerchantShopName(currentMerchantCart)} cart`
+                : 'Clear cart'
+            }
+            accessibilityState={{
+              disabled: (activeTab === 'instant' ? merchantCarts : courierItems).length === 0,
+            }}
           >
-            <Text style={[styles.clearText, { color: (activeTab === 'instant' ? merchantCarts : courierItems).length > 0 ? '#EF4444' : '#CBD5E1' }]}>Clear</Text>
+            <Text style={[styles.clearText, { color: (activeTab === 'instant' ? merchantCarts : courierItems).length > 0 ? '#DC2626' : '#94A3B8' }]}>Clear</Text>
           </TouchableOpacity>
         </View>
 
         {/* Tab Switcher */}
-        <View style={styles.tabContainer}>
+        <View style={styles.tabContainer} accessibilityRole="tablist">
           <TouchableOpacity
             style={[styles.tab, activeTab === 'instant' && { ...styles.activeTab, borderBottomColor: BrandColors.matteBlack }]}
             onPress={() => setActiveTab('instant')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'instant' }}
+            accessibilityLabel={`Try and Buy, ${merchantCarts.length} ${merchantCarts.length === 1 ? 'store' : 'stores'}`}
           >
-            <Ionicons name="flash" size={16} color={activeTab === 'instant' ? BrandColors.matteBlack : '#94A3B8'} />
+            <Ionicons name="flash" size={16} color={activeTab === 'instant' ? BrandColors.matteBlack : '#64748B'} />
             <Text style={[styles.tabText, activeTab === 'instant' && { color: BrandColors.matteBlack, fontWeight: '800' }]}>Try & Buy</Text>
-            {merchantCarts.length > 0 && <View style={[styles.badge, { backgroundColor: activeTab === 'instant' ? BrandColors.matteBlack : '#CBD5E1' }]}><Text style={styles.badgeText}>{merchantCarts.length}</Text></View>}
+            {merchantCarts.length > 0 && <View style={[styles.badge, { backgroundColor: activeTab === 'instant' ? BrandColors.matteBlack : '#64748B' }]}><Text style={styles.badgeText}>{merchantCarts.length}</Text></View>}
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.tab, activeTab === 'standard' && { ...styles.activeTab, borderBottomColor: BrandColors.matteBlack }]}
             onPress={() => setActiveTab('standard')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'standard' }}
+            accessibilityLabel={`Standard Cart, ${courierItems.length} ${courierItems.length === 1 ? 'item' : 'items'}`}
           >
-            <Ionicons name="cart" size={18} color={activeTab === 'standard' ? BrandColors.matteBlack : '#94A3B8'} />
+            <Ionicons name="cart" size={18} color={activeTab === 'standard' ? BrandColors.matteBlack : '#64748B'} />
             <Text style={[styles.tabText, activeTab === 'standard' && { color: BrandColors.matteBlack, fontWeight: '800' }]}>Cart</Text>
-            {courierItems.length > 0 && <View style={[styles.badge, { backgroundColor: activeTab === 'standard' ? BrandColors.matteBlack : '#CBD5E1' }]}><Text style={styles.badgeText}>{courierItems.length}</Text></View>}
+            {courierItems.length > 0 && <View style={[styles.badge, { backgroundColor: activeTab === 'standard' ? BrandColors.matteBlack : '#64748B' }]}><Text style={styles.badgeText}>{courierItems.length}</Text></View>}
           </TouchableOpacity>
         </View>
 
@@ -738,6 +807,7 @@ export default function CartScreen() {
               ref={merchantHubScrollRef}
               horizontal
               showsHorizontalScrollIndicator={false}
+              accessibilityRole="tablist"
               contentContainerStyle={[
                 styles.merchantTabsContent,
                 merchantCarts.length <= 2 && { flex: 1, justifyContent: 'center' }
@@ -754,6 +824,9 @@ export default function CartScreen() {
                     key={mc.merchantId}
                     onPress={() => scrollToMerchant(index)}
                     activeOpacity={0.8}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: isActive }}
+                    accessibilityLabel={`${shopName}, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}, store ${index + 1} of ${merchantCarts.length}`}
                     style={[
                       styles.storeTabChip,
                       isActive ? styles.storeTabChipActive : styles.storeTabChipInactive,
@@ -766,7 +839,7 @@ export default function CartScreen() {
                       {mc.merchantId === 'flashmart' ? (
                         <Image source={logo} style={styles.storeChipLogo} contentFit="contain" />
                       ) : logoUri ? (
-                        <Image source={{ uri: logoUri }} style={styles.storeChipLogo} contentFit="contain" />
+                        <Image source={{ uri: optimizeCloudinaryUrl(logoUri, 'THUMB') }} style={styles.storeChipLogo} contentFit="contain" />
                       ) : (
                         <Ionicons name="storefront" size={12} color={isActive ? '#FFFFFF' : '#64748B'} />
                       )}
@@ -796,61 +869,6 @@ export default function CartScreen() {
               })}
             </ScrollView>
 
-            {/* Swipe Guidance & Navigation Bar */}
-            <View style={styles.swipeGuideBar}>
-              <View style={styles.swipeGuideLeft}>
-                <View style={styles.storeCounterBadge}>
-                  <Ionicons name="storefront" size={11} color="#0F172A" style={{ marginRight: 4 }} />
-                  <Text style={styles.storeCounterText}>
-                    Store {activeIndex + 1} of {merchantCarts.length}
-                  </Text>
-                </View>
-
-                {/* Dot Pagination */}
-                <View style={styles.dotsRow}>
-                  {merchantCarts.map((_, dotIdx) => (
-                    <TouchableOpacity
-                      key={`dot-${dotIdx}`}
-                      onPress={() => scrollToMerchant(dotIdx)}
-                      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                      style={[
-                        styles.dotItem,
-                        dotIdx === activeIndex ? styles.dotItemActive : styles.dotItemInactive
-                      ]}
-                    />
-                  ))}
-                </View>
-              </View>
-
-              {/* Swipe Cue & Chevrons */}
-              <View style={styles.swipeGuideRight}>
-                {activeIndex > 0 && (
-                  <TouchableOpacity
-                    onPress={() => scrollToMerchant(activeIndex - 1)}
-                    style={styles.stepArrowBtn}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Ionicons name="chevron-back" size={13} color="#0F172A" />
-                  </TouchableOpacity>
-                )}
-
-                <Animated.View style={[styles.swipeHintBadge, { transform: [{ translateX: swipeAnim }] }]}>
-                  <MaterialCommunityIcons name="gesture-swipe-horizontal" size={14} color="#4F46E5" />
-                  <Text style={styles.swipeHintText}>Swipe cart</Text>
-                </Animated.View>
-
-                {activeIndex < merchantCarts.length - 1 && (
-                  <TouchableOpacity
-                    onPress={() => scrollToMerchant(activeIndex + 1)}
-                    style={styles.stepArrowBtn}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Ionicons name="chevron-forward" size={13} color="#0F172A" />
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
-
             {/* Coachmark Banner */}
             {showSwipeCoachmark && (
               <View style={styles.coachmarkCard}>
@@ -877,9 +895,11 @@ export default function CartScreen() {
                 <TouchableOpacity
                   style={styles.coachmarkCloseBtn}
                   onPress={dismissCoachmark}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss multi-store cart guide"
                 >
-                  <Ionicons name="close" size={16} color="#94A3B8" />
+                  <Ionicons name="close" size={16} color="#64748B" />
                 </TouchableOpacity>
               </View>
             )}
@@ -928,7 +948,7 @@ export default function CartScreen() {
 
                 const itemSubtotal = Math.round(Number(mTotals?.subtotal || 0));
                 const itemMrpTotal = Math.round(Number(mTotals?.mrpTotal || 0));
-                const productDiscount = Math.round(Number(mTotals?.discount || Math.max(0, itemMrpTotal - itemSubtotal)));
+                const productDiscount = Math.max(0, itemMrpTotal - itemSubtotal);
                 const offerDiscount = Math.round(Number(mOffers?.totalDiscount || 0));
                 const discountedItemsTotal = Math.max(0, itemSubtotal - offerDiscount);
                 const rawDeliveryCharge = Math.round(Number(mTotals?.rawDeliveryCharge || mTotals?.totalDeliveryCharge || 0));
@@ -938,9 +958,14 @@ export default function CartScreen() {
                 const deliveryFee = isFreeDelivery ? 0 : rawDeliveryCharge;
                 const rawReturnFee = Math.round(Number(mTotals?.rawReturnCharge || mTotals?.totalReturnCharge || 0));
                 const returnFee = isFreeReturn ? 0 : rawReturnFee;
-                const tipAmount = Math.round(Number(deliveryTip || 0));
+                const merchantTip = getMerchantTip(mc.merchantId);
+                const tipAmount = Math.round(merchantTip > 0 ? merchantTip : Number(mTotals?.deliveryTip || 0));
                 const estimatedMaxTotal = discountedItemsTotal + deliveryFee + returnFee + tipAmount;
                 const totalSavings = (itemMrpTotal > itemSubtotal ? productDiscount : 0) + offerDiscount + (isFreeDelivery ? rawDeliveryCharge : 0) + (isFreeReturn ? rawReturnFee : 0);
+                const usedTbSlots = (mc.items || []).reduce((sum: number, i: any) => {
+                  const catName = (i.productId?.categoryId?.name || i.productId?.category?.name || '').toLowerCase();
+                  return sum + (Number(i.quantity) || 1) * (catName === 'footwear' ? 2 : 1);
+                }, 0);
 
                 return (
                   <View key={mc.merchantId} style={{ width: SCREEN_WIDTH, flex: 1 }}>
@@ -980,6 +1005,13 @@ export default function CartScreen() {
                           ]}
                           activeOpacity={0.8}
                           onPress={() => setModalVisible(true)}
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            selectedAddress
+                              ? `Delivery in approximately ${deliveryEstimate.estimatedTime} minutes to ${selectedAddress.addressType || ''} ${selectedAddress.addressLine1 || (selectedAddress as any)?.street || selectedAddress.city || 'Saved Address'}`
+                              : 'Select delivery address to get estimated delivery time'
+                          }
+                          accessibilityHint="Opens address selector"
                         >
                           <View style={styles.addressHeaderLeft}>
                             <View style={[
@@ -989,7 +1021,7 @@ export default function CartScreen() {
                               <Ionicons
                                 name={selectedAddress ? "flash" : "location"}
                                 size={18}
-                                color={selectedAddress ? '#10B981' : '#D97706'}
+                                color={selectedAddress ? '#047857' : '#B45309'}
                               />
                             </View>
                             <View style={{ flex: 1 }}>
@@ -1037,84 +1069,53 @@ export default function CartScreen() {
                             <Ionicons
                               name="chevron-forward"
                               size={14}
-                              color={selectedAddress ? '#64748B' : '#B45309'}
+                              color={selectedAddress ? '#475569' : '#B45309'}
                             />
                           </View>
                         </TouchableOpacity>
-
-                        {/* Multi-Store Slide Navigation Quick Bar */}
-                        {merchantCarts.length > 1 && (
-                          <View style={styles.slideStoreNavRow}>
-                            {index > 0 ? (
-                              <TouchableOpacity
-                                style={styles.slideNavBtn}
-                                onPress={() => scrollToMerchant(index - 1)}
-                                activeOpacity={0.7}
-                              >
-                                <Ionicons name="arrow-back" size={12} color="#0F172A" />
-                                <Text style={styles.slideNavBtnText} numberOfLines={1}>
-                                  {getMerchantShopName(merchantCarts[index - 1])}
-                                </Text>
-                              </TouchableOpacity>
-                            ) : (
-                              <View style={styles.slideNavBtnPlaceholder} />
-                            )}
-
-                            <View style={styles.slideNavCenterPill}>
-                              <Text style={styles.slideNavCenterText}>
-                                Store {index + 1} of {merchantCarts.length}
-                              </Text>
-                            </View>
-
-                            {index < merchantCarts.length - 1 ? (
-                              <TouchableOpacity
-                                style={[styles.slideNavBtn, styles.slideNavBtnRight]}
-                                onPress={() => scrollToMerchant(index + 1)}
-                                activeOpacity={0.7}
-                              >
-                                <Text style={styles.slideNavBtnText} numberOfLines={1}>
-                                  {getMerchantShopName(merchantCarts[index + 1])}
-                                </Text>
-                                <Ionicons name="arrow-forward" size={12} color="#0F172A" />
-                              </TouchableOpacity>
-                            ) : (
-                              <View style={styles.slideNavBtnPlaceholder} />
-                            )}
-                          </View>
-                        )}
 
                         {/* Merchant Header Branding */}
                         <TouchableOpacity
                           style={styles.brandingHeader}
                           activeOpacity={0.7}
                           onPress={() => router.push(`/merchant/${mc.merchantId}` as any)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${getMerchantShopName(mc)}, ${usedTbSlots} of 6 Try and Buy slots used`}
+                          accessibilityHint="Opens store page"
                         >
                           <View style={styles.brandingInfo}>
-                            <Text style={styles.brandingShopName}>{getMerchantShopName(mc)} ({mc.items.reduce((sum: number, i: any) => sum + i.quantity, 0)}/6)</Text>
+                            <View style={styles.brandingTitleRow}>
+                              <Text style={styles.brandingShopName} numberOfLines={1}>{getMerchantShopName(mc)}</Text>
+                              <View style={styles.slotCountBadge}>
+                                <Text style={styles.slotCountBadgeText}>{usedTbSlots}/6 slots</Text>
+                              </View>
+                            </View>
                             <View style={styles.brandingStatusRow}>
                               {!selectedAddress ? (
                                 <TouchableOpacity
                                   style={styles.selectAddressEtaPill}
                                   onPress={() => setModalVisible(true)}
                                   activeOpacity={0.7}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Select address for delivery time"
                                 >
                                   <Ionicons name="time-outline" size={11} color="#B45309" />
                                   <Text style={styles.selectAddressEtaText}>Select address for delivery time</Text>
                                 </TouchableOpacity>
                               ) : !isEligible ? (
-                                <Text style={[styles.statusTag, { color: '#F59E0B', backgroundColor: '#FEF3C7' }]}>
+                                <Text style={[styles.statusTag, { color: '#B45309', backgroundColor: '#FEF3C7' }]}>
                                   Too Far {deliveryEstimate.distanceText ? `(${deliveryEstimate.distanceText})` : ''}
                                 </Text>
                               ) : isOffline ? (
                                 <View style={{ gap: 4, alignItems: 'flex-start' }}>
-                                  <Text style={[styles.statusTag, { color: '#EF4444', backgroundColor: '#FEE2E2' }]}>Shop Closed</Text>
-                                  <Text style={[styles.statusTag, { color: '#EF4444', backgroundColor: '#ffffffff', fontSize: 8 }]}>Reopens tomorrow at 9 AM</Text>
+                                  <Text style={[styles.statusTag, { color: '#B91C1C', backgroundColor: '#FEE2E2' }]}>Shop Closed</Text>
+                                  <Text style={[styles.statusTag, { color: '#B91C1C', backgroundColor: '#FFFFFF', fontSize: 10 }]}>Reopens tomorrow at 9 AM</Text>
                                 </View>
                               ) : (
                                 <>
-                                  <Text style={[styles.statusTag, { color: '#10B981', backgroundColor: '#DCFCE7' }]}>Try & Buy</Text>
+                                  <Text style={[styles.statusTag, { color: '#047857', backgroundColor: '#DCFCE7' }]}>Try & Buy</Text>
                                   <View style={styles.brandingEtaRow}>
-                                    <Ionicons name="flash" size={11} color="#10B981" />
+                                    <Ionicons name="flash" size={11} color="#047857" />
                                     <Text style={styles.brandingMins}>
                                       ~{deliveryEstimate.estimatedTime} mins {deliveryEstimate.distanceText ? `(${deliveryEstimate.distanceText})` : ''}
                                     </Text>
@@ -1123,7 +1124,12 @@ export default function CartScreen() {
                               )}
                             </View>
                           </View>
-                          <Image source={mc.merchantId === 'flashmart' ? logo : { uri: mc.merchantDetails?.logo?.url || mc.merchantDetails?.logo }} style={styles.brandingLogo} contentFit="contain" />
+                          <Image
+                            source={mc.merchantId === 'flashmart' ? logo : { uri: optimizeCloudinaryUrl(mc.merchantDetails?.logo?.url || mc.merchantDetails?.logo, 'THUMB') }}
+                            style={styles.brandingLogo}
+                            contentFit="contain"
+                            accessibilityIgnoresInvertColors
+                          />
                         </TouchableOpacity>
 
                         {!isEligible && (
@@ -1185,21 +1191,6 @@ export default function CartScreen() {
                           ))}
                         </View>
 
-                        {/* More Products from Merchant Section */}
-                        <MerchantMoreProducts
-                          merchantId={mc.merchantId}
-                          shopName={getMerchantShopName(mc)}
-                          cartProductIds={mc.items.map((i: any) => i.productId?._id || i.productId || i._id)}
-                          isOnline={mc.merchantDetails?.isOnline !== false}
-                          isNearby={mc.deliveryDetails?.isEligibleForTryBuy !== false}
-                          isWarehouse={
-                            mc.merchantId === 'flashmart' ||
-                            mc.merchantId === 'ff-warehouse-hub' ||
-                            mc.merchantId === 'warehouse' ||
-                            !!mc.merchantDetails?.isWarehouse
-                          }
-                        />
-
                         {/* Coupon & Offers Section */}
                         <CouponInput
                           cartContext={{
@@ -1222,19 +1213,26 @@ export default function CartScreen() {
                         {/* Tip Section */}
                         <View style={styles.slideTipSection}>
                           <Text style={styles.tipSectionTitle}>Tip your Delivery Partner</Text>
+                          <Text style={styles.tipSectionSub}>100% goes to your rider after doorstep trial</Text>
                           <View style={styles.tipRow}>
-                            {[10, 20, 50].map((amount) => (
-                              <TouchableOpacity
-                                key={amount}
-                                style={[
-                                  styles.tipPill,
-                                  deliveryTip === amount && { borderColor: BrandColors.matteBlack, backgroundColor: BrandColors.matteBlack }
-                                ]}
-                                onPress={() => setDeliveryTip(deliveryTip === amount ? 0 : amount)}
-                              >
-                                <Text style={[styles.tipPillText, deliveryTip === amount && { color: '#FFFFFF', fontWeight: '800' }]}>₹{amount}</Text>
-                              </TouchableOpacity>
-                            ))}
+                            {[10, 20, 50].map((amount) => {
+                              const isSelected = merchantTip === amount;
+                              return (
+                                <TouchableOpacity
+                                  key={amount}
+                                  style={[
+                                    styles.tipPill,
+                                    isSelected && { borderColor: BrandColors.matteBlack, backgroundColor: BrandColors.matteBlack }
+                                  ]}
+                                  onPress={() => setMerchantTip(mc.merchantId, isSelected ? 0 : amount)}
+                                  accessibilityRole="button"
+                                  accessibilityState={{ selected: isSelected }}
+                                  accessibilityLabel={`Tip ₹${amount} to delivery partner`}
+                                >
+                                  <Text style={[styles.tipPillText, isSelected && { color: '#FFFFFF', fontWeight: '800' }]}>₹{amount}</Text>
+                                </TouchableOpacity>
+                              );
+                            })}
                           </View>
                         </View>
 
@@ -1242,9 +1240,9 @@ export default function CartScreen() {
                         {/* Detailed Bill Summary */}
                         <View style={styles.premiumBill}>
                           <View style={styles.billHeaderRow}>
-                            <Text style={styles.billTitle}>Bill Summary</Text>
+                            <Text style={styles.billTitle} accessibilityRole="header">Bill Summary</Text>
                             <View style={styles.tbTagBadge}>
-                              <Ionicons name="flash" size={10} color="#6366F1" />
+                              <Ionicons name="flash" size={10} color="#4F46E5" />
                               <Text style={styles.tbTagBadgeText}>TRY & BUY</Text>
                             </View>
                           </View>
@@ -1257,8 +1255,8 @@ export default function CartScreen() {
                                 <Text style={styles.billMrpValue}>₹{itemMrpTotal}</Text>
                               </View>
                               <View style={styles.billRow}>
-                                <Text style={[styles.billLabel, { color: '#10B981', fontWeight: '600' }]}>Product Discount</Text>
-                                <Text style={[styles.billValue, { color: '#10B981', fontWeight: '700' }]}>- ₹{productDiscount}</Text>
+                                <Text style={[styles.billLabel, { color: '#047857', fontWeight: '600' }]}>Product Discount</Text>
+                                <Text style={[styles.billValue, { color: '#047857', fontWeight: '700' }]}>- ₹{productDiscount}</Text>
                               </View>
                             </>
                           )}
@@ -1273,10 +1271,10 @@ export default function CartScreen() {
                           {offerDiscount > 0 && (
                             <View style={styles.billRow}>
                               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                <Ionicons name="pricetag" size={12} color="#10B981" />
-                                <Text style={[styles.billLabel, { color: '#10B981', fontWeight: '600' }]}>Offer Applied</Text>
+                                <Ionicons name="pricetag" size={12} color="#047857" />
+                                <Text style={[styles.billLabel, { color: '#047857', fontWeight: '600' }]}>Offer Applied</Text>
                               </View>
-                              <Text style={[styles.billValue, { color: '#10B981', fontWeight: '700' }]}>- ₹{offerDiscount}</Text>
+                              <Text style={[styles.billValue, { color: '#047857', fontWeight: '700' }]}>- ₹{offerDiscount}</Text>
                             </View>
                           )}
 
@@ -1306,7 +1304,7 @@ export default function CartScreen() {
                                   {isFreeDelivery && rawDeliveryCharge > 0 && (
                                     <Text style={styles.strikethroughPrice}>₹{rawDeliveryCharge}</Text>
                                   )}
-                                  <Text style={[styles.billValue, isFreeDelivery && { color: '#10B981', fontWeight: '700' }]}>
+                                  <Text style={[styles.billValue, isFreeDelivery && { color: '#047857', fontWeight: '700' }]}>
                                     {isFreeDelivery ? 'FREE' : `₹${deliveryFee}`}
                                   </Text>
                                 </View>
@@ -1326,13 +1324,13 @@ export default function CartScreen() {
                                   {isFreeReturn && rawReturnFee > 0 && (
                                     <Text style={styles.strikethroughPrice}>₹{rawReturnFee}</Text>
                                   )}
-                                  <Text style={[styles.billValue, isFreeReturn && { color: '#10B981', fontWeight: '700' }]}>
+                                  <Text style={[styles.billValue, isFreeReturn && { color: '#047857', fontWeight: '700' }]}>
                                     {isFreeReturn ? 'FREE' : `₹${returnFee}`}
                                   </Text>
                                 </View>
                               </View>
                               {isFreeReturn ? (
-                                <Text style={[styles.billSubText, { color: '#10B981', fontWeight: '600' }]}>* 100% free returns with coupon</Text>
+                                <Text style={[styles.billSubText, { color: '#047857', fontWeight: '600' }]}>* 100% free returns with coupon</Text>
                               ) : (
                                 <Text style={styles.billSubText}>* 100% waived if all items are kept</Text>
                               )}
@@ -1343,11 +1341,11 @@ export default function CartScreen() {
                                   <Text style={styles.billLabel}>Rider Trial Waiting Time</Text>
                                   {isFreeWaiting && (
                                     <View style={[styles.freeBadge, { backgroundColor: '#EDE9FE' }]}>
-                                      <Text style={[styles.freeBadgeText, { color: '#7C3AED' }]}>FREE</Text>
+                                      <Text style={[styles.freeBadgeText, { color: '#6D28D9' }]}>FREE</Text>
                                     </View>
                                   )}
                                 </View>
-                                <Text style={[styles.billValue, isFreeWaiting && { color: '#10B981', fontWeight: '700' }]}>
+                                <Text style={[styles.billValue, isFreeWaiting && { color: '#047857', fontWeight: '700' }]}>
                                   {isFreeWaiting ? 'FREE (Est. 20 mins)' : '10 mins free'}
                                 </Text>
                               </View>
@@ -1383,7 +1381,7 @@ export default function CartScreen() {
                           {/* Savings Banner */}
                           {totalSavings > 0 && (
                             <View style={styles.savingsBanner}>
-                              <Ionicons name="sparkles" size={14} color="#059669" />
+                              <Ionicons name="sparkles" size={14} color="#047857" />
                               <Text style={styles.savingsBannerText}>
                                 You are saving ₹{totalSavings} on this order!
                               </Text>
@@ -1394,7 +1392,7 @@ export default function CartScreen() {
                           <View style={styles.tbExperienceCard}>
                             <View style={styles.tbStepItem}>
                               <View style={styles.tbStepIcon}>
-                                <Ionicons name="shirt-outline" size={13} color="#6366F1" />
+                                <Ionicons name="shirt-outline" size={13} color="#4F46E5" />
                               </View>
                               <View style={{ flex: 1 }}>
                                 <Text style={styles.tbStepTitle}>Try at Home</Text>
@@ -1403,7 +1401,7 @@ export default function CartScreen() {
                             </View>
                             <View style={styles.tbStepItem}>
                               <View style={styles.tbStepIcon}>
-                                <Ionicons name="card-outline" size={13} color="#10B981" />
+                                <Ionicons name="card-outline" size={13} color="#047857" />
                               </View>
                               <View style={{ flex: 1 }}>
                                 <Text style={styles.tbStepTitle}>Pay Post-Trial</Text>
@@ -1412,7 +1410,7 @@ export default function CartScreen() {
                             </View>
                             <View style={[styles.tbStepItem, { borderBottomWidth: 0, paddingBottom: 0 }]}>
                               <View style={styles.tbStepIcon}>
-                                <Ionicons name="repeat-outline" size={13} color="#F59E0B" />
+                                <Ionicons name="repeat-outline" size={13} color="#B45309" />
                               </View>
                               <View style={{ flex: 1 }}>
                                 <Text style={styles.tbStepTitle}>Instant Return</Text>
@@ -1427,12 +1425,32 @@ export default function CartScreen() {
                                 setShowTryBuyAgreementModal(true);
                               }}
                               activeOpacity={0.7}
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              accessibilityRole="button"
+                              accessibilityLabel="View Doorstep Trial Rules and Guidance"
                             >
-                              <Ionicons name="information-circle-outline" size={15} color={theme.primary} />
-                              <Text style={[styles.tbRulesBtnText, { color: theme.primary }]}>View Doorstep Trial Rules & Guidance</Text>
-                              <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+                              <Ionicons name="information-circle-outline" size={15} color={BrandColors.primaryDeep} />
+                              <Text style={[styles.tbRulesBtnText, { color: BrandColors.primaryDeep }]}>View Doorstep Trial Rules & Guidance</Text>
+                              <Ionicons name="chevron-forward" size={14} color={BrandColors.primaryDeep} />
                             </TouchableOpacity>
                           </View>
+                        </View>
+
+                        {/* More Products from Merchant Section (placed after Bill Summary) */}
+                        <View style={{ marginTop: 14 }}>
+                          <MerchantMoreProducts
+                            merchantId={mc.merchantId}
+                            shopName={getMerchantShopName(mc)}
+                            cartProductIds={mc.items.map((i: any) => i.productId?._id || i.productId || i._id)}
+                            isOnline={mc.merchantDetails?.isOnline !== false}
+                            isNearby={mc.deliveryDetails?.isEligibleForTryBuy !== false}
+                            isWarehouse={
+                              mc.merchantId === 'flashmart' ||
+                              mc.merchantId === 'ff-warehouse-hub' ||
+                              mc.merchantId === 'warehouse' ||
+                              !!mc.merchantDetails?.isWarehouse
+                            }
+                          />
                         </View>
 
                         <BrandFooter />
@@ -1520,15 +1538,6 @@ export default function CartScreen() {
                   ))}
                 </View>
 
-                {/* More Products from Merchant Section */}
-                {courierMerchant && (
-                  <MerchantMoreProducts
-                    merchantId={courierMerchant.id}
-                    shopName={courierMerchant.shopName}
-                    cartProductIds={courierItems.map((i: any) => i.productId?._id || i.productId || i._id)}
-                  />
-                )}
-
                 {/* Coupon & Offers Section */}
                 <CouponInput
                   cartContext={{
@@ -1546,24 +1555,24 @@ export default function CartScreen() {
                 />
 
                 <View style={styles.logisticsNote}>
-                  <Ionicons name="information-circle" size={18} color="#64748B" />
+                  <Ionicons name="information-circle" size={18} color="#475569" />
                   <Text style={styles.logisticsNoteText}>
                     Standard delivery does not include the 'Try & Buy' option. Logistics are managed by our retail partners directly. {'\n'}Note: Cash on Delivery (COD) is not available.
                   </Text>
                 </View>
 
                 <View style={styles.summaryCard}>
-                  <Text style={styles.billTitle}>Order Summary</Text>
+                  <Text style={styles.billTitle} accessibilityRole="header">Order Summary</Text>
                   <View style={styles.billRow}><Text style={styles.billLabel}>Item Total</Text><Text style={styles.billValue}>₹{courierTotals?.subtotal || 0}</Text></View>
-                  {courierAppliedOffers?.totalDiscount > 0 && <View style={styles.billRow}><Text style={[styles.billLabel, { color: '#10B981', fontWeight: '700' }]}>Offer Applied</Text><Text style={[styles.billValue, { color: '#10B981', fontWeight: '700' }]}>- ₹{courierAppliedOffers.totalDiscount}</Text></View>}
+                  {courierAppliedOffers?.totalDiscount > 0 && <View style={styles.billRow}><Text style={[styles.billLabel, { color: '#047857', fontWeight: '700' }]}>Offer Applied</Text><Text style={[styles.billValue, { color: '#047857', fontWeight: '700' }]}>- ₹{courierAppliedOffers.totalDiscount}</Text></View>}
                   <View style={styles.billRow}>
                     <Text style={styles.billLabel}>Delivery Fee</Text>
-                    <Text style={[styles.billValue, courierAppliedOffers?.freeDelivery && { color: '#10B981', fontWeight: '700' }]}>
+                    <Text style={[styles.billValue, courierAppliedOffers?.freeDelivery && { color: '#047857', fontWeight: '700' }]}>
                       {courierAppliedOffers?.freeDelivery ? 'FREE' : `₹${courierTotals?.courierDeliveryCharge || 40}`}
                     </Text>
                   </View>
                   {courierAppliedOffers?.freeDelivery && (
-                    <Text style={[styles.billSubText, { color: '#10B981', fontWeight: '700', marginTop: -6, marginBottom: 10 }]}>
+                    <Text style={[styles.billSubText, { color: '#047857', fontWeight: '700', marginTop: -6, marginBottom: 10 }]}>
                       Free Delivery applied via Offer!
                     </Text>
                   )}
@@ -1573,6 +1582,17 @@ export default function CartScreen() {
                     <Text style={[styles.grandTotalValue, { color: BrandColors.textPrimary }]}>₹{Math.max(0, Number(courierTotal)).toFixed(0)}</Text>
                   </View>
                 </View>
+
+                {/* More Products from Merchant Section */}
+                {courierMerchant && (
+                  <View style={{ marginTop: 14 }}>
+                    <MerchantMoreProducts
+                      merchantId={courierMerchant.id}
+                      shopName={courierMerchant.shopName}
+                      cartProductIds={courierItems.map((i: any) => i.productId?._id || i.productId || i._id)}
+                    />
+                  </View>
+                )}
 
                 <BrandFooter />
               </Animated.ScrollView>
@@ -1601,7 +1621,13 @@ export default function CartScreen() {
                     style={styles.bottomMultiStoreNextBtn}
                     onPress={() => scrollToMerchant((activeIndex + 1) % merchantCarts.length)}
                     activeOpacity={0.7}
-                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      activeIndex < merchantCarts.length - 1
+                        ? `Switch to next store, ${getMerchantShopName(merchantCarts[activeIndex + 1])}`
+                        : `Switch back to first store, ${getMerchantShopName(merchantCarts[0])}`
+                    }
                   >
                     <Text style={styles.bottomMultiStoreNextText}>
                       {activeIndex < merchantCarts.length - 1 ? 'Next Store ➔' : '1st Store ↺'}
@@ -1609,6 +1635,24 @@ export default function CartScreen() {
                   </TouchableOpacity>
                 </View>
               )}
+
+              {/* Compact Estimated Total Strip */}
+              {currentMerchantCart && (() => {
+                const ct = currentMerchantCart.totals;
+                const co = currentMerchantCart.appliedOffers;
+                const sub = Math.round(Number(ct?.subtotal || 0));
+                const off = Math.round(Number(co?.totalDiscount || 0));
+                const del = (co?.freeDelivery || ct?.freeDelivery) ? 0 : Math.round(Number(ct?.rawDeliveryCharge || ct?.totalDeliveryCharge || 0));
+                const ret = (co?.freeReturn || co?.freeDelivery || ct?.freeReturn || ct?.freeDelivery) ? 0 : Math.round(Number(ct?.rawReturnCharge || ct?.totalReturnCharge || 0));
+                const tip = Math.round(getMerchantTip(currentMerchantCart.merchantId) || Number(ct?.deliveryTip || 0));
+                const estTotal = Math.max(0, sub - off) + del + ret + tip;
+                return (
+                  <View style={styles.pinnedEstimateRow}>
+                    <Text style={styles.pinnedEstimateLabel}>Est. Total (pay after trial)</Text>
+                    <Text style={styles.pinnedEstimateValue}>₹{estTotal}</Text>
+                  </View>
+                );
+              })()}
 
               {!isAuthenticated ? (
                 <TouchableOpacity
@@ -1729,22 +1773,24 @@ export default function CartScreen() {
         onRequestClose={handleCancelTryBuyAgreement}
       >
         <View style={styles.tbModalBackdrop}>
-          <View style={styles.tbModalCard}>
+          <View style={styles.tbModalCard} accessibilityViewIsModal={true}>
             {/* Header */}
             <View style={styles.tbModalHeader}>
               <View style={{ flex: 1 }}>
                 <View style={[styles.tbModalBadge, { backgroundColor: theme.primary + '15', borderColor: theme.primary + '30' }]}>
                   <View style={[styles.tbModalBadgeDot, { backgroundColor: theme.primary }]} />
-                  <Text style={[styles.tbModalBadgeText, { color: theme.primary }]}>DOORSTEP TRIAL</Text>
+                  <Text style={[styles.tbModalBadgeText, { color: BrandColors.primaryDeep }]}>DOORSTEP TRIAL</Text>
                 </View>
-                <Text style={styles.tbModalTitle}>Try & Buy Guidelines</Text>
+                <Text style={styles.tbModalTitle} accessibilityRole="header">Try & Buy Guidelines</Text>
               </View>
               <TouchableOpacity
                 onPress={handleCancelTryBuyAgreement}
                 style={styles.tbModalCloseBtn}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close Try and Buy guidelines"
               >
-                <Ionicons name="close" size={22} color="#64748B" />
+                <Ionicons name="close" size={22} color="#475569" />
               </TouchableOpacity>
             </View>
 
@@ -1856,7 +1902,7 @@ const styles = StyleSheet.create({
   tabContainer: { flexDirection: 'row', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
   tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, gap: 6, borderBottomWidth: 3, borderBottomColor: 'transparent' },
   activeTab: { borderBottomWidth: 3 },
-  tabText: { fontSize: 12, color: '#94A3B8', fontWeight: '600' },
+  tabText: { fontSize: 12, color: '#475569', fontWeight: '600' },
   badge: { minWidth: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   badgeText: { color: '#fff', fontSize: 9, fontWeight: '900' },
 
@@ -2027,11 +2073,14 @@ const styles = StyleSheet.create({
 
   slideContent: { padding: 12, paddingBottom: 110 },
   brandingHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  brandingInfo: { flex: 1 },
-  brandingShopName: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
-  brandingStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  statusTag: { fontSize: 9, fontWeight: '800', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4, textTransform: 'uppercase' },
-  brandingMins: { fontSize: 11, color: '#64748B', fontWeight: '600' },
+  brandingInfo: { flex: 1, paddingRight: 8 },
+  brandingTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  brandingShopName: { fontSize: 18, fontWeight: '800', color: '#0F172A', flexShrink: 1 },
+  slotCountBadge: { backgroundColor: '#F1F5F9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0' },
+  slotCountBadgeText: { fontSize: 11, fontWeight: '700', color: '#334155' },
+  brandingStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  statusTag: { fontSize: 10, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, textTransform: 'uppercase' },
+  brandingMins: { fontSize: 11, color: '#475569', fontWeight: '600' },
   brandingEtaRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   selectAddressEtaPill: {
     flexDirection: 'row',
@@ -2107,20 +2156,20 @@ const styles = StyleSheet.create({
   tbTagBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EEF2FF', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, borderWidth: 1, borderColor: '#C7D2FE' },
   tbTagBadgeText: { fontSize: 9, fontFamily: Typography.fontFamily.extraBold, color: '#4F46E5', letterSpacing: 0.5 },
   billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  billLabel: { fontSize: 13, fontFamily: Typography.fontFamily.medium, color: '#64748B' },
+  billLabel: { fontSize: 13, fontFamily: Typography.fontFamily.medium, color: '#475569' },
   billValue: { fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#0F172A' },
-  billMrpValue: { fontSize: 13, fontFamily: Typography.fontFamily.medium, color: '#94A3B8', textDecorationLine: 'line-through' },
+  billMrpValue: { fontSize: 13, fontFamily: Typography.fontFamily.medium, color: '#64748B', textDecorationLine: 'line-through' },
   subtotalAfterOfferRow: { marginTop: 4, paddingTop: 6, borderTopWidth: 0.5, borderTopColor: '#F1F5F9' },
   freeBadge: { backgroundColor: '#DCFCE7', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 },
-  freeBadgeText: { fontSize: 8, fontFamily: Typography.fontFamily.extraBold, color: '#15803D' },
-  strikethroughPrice: { fontSize: 11, color: '#94A3B8', textDecorationLine: 'line-through' },
-  billSubText: { fontSize: 10, color: '#64748B', marginTop: -4, marginBottom: 8, fontFamily: Typography.fontFamily.medium },
+  freeBadgeText: { fontSize: 9, fontFamily: Typography.fontFamily.extraBold, color: '#15803D' },
+  strikethroughPrice: { fontSize: 11, color: '#64748B', textDecorationLine: 'line-through' },
+  billSubText: { fontSize: 10.5, color: '#475569', marginTop: -4, marginBottom: 8, fontFamily: Typography.fontFamily.medium },
   billDivider: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 10 },
 
   grandTotalLabel: { fontSize: 15, fontFamily: Typography.fontFamily.bold, color: '#0F172A' },
-  grandTotalSubtext: { fontSize: 11, fontFamily: Typography.fontFamily.medium, color: '#64748B', marginTop: 1 },
+  grandTotalSubtext: { fontSize: 11, fontFamily: Typography.fontFamily.medium, color: '#475569', marginTop: 1 },
   grandTotalValue: { fontSize: 18, fontFamily: Typography.fontFamily.extraBold },
-  maxCapText: { fontSize: 9, fontFamily: Typography.fontFamily.bold, color: '#94A3B8', marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.3 },
+  maxCapText: { fontSize: 10, fontFamily: Typography.fontFamily.bold, color: '#64748B', marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.3 },
 
   savingsBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#ECFDF5', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, marginTop: 12, borderWidth: 1, borderColor: '#A7F3D0' },
   savingsBannerText: { fontSize: 11.5, fontFamily: Typography.fontFamily.bold, color: '#047857' },
@@ -2132,10 +2181,14 @@ const styles = StyleSheet.create({
   tbStepDesc: { fontSize: 9.5, fontFamily: Typography.fontFamily.medium, color: '#64748B', marginTop: 0.5 },
 
   slideTipSection: { marginTop: 12, padding: 12, backgroundColor: '#fff', borderRadius: 16 },
-  tipSectionTitle: { fontSize: 13, fontWeight: '800', color: '#0F172A', marginBottom: 10 },
+  tipSectionTitle: { fontSize: 13, fontWeight: '800', color: '#0F172A', marginBottom: 2 },
+  tipSectionSub: { fontSize: 11, color: '#475569', marginBottom: 10 },
   tipRow: { flexDirection: 'row', gap: 8 },
-  tipPill: { flex: 1, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
-  tipPillText: { fontSize: 12.5, fontWeight: '700', color: '#64748B' },
+  tipPill: { flex: 1, minHeight: 44, borderRadius: 22, borderWidth: 1.5, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' },
+  tipPillText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+  pinnedEstimateRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4 },
+  pinnedEstimateLabel: { fontSize: 11.5, fontWeight: '600', color: '#475569' },
+  pinnedEstimateValue: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
 
   // Standard Cart
   standardContent: { padding: 12, paddingBottom: 110 },

@@ -88,6 +88,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
   // Status & loading
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [isAppleAuthAvailable, setIsAppleAuthAvailable] = useState(false);
 
   // Forgot Password Modal state
@@ -143,6 +144,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
   const switchAuthMode = (mode: 'signin' | 'register') => {
     setAuthMode(mode);
     setErrorMessage("");
+    setSuccessMessage("");
     Animated.spring(tabSlideAnim, {
       toValue: mode === 'signin' ? 0 : 1,
       tension: 65,
@@ -160,6 +162,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
     try {
       setIsLoading(true);
       setErrorMessage("");
+      setSuccessMessage("");
 
       Animated.sequence([
         Animated.timing(buttonScale, { toValue: 0.96, duration: 80, useNativeDriver: true }),
@@ -218,6 +221,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
     try {
       setIsLoading(true);
       setErrorMessage("");
+      setSuccessMessage("");
 
       Animated.sequence([
         Animated.timing(buttonScale, { toValue: 0.96, duration: 80, useNativeDriver: true }),
@@ -298,7 +302,8 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
       setForgotOtp("");
       setForgotNewPassword("");
       setAuthMode('signin');
-      setErrorMessage("Password reset successfully! Please sign in with your new password.");
+      setErrorMessage("");
+      setSuccessMessage("Password reset successfully! Please sign in with your new password.");
     } catch (err: any) {
       setForgotError(err?.response?.data?.message || "Failed to reset password.");
     } finally {
@@ -311,6 +316,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
     try {
       setIsLoading(true);
       setErrorMessage("");
+      setSuccessMessage("");
 
       let idToken;
       const clientId: string = GOOGLE_AUTH_CONFIG.webClientId;
@@ -370,6 +376,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
     try {
       setIsLoading(true);
       setErrorMessage("");
+      setSuccessMessage("");
 
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
@@ -528,17 +535,52 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               </Text>
               <Text style={styles.welcomeSubtitle}>
                 {authMode === 'signin'
-                  ? "Enter your email & password to sign in"
-                  : "Create an account to get fast doorstep delivery"}
+                  ? "Quickly continue with Google or Apple, or use email"
+                  : "Join in one tap with Google or Apple, or use email"}
               </Text>
 
-              {/* Error Message */}
+              {/* Error / Success Message */}
               {errorMessage ? (
                 <Animated.View style={[styles.errorBox, { opacity: errorOpacity }]}>
                   <AntDesign name="exclamation-circle" size={14} color="#EF4444" />
                   <Text style={styles.errorText}>{errorMessage}</Text>
                 </Animated.View>
+              ) : successMessage ? (
+                <View style={styles.successBox}>
+                  <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+                  <Text style={styles.successText}>{successMessage}</Text>
+                </View>
               ) : null}
+
+              {/* ── Primary Social Sign-In (Apple & Google) ── */}
+              {Platform.OS === 'ios' && isAppleAuthAvailable && (
+                <View style={{ marginBottom: 10 }}>
+                  <AppleAuthentication.AppleAuthenticationButton
+                    buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                    buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                    cornerRadius={16}
+                    style={{ width: "100%", height: 50 }}
+                    onPress={handleAppleSignIn}
+                  />
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={styles.googleBtn}
+                disabled={isLoading}
+                onPress={handleGoogleSignIn}
+                activeOpacity={0.85}
+              >
+                <AntDesign name="google" size={19} color="#0F172A" />
+                <Text style={styles.googleBtnText}>Continue with Google</Text>
+              </TouchableOpacity>
+
+              {/* ── Email Divider ── */}
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>OR CONTINUE WITH EMAIL</Text>
+                <View style={styles.dividerLine} />
+              </View>
 
               {/* ── Form Inputs ── */}
               {authMode === 'register' && (
@@ -755,40 +797,9 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                 </Text>
               )}
 
-              {/* ── Social Login Divider ── */}
-              <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              {/* Apple Sign-In Button (iOS Only) */}
-              {Platform.OS === 'ios' && isAppleAuthAvailable && (
-                <View style={{ marginBottom: 10 }}>
-                  <AppleAuthentication.AppleAuthenticationButton
-                    buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-                    buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                    cornerRadius={16}
-                    style={{ width: "100%", height: 50 }}
-                    onPress={handleAppleSignIn}
-                  />
-                </View>
-              )}
-
-              {/* Google Sign-In Button */}
-              <TouchableOpacity
-                style={styles.googleBtn}
-                disabled={isLoading}
-                onPress={handleGoogleSignIn}
-                activeOpacity={0.85}
-              >
-                <AntDesign name="google" size={19} color="#0F172A" />
-                <Text style={styles.googleBtnText}>Continue with Google</Text>
-              </TouchableOpacity>
-
               {/* Continue as Guest Button */}
               <TouchableOpacity
-                style={styles.guestBtn}
+                style={[styles.guestBtn, { marginTop: 14 }]}
                 onPress={handleExitAuth}
                 activeOpacity={0.85}
               >
@@ -1303,6 +1314,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#EF4444",
     fontWeight: "500",
+    fontFamily: "Manrope-Medium",
+    flex: 1,
+  },
+  successBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: "#ECFDF5",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+  },
+  successText: {
+    fontSize: 13,
+    color: "#059669",
+    fontWeight: "600",
     fontFamily: "Manrope-Medium",
     flex: 1,
   },

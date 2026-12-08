@@ -7,8 +7,11 @@ import { WishlistProvider } from '@/context/WishlistContext';
 import { OffersProvider } from '@/context/OffersContext';
 import { AlertProvider } from '@/context/AlertContext';
 import GlobalAlert from '@/components/common/GlobalAlert';
+import { OtaUpdateBanner } from '@/components/common/OtaUpdateBanner';
 import { AppUpdateModal } from '@/components/modals/AppUpdateModal';
 import { useAppUpdate } from '@/hooks/useAppUpdate';
+import { useOtaUpdates } from '@/hooks/useOtaUpdates';
+import { useSeasonalAppIcon } from '@/hooks/useSeasonalAppIcon';
 import { RateAppModal } from '@/components/modals/RateAppModal';
 import { useRateApp } from '@/hooks/useRateApp';
 import { Stack, useSegments } from 'expo-router';
@@ -91,6 +94,8 @@ export default function RootLayout() {
                   <OffersProvider>
                     <RootNavigator fontsLoaded={fontsLoaded} />
                     <GlobalAlert />
+                    <OtaUpdateGatekeeper isSplashVisible={showCustomSplash} />
+                    <SeasonalAppIconGatekeeper isSplashVisible={showCustomSplash} />
                     <AppUpdateGatekeeper />
                     <RateAppGatekeeper />
                     <StatusBar style="dark" />
@@ -106,6 +111,26 @@ export default function RootLayout() {
       </AlertProvider>
     </GestureHandlerRootView>
   );
+}
+
+function OtaUpdateGatekeeper({ isSplashVisible }: { isSplashVisible: boolean }) {
+  const { isBannerVisible, isApplying, applyUpdateNow, dismissBanner } = useOtaUpdates({
+    isSplashVisible,
+  });
+
+  return (
+    <OtaUpdateBanner
+      visible={isBannerVisible}
+      isApplying={isApplying}
+      onRefresh={applyUpdateNow}
+      onDismiss={dismissBanner}
+    />
+  );
+}
+
+function SeasonalAppIconGatekeeper({ isSplashVisible }: { isSplashVisible: boolean }) {
+  useSeasonalAppIcon({ isSplashVisible });
+  return null;
 }
 
 function AppUpdateGatekeeper() {

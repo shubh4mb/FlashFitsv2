@@ -14,7 +14,7 @@ export const BrandColors = {
   heroGradient: ["#28DCF4", "#00C2E8", "#0088B8"] as readonly [string, string, string], // Image Hero Triple Gradient
   softCyan: "#E1FAFE",           // Soft Cyan surface/pill background
   softCyanBorder: "#AEEFFA",     // Soft Cyan subtle border
-  cyanDeep: "#0088B8",           // Deep cyan for high-contrast text on soft cyan
+  cyanDeep: "#046684",           // Deep cyan for high-contrast text on soft cyan (5.96:1)
   offWhite: "#F8FAFC",           // Premium Clean Off-White Background
   offWhiteAlt: "#F1F5F9",        // Secondary Off-White/Light Gray
   surface: "#FFFFFF",            // Pure White Card Surface
@@ -41,9 +41,9 @@ export const Palette = {
   background: BrandColors.offWhite,
   surface: BrandColors.surface,
   matteBlack: BrandColors.matteBlack,
-  error: "#EF4444",
-  success: "#10B981",
-  warning: "#F59E0B",
+  error: "#DC2626",
+  success: "#047857",
+  warning: "#B45309",
   text: {
     primary: BrandColors.textPrimary,
     secondary: BrandColors.textSecondary,
@@ -117,7 +117,7 @@ export const Colors = {
     background: Palette.background,
     tint: BrandColors.matteBlack,
     icon: Palette.text.muted,
-    tabIconDefault: "#94A3B8",
+    tabIconDefault: "#64748B",
     tabIconSelected: BrandColors.matteBlack,
   },
   dark: {

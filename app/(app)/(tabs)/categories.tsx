@@ -17,6 +17,7 @@ import MainHeader from '@/components/layout/MainHeader';
 import KidsComingSoonSection from '@/components/sections/KidsComingSoonSection';
 import { ThemedView } from '@/components/common/themed-view';
 import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import * as Haptics from 'expo-haptics';
 import Skeleton from '@/components/common/Skeleton';
 import CustomRefreshControl from '@/components/common/CustomRefreshControl';
@@ -267,7 +268,7 @@ export default function CategoriesScreen() {
               >
                 {getLogoUrl(cat) ? (
                   <Image 
-                    source={{ uri: getLogoUrl(cat)! }} 
+                    source={{ uri: optimizeCloudinaryUrl(getLogoUrl(cat)!, 'THUMB') }} 
                     style={styles.sidebarImage} 
                     contentFit="contain"
                     recyclingKey={cat._id}
@@ -369,7 +370,7 @@ export default function CategoriesScreen() {
                   <View style={{ position: 'relative' }}>
                     {logoUrl ? (
                       <Image 
-                        source={{ uri: logoUrl }} 
+                        source={{ uri: optimizeCloudinaryUrl(logoUrl, 'THUMB') }} 
                         recyclingKey={`${item._id}_${selectedGender}_${selectedMainId}`}
                         style={[styles.productImage, { height: cardSize }]} 
                         contentFit="cover"

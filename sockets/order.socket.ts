@@ -40,6 +40,7 @@ export const leaveOrderRoom = async (orderId: string) => {
 type OrderCallback = (data: any) => void;
 const orderListeners = new Set<OrderCallback>();
 let isSocketListening = false;
+let isReconnectBound = false;
 
 const dispatchToListeners = (data: any) => {
     orderListeners.forEach((cb) => {
@@ -60,6 +61,14 @@ export const notifyLocalOrderUpdate = (data: any) => {
 };
 
 const setupGlobalSocketListeners = (socket: any) => {
+    if (!isReconnectBound) {
+        isReconnectBound = true;
+        socket.on('connect', () => {
+            activeOrders.forEach((oid) => {
+                socket.emit('joinOrderRoom', oid);
+            });
+        });
+    }
     if (isSocketListening) return;
     isSocketListening = true;
 

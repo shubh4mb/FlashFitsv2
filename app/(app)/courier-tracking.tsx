@@ -1,6 +1,7 @@
 import { cancelCourierOrder, getCourierOrderById, requestCourierOrderReturn, getCourierOrderReturnCharge } from '@/api/orders';
 import { getMyReviews } from '@/api/reviews';
 import { GenderThemes } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useGender } from '@/context/GenderContext';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -614,7 +615,7 @@ export default function CourierTrackingScreen() {
           {order?.items?.map((item, idx) => (
             <View key={item._id || idx} style={styles.itemRow}>
               {item.image ? (
-                <Image source={{ uri: item.image }} style={styles.itemImage} />
+                <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemImage} />
               ) : (
                 <View style={[styles.itemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
                   <Ionicons name="shirt-outline" size={18} color="#CBD5E1" />
@@ -810,7 +811,7 @@ export default function CourierTrackingScreen() {
                 {rev.images && rev.images.length > 0 && (
                   <View style={{ flexDirection: 'row', marginTop: 8, gap: 8 }}>
                     {rev.images.map((img: string, i: number) => (
-                      <Image key={i} source={{ uri: img }} style={{ width: 40, height: 40, borderRadius: 8 }} />
+                      <Image key={i} source={{ uri: optimizeCloudinaryUrl(img, 'THUMB') }} style={{ width: 40, height: 40, borderRadius: 8 }} />
                     ))}
                   </View>
                 )}
@@ -895,7 +896,7 @@ export default function CourierTrackingScreen() {
                   </TouchableOpacity>
 
                   {item.image ? (
-                    <Image source={{ uri: item.image }} style={styles.modalItemImage} />
+                    <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.modalItemImage} />
                   ) : (
                     <View style={[styles.modalItemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
                       <Ionicons name="shirt-outline" size={18} color="#CBD5E1" />

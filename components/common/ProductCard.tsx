@@ -19,6 +19,7 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated';
 import { GenderThemes, Typography } from '../../constants/theme';
+import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { Product } from '../../utils/recentlyViewed';
 
 interface ProductCardProps {
@@ -55,11 +56,12 @@ const ProductCard = ({
   const isFavorite = isInWishlist(productId, variantIdForFav);
 
   // Image URL extraction: variant images array > top-level images array > variant singular image field > placeholder
-  const imageUrl =
+  const rawImageUrl =
     (variant?.images && Array.isArray(variant.images) && variant.images.length > 0 ? variant.images[0].url : null) ||
     (product.images && Array.isArray(product.images) && product.images.length > 0 ? product.images[0].url : null) ||
     variant?.image ||
     'https://via.placeholder.com/300';
+  const imageUrl = optimizeCloudinaryUrl(rawImageUrl, 'CARD');
 
   const price = variant?.price ?? product.price ?? 0;
   const mrp = variant?.mrp ?? product.mrp ?? price;
@@ -305,7 +307,7 @@ const styles = StyleSheet.create({
   mrp: {
     fontFamily: Typography.fontFamily.regular,
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#64748B',
     letterSpacing: -0.1,
     textDecorationLine: 'line-through',
   },
@@ -316,7 +318,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   discountText: {
-    color: '#0891B2',
+    color: '#0E7490',
     fontSize: 9.5,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
@@ -329,7 +331,7 @@ const styles = StyleSheet.create({
   ratingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#B45309',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -342,7 +344,7 @@ const styles = StyleSheet.create({
   },
   reviewsText: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: '#64748B',
     fontFamily: Typography.fontFamily.medium,
   },
   tryContainer: {

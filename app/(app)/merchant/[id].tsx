@@ -3,9 +3,11 @@ import { fetchProductsByMerchant, fetchWarehouseProducts, fetchWarehouseMerchant
 import { getMerchantOffers } from '@/api/offers';
 import { Image } from 'expo-image';
 import ProductCard from '@/components/common/ProductCard';
+import ViewAllCard from '@/components/common/ViewAllCard';
 import MerchantCollectionBanners from '@/components/sections/MerchantCollectionBanners';
 import MerchantCouponCarousel from '@/components/common/MerchantCouponCarousel';
 import { GenderThemes, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useCart } from '@/context/CartContext';
 import { useCourierCart } from '@/context/CourierCartContext';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -14,10 +16,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useGender } from '@/context/GenderContext';
 import { useAddress, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Dimensions,
+  FlatList,
   Linking,
   Modal,
   Platform,
@@ -34,6 +38,7 @@ import * as Haptics from 'expo-haptics';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 44) / 2;
+const PAGE_SIZE = 20;
 
 const INK = '#0B0B0F';
 const MUTED = '#8A8F98';
@@ -76,10 +81,28 @@ export default function MerchantDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [merchant, setMerchant] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
+  const [serverFeaturedProducts, setServerFeaturedProducts] = useState<any[] | null>(null);
+  const [serverShelves, setServerShelves] = useState<any[] | null>(null);
+  const [facets, setFacets] = useState<{
+    availableGenders: string[];
+    activeGender: string | null;
+    brands: Array<{ id: string; name: string; logo?: string }>;
+    subCategories: Array<{ id: string; name: string; imageUrl?: string; count: number }>;
+    categoryTags: string[];
+  } | null>(null);
+  const [isServerPaginated, setIsServerPaginated] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [filtering, setFiltering] = useState(false);
   const [whMerchants, setWhMerchants] = useState<any[]>([]);
   const [merchantOffers, setMerchantOffers] = useState<any[]>([]);
   const [localSelectedGender, setLocalSelectedGender] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const hasInitializedRef = useRef(false);
+  const skipNextFilterFetchRef = useRef(false);
+  const requestSeqRef = useRef(0);
   const { cart } = useCart();
   const { courierCart } = useCourierCart();
 
@@ -132,10 +155,12 @@ export default function MerchantDetailScreen() {
   const resolvedShopName = shopName || (isWarehouseCard ? 'FlashFits Warehouse Hub' : 'Store');
 
   const fetchData = async () => {
+    const seq = ++requestSeqRef.current;
     try {
       setLoading(true);
       const lat = selectedAddress?.location?.coordinates?.[1] ?? userLocation?.latitude ?? DEFAULT_FALLBACK_COORDS.latitude;
       const lng = selectedAddress?.location?.coordinates?.[0] ?? userLocation?.longitude ?? DEFAULT_FALLBACK_COORDS.longitude;
+      const requestedGender = (selectedGender as any) !== 'All' ? selectedGender.toUpperCase() : undefined;
 
       const defaultWarehouseMerchant = {
         _id: id || 'ff-warehouse-hub',
@@ -155,10 +180,20 @@ export default function MerchantDetailScreen() {
 
       const [mRes, pRes, oRes, whMerchantsRes] = await Promise.all([
         fetchMerchantById(id as string, lat, lng).catch(() => null),
-        fetchProductsByMerchant(id as string, lat, lng).catch(() => null),
+        fetchProductsByMerchant(id as string, lat, lng, requestedGender, {
+          page: 1,
+          limit: PAGE_SIZE,
+          brandId: brandId || undefined,
+          brandName: brandName || undefined,
+          category: activeCategoryFilter !== 'All Items' ? activeCategoryFilter : undefined,
+          priceRange: selectedPriceRange,
+          sortBy,
+        }).catch(() => null),
         getMerchantOffers(id as string).catch(() => []),
         isWarehouseCard ? fetchWarehouseMerchants(lat, lng).catch(() => null) : Promise.resolve(null),
       ]);
+
+      if (seq !== requestSeqRef.current) return;
 
       let merchantData = mRes?.merchant || mRes?.data?.merchant;
       const isWhStore =
@@ -191,12 +226,35 @@ export default function MerchantDetailScreen() {
       setMerchant(merchantData);
 
       let rawProducts = pRes?.products || pRes?.data || [];
-      if ((!rawProducts || rawProducts.length === 0) && isWhStore) {
-        const whRes = await fetchWarehouseProducts('All', 1, lat, lng).catch(() => null);
-        rawProducts = whRes?.cards || whRes?.data?.cards || whRes?.products || whRes?.data || [];
+      if (pRes?.pagination) {
+        setIsServerPaginated(true);
+        setProducts(rawProducts);
+        setServerFeaturedProducts(Array.isArray(pRes.featuredProducts) ? pRes.featuredProducts : []);
+        setServerShelves(Array.isArray(pRes.shelves) ? pRes.shelves : []);
+        setFacets(pRes.facets || null);
+        setPage(pRes.pagination.page || 1);
+        setTotalCount(pRes.pagination.totalCount ?? rawProducts.length);
+        setHasMore(Boolean(pRes.pagination.hasMore));
+        if (pRes.facets?.activeGender && pRes.facets.activeGender !== localSelectedGender) {
+          skipNextFilterFetchRef.current = true;
+          setLocalSelectedGender(pRes.facets.activeGender);
+        }
+      } else {
+        setIsServerPaginated(false);
+        setServerFeaturedProducts(null);
+        setServerShelves(null);
+        setFacets(null);
+        if ((!rawProducts || rawProducts.length === 0) && isWhStore) {
+          const whRes = await fetchWarehouseProducts('All', 1, lat, lng).catch(() => null);
+          rawProducts = whRes?.cards || whRes?.data?.cards || whRes?.products || whRes?.data || [];
+        }
+        setProducts(rawProducts);
+        setPage(1);
+        setTotalCount(rawProducts.length);
+        setHasMore(false);
       }
 
-      setProducts(rawProducts);
+      hasInitializedRef.current = true;
       setMerchantOffers(oRes || []);
 
       const whList = whMerchantsRes?.merchants || whMerchantsRes?.data?.merchants || [];
@@ -204,10 +262,103 @@ export default function MerchantDetailScreen() {
     } catch (error) {
       console.error('Error fetching merchant details or products:', error);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
+
+  const loadProductsPage = useCallback(async (pageNum: number, append: boolean) => {
+    if (!id || !isServerPaginated) return;
+    const seq = ++requestSeqRef.current;
+    try {
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setFiltering(true);
+      }
+
+      const lat = selectedAddress?.location?.coordinates?.[1] ?? userLocation?.latitude ?? DEFAULT_FALLBACK_COORDS.latitude;
+      const lng = selectedAddress?.location?.coordinates?.[0] ?? userLocation?.longitude ?? DEFAULT_FALLBACK_COORDS.longitude;
+
+      const pRes = await fetchProductsByMerchant(
+        id as string,
+        lat,
+        lng,
+        localSelectedGender || undefined,
+        {
+          page: pageNum,
+          limit: PAGE_SIZE,
+          brandId: selectedBrandId,
+          brandName: selectedBrandName,
+          category: activeCategoryFilter !== 'All Items' ? activeCategoryFilter : undefined,
+          priceRange: selectedPriceRange,
+          sortBy,
+        }
+      );
+
+      if (seq !== requestSeqRef.current || !pRes) return;
+
+      const incoming = pRes.products || [];
+      if (append) {
+        setProducts((prev) => {
+          const seen = new Set(prev.map((item) => String(item._id || item.id)));
+          const merged = [...prev];
+          for (const item of incoming) {
+            const key = String(item._id || item.id);
+            if (!seen.has(key)) {
+              seen.add(key);
+              merged.push(item);
+            }
+          }
+          return merged;
+        });
+      } else {
+        setProducts(incoming);
+        if (Array.isArray(pRes.featuredProducts)) {
+          setServerFeaturedProducts(pRes.featuredProducts);
+        }
+        if (Array.isArray(pRes.shelves)) {
+          setServerShelves(pRes.shelves);
+        }
+        if (pRes.facets) {
+          setFacets(pRes.facets);
+        }
+      }
+
+      if (pRes.pagination) {
+        setPage(pRes.pagination.page || pageNum);
+        setTotalCount(pRes.pagination.totalCount ?? incoming.length);
+        setHasMore(Boolean(pRes.pagination.hasMore));
+      } else {
+        setHasMore(false);
+      }
+    } catch (error) {
+      console.error('Error loading merchant products page:', error);
+    } finally {
+      if (seq === requestSeqRef.current) {
+        setLoadingMore(false);
+        setFiltering(false);
+      }
+    }
+  }, [
+    id,
+    isServerPaginated,
+    selectedAddress,
+    userLocation,
+    localSelectedGender,
+    selectedBrandId,
+    selectedBrandName,
+    activeCategoryFilter,
+    selectedPriceRange,
+    sortBy,
+  ]);
+
+  const loadMore = useCallback(() => {
+    if (!isServerPaginated || loadingMore || filtering || !hasMore || loading) return;
+    loadProductsPage(page + 1, true);
+  }, [isServerPaginated, loadingMore, filtering, hasMore, loading, loadProductsPage, page]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -271,6 +422,9 @@ export default function MerchantDetailScreen() {
   };
 
   const availableGenders = useMemo(() => {
+    if (facets?.availableGenders && facets.availableGenders.length > 0) {
+      return facets.availableGenders;
+    }
     const rawGenders = (merchant?.genderCategory || [])
       .map((g: string) => g.toUpperCase())
       .filter((g: string) => ['MEN', 'WOMEN', 'KIDS'].includes(g));
@@ -304,28 +458,64 @@ export default function MerchantDetailScreen() {
     }
 
     return sorted;
-  }, [merchant, products]);
+  }, [facets?.availableGenders, merchant, products]);
 
   useEffect(() => {
     if (availableGenders.length === 0) {
       setLocalSelectedGender(null);
       return;
     }
+    if (facets?.activeGender && availableGenders.includes(facets.activeGender) && !localSelectedGender) {
+      skipNextFilterFetchRef.current = true;
+      setLocalSelectedGender(facets.activeGender);
+      return;
+    }
     const globalUpper = (selectedGender as any) !== 'All' ? selectedGender.toUpperCase() : null;
     if (globalUpper && availableGenders.includes(globalUpper)) {
-      setLocalSelectedGender(globalUpper);
-    } else {
+      if (localSelectedGender !== globalUpper) {
+        setLocalSelectedGender(globalUpper);
+      }
+    } else if (!localSelectedGender || !availableGenders.includes(localSelectedGender)) {
       setLocalSelectedGender(availableGenders[0]);
     }
-  }, [availableGenders, selectedGender]);
+  }, [availableGenders, selectedGender, facets?.activeGender]);
+
+  // Refetch page 1 from backend whenever filters/gender/sort change after initial mount
+  useEffect(() => {
+    if (!hasInitializedRef.current || !isServerPaginated) return;
+    if (skipNextFilterFetchRef.current) {
+      skipNextFilterFetchRef.current = false;
+      return;
+    }
+    loadProductsPage(1, false);
+  }, [localSelectedGender, selectedBrandId, activeCategoryFilter, selectedPriceRange, sortBy]);
 
   const filteredProducts = useMemo(() => {
+    if (isServerPaginated) return products;
     if (!localSelectedGender) return products;
     return products.filter((p: any) => isProductInGender(p, localSelectedGender));
-  }, [products, localSelectedGender]);
+  }, [isServerPaginated, products, localSelectedGender]);
 
   // Extract available brands strictly for the active gender
   const availableBrands = useMemo(() => {
+    if (facets?.brands) {
+      const mergedMap = new Map<string, { id: string; name: string; logo?: string }>();
+      facets.brands.forEach((b) => {
+        if (b?.name) mergedMap.set(b.name.toLowerCase(), b);
+      });
+      // Enrich logos from whMerchants if backend brand facet lacked one
+      if (whMerchants && whMerchants.length > 0) {
+        whMerchants.forEach((m: any) => {
+          const name = (m.shopName || m.name || '').trim().toLowerCase();
+          const existing = mergedMap.get(name);
+          if (existing && !existing.logo && m.logo?.url) {
+            mergedMap.set(name, { ...existing, logo: m.logo.url });
+          }
+        });
+      }
+      return Array.from(mergedMap.values());
+    }
+
     const brandsMap = new Map<string, { id: string; name: string; logo?: string }>();
     const activeBrandIdsInProducts = new Set<string>();
     const activeBrandNamesInProducts = new Set<string>();
@@ -408,11 +598,28 @@ export default function MerchantDetailScreen() {
     });
 
     return Array.from(brandsMap.values());
-  }, [whMerchants, filteredProducts, localSelectedGender, products.length]);
+  }, [facets?.brands, whMerchants, filteredProducts, localSelectedGender, products.length]);
+
+  const matchesSelectedBrand = (p: any, brandIdFilter: string | null, brandNameFilter: string | null) => {
+    if (!brandIdFilter) return true;
+    const bId = String(p.brandId?._id || p.brandId || '');
+    const mId = String(p.merchantId?._id || p.merchantId || '');
+    const sId = String(p.sourceMerchantId?._id || p.sourceMerchantId || '');
+    const bName = (p.brandId?.name || p.brand || p.brandName || '').trim().toLowerCase();
+    const sName = (p.sourceMerchantId?.shopName || p.merchantId?.shopName || '').trim().toLowerCase();
+    const targetName = (brandNameFilter || '').trim().toLowerCase();
+    return (
+      bId === String(brandIdFilter) ||
+      mId === String(brandIdFilter) ||
+      sId === String(brandIdFilter) ||
+      (Boolean(targetName) && (bName === targetName || sName === targetName))
+    );
+  };
 
   // Reset selectedBrandId if it no longer exists after gender switch
   useEffect(() => {
-    if (!selectedBrandId) return;
+    if (loading || !selectedBrandId) return;
+    if (products.length === 0 && whMerchants.length === 0) return;
     const stillExists = availableBrands.some(
       (b) =>
         b.id === selectedBrandId ||
@@ -422,24 +629,19 @@ export default function MerchantDetailScreen() {
       setSelectedBrandId(null);
       setSelectedBrandName(null);
     }
-  }, [availableBrands, selectedBrandId, selectedBrandName]);
+  }, [loading, products.length, whMerchants.length, availableBrands, selectedBrandId, selectedBrandName]);
 
   // Extract Category Tags for Filter Modal & Bar
   const categoryTags = useMemo(() => {
+    if (facets?.categoryTags && facets.categoryTags.length > 0) {
+      return facets.categoryTags;
+    }
     const cats = new Set<string>();
     let sourceList = filteredProducts || [];
     if (isMultiBrand && selectedBrandId) {
-      sourceList = sourceList.filter((p: any) => {
-        const bId = p.brandId?._id || p.brandId;
-        const bName = (p.brandId?.name || p.brand || p.brandName || '').trim().toLowerCase();
-        const sId = p.sourceMerchantId?._id || p.merchantId?._id;
-        const sName = (p.sourceMerchantId?.shopName || p.merchantId?.shopName || '').trim().toLowerCase();
-        return (
-          String(bId) === String(selectedBrandId) ||
-          String(sId) === String(selectedBrandId) ||
-          (selectedBrandName && (bName === selectedBrandName.toLowerCase() || sName === selectedBrandName.toLowerCase()))
-        );
-      });
+      sourceList = sourceList.filter((p: any) =>
+        matchesSelectedBrand(p, selectedBrandId, selectedBrandName)
+      );
     }
     sourceList.forEach((p: any) => {
       const cName = p.subCategoryId?.name || p.subCategory || p.category?.name || p.category;
@@ -448,26 +650,21 @@ export default function MerchantDetailScreen() {
       }
     });
     return ['All Items', ...Array.from(cats).slice(0, 10)];
-  }, [filteredProducts, isMultiBrand, selectedBrandId, selectedBrandName]);
+  }, [facets?.categoryTags, filteredProducts, isMultiBrand, selectedBrandId, selectedBrandName]);
 
   // Extract available subcategories with logo/image for horizontal scroll rail
   const availableSubCategories = useMemo(() => {
+    if (facets?.subCategories) {
+      return facets.subCategories;
+    }
     const subCatMap = new Map<string, { id: string; name: string; imageUrl?: string; count: number }>();
     const genderKey = (localSelectedGender || selectedGender || '').toUpperCase();
 
     let sourceList = filteredProducts || [];
     if (isMultiBrand && selectedBrandId) {
-      sourceList = sourceList.filter((p: any) => {
-        const bId = p.brandId?._id || p.brandId;
-        const bName = (p.brandId?.name || p.brand || p.brandName || '').trim().toLowerCase();
-        const sId = p.sourceMerchantId?._id || p.merchantId?._id;
-        const sName = (p.sourceMerchantId?.shopName || p.merchantId?.shopName || '').trim().toLowerCase();
-        return (
-          String(bId) === String(selectedBrandId) ||
-          String(sId) === String(selectedBrandId) ||
-          (selectedBrandName && (bName === selectedBrandName.toLowerCase() || sName === selectedBrandName.toLowerCase()))
-        );
-      });
+      sourceList = sourceList.filter((p: any) =>
+        matchesSelectedBrand(p, selectedBrandId, selectedBrandName)
+      );
     }
 
     sourceList.forEach((p: any) => {
@@ -504,7 +701,7 @@ export default function MerchantDetailScreen() {
       if (b.count !== a.count) return b.count - a.count;
       return a.name.localeCompare(b.name);
     });
-  }, [filteredProducts, localSelectedGender, selectedGender, isMultiBrand, selectedBrandId, selectedBrandName]);
+  }, [facets?.subCategories, filteredProducts, localSelectedGender, selectedGender, isMultiBrand, selectedBrandId, selectedBrandName]);
 
   // Reset activeCategoryFilter if it no longer exists after gender/brand switch
   useEffect(() => {
@@ -555,17 +752,21 @@ export default function MerchantDetailScreen() {
 
   // Processed, Filtered & Sorted Products for Multi-Brand view
   const processedProducts = useMemo(() => {
+    if (isServerPaginated) {
+      return filteredProducts.map((item) => ({
+        ...item,
+        isWarehouseListing: isWhStore || item.isWarehouseListing || item.source === 'warehouse',
+        source: isWhStore ? 'warehouse' : (item.source || 'shop'),
+      }));
+    }
+
     let list = [...filteredProducts];
 
     // 1. Filter by Brand
     if (selectedBrandId) {
-      list = list.filter((p: any) => {
-        const bId = String(p.brandId?._id || p.brandId || '');
-        const mId = String(p.merchantId?._id || p.merchantId || p.sourceMerchantId?._id || p.sourceMerchantId || '');
-        const bName = String(p.brandId?.name || p.brand || p.brandName || '').toLowerCase();
-        const targetName = (selectedBrandName || '').toLowerCase();
-        return bId === selectedBrandId || mId === selectedBrandId || (targetName && bName === targetName);
-      });
+      list = list.filter((p: any) =>
+        matchesSelectedBrand(p, selectedBrandId, selectedBrandName)
+      );
     }
 
     // 2. Filter by Category
@@ -609,26 +810,35 @@ export default function MerchantDetailScreen() {
       isWarehouseListing: isWhStore || item.isWarehouseListing || item.source === 'warehouse',
       source: isWhStore ? 'warehouse' : (item.source || 'shop'),
     }));
-  }, [filteredProducts, selectedBrandId, selectedBrandName, activeCategoryFilter, selectedPriceRange, sortBy, isWhStore]);
+  }, [isServerPaginated, filteredProducts, selectedBrandId, selectedBrandName, activeCategoryFilter, selectedPriceRange, sortBy, isWhStore]);
+
+  const displayTotalCount = isServerPaginated ? totalCount : processedProducts.length;
 
   // Featured Bestsellers (top 6 items)
   const featuredProducts = useMemo(() => {
-    return filteredProducts.slice(0, 6).map((item) => ({
+    const source = serverFeaturedProducts && serverFeaturedProducts.length > 0
+      ? serverFeaturedProducts
+      : filteredProducts.slice(0, 6);
+    return source.map((item) => ({
       ...item,
       isWarehouseListing: isWhStore || item.isWarehouseListing,
       source: isWhStore ? 'warehouse' : (item.source || 'shop'),
     }));
-  }, [filteredProducts, isWhStore]);
+  }, [serverFeaturedProducts, filteredProducts, isWhStore]);
 
   // Grouped products for Single-Brand Boutique view
   const groupedProducts = useMemo(() => {
+    if (serverShelves && serverShelves.length > 0) {
+      return serverShelves;
+    }
     const rawGroups = filteredProducts.reduce((acc: any, p: any) => {
       const subCatId = (p.subCategoryId?._id || (typeof p.subCategoryId === 'string' ? p.subCategoryId : null)) || 'others';
       const subCatName = p.subCategoryId?.name || p.subCategory || 'Others';
       const catId = p.categoryId?._id || p.categoryId;
       if (!acc[subCatId]) {
-        acc[subCatId] = { subCatId, name: subCatName, products: [], categoryId: catId };
+        acc[subCatId] = { subCatId, name: subCatName, products: [], totalCount: 0, categoryId: catId };
       }
+      acc[subCatId].totalCount += 1;
       acc[subCatId].products.push(p);
       return acc;
     }, {});
@@ -640,7 +850,7 @@ export default function MerchantDetailScreen() {
       if (b.subCatId === 'others') return -1;
       return (a.name || '').localeCompare(b.name || '');
     });
-  }, [filteredProducts]);
+  }, [serverShelves, filteredProducts]);
 
   const handleBack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -742,7 +952,7 @@ export default function MerchantDetailScreen() {
             <View>
               <Text style={styles.modalTitle}>Filter & Sort</Text>
               <Text style={styles.modalSubtitle}>
-                {processedProducts.length} {processedProducts.length === 1 ? 'product' : 'products'} matching
+                {displayTotalCount} {displayTotalCount === 1 ? 'product' : 'products'} matching
               </Text>
             </View>
             <TouchableOpacity
@@ -835,7 +1045,11 @@ export default function MerchantDetailScreen() {
                     </Text>
                   </TouchableOpacity>
                   {availableBrands.map((b) => {
-                    const isSelected = selectedBrandId === b.id;
+                    const isSelected =
+                      Boolean(selectedBrandId) &&
+                      (selectedBrandId === b.id ||
+                        (Boolean(selectedBrandName) &&
+                          b.name.toLowerCase() === selectedBrandName!.toLowerCase()));
                     return (
                       <TouchableOpacity
                         key={b.id}
@@ -926,7 +1140,7 @@ export default function MerchantDetailScreen() {
               activeOpacity={0.85}
             >
               <Text style={styles.modalApplyBtnText}>
-                Show {processedProducts.length} {processedProducts.length === 1 ? 'Item' : 'Items'}
+                Show {displayTotalCount} {displayTotalCount === 1 ? 'Item' : 'Items'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -987,6 +1201,75 @@ export default function MerchantDetailScreen() {
     </View>
   );
 
+  const renderGridProduct = useCallback(
+    ({ item }: { item: any }) => (
+      <View style={{ width: CARD_WIDTH, marginBottom: 16 }}>
+        <ProductCard
+          product={item}
+          width={CARD_WIDTH}
+          fromExplore={fromExplore === 'true'}
+          fromStore={true}
+          isOnline={merchant?.isOnline}
+          isNearby={isMultiBrand ? (item.isInstantBuyable || item.isNearby || isWhStore) : undefined}
+        />
+      </View>
+    ),
+    [fromExplore, merchant?.isOnline, isMultiBrand, isWhStore]
+  );
+
+  const renderShelfRow = useCallback(
+    ({ item: data }: { item: any }) => (
+      <View style={styles.categoryBlock}>
+        <View style={styles.categoryHeader}>
+          <View style={styles.categoryTitleWrap}>
+            <Text style={styles.categoryName}>{data.name}</Text>
+            <Text style={styles.categoryMeta}>{data.totalCount ?? data.products.length}</Text>
+          </View>
+          <TouchableOpacity
+            activeOpacity={0.6}
+            onPress={() => handleViewAll(data.subCatId, data.name, data.categoryId)}
+            style={styles.viewAllBtn}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={styles.viewAllText}>All</Text>
+            <Ionicons name="chevron-forward" size={12} color={MUTED} />
+          </TouchableOpacity>
+        </View>
+        <FlatList
+          horizontal
+          data={data.products.slice(0, 10)}
+          keyExtractor={(p: any, idx: number) => String(p._id || p.id || idx)}
+          showsHorizontalScrollIndicator={false}
+          decelerationRate="normal"
+          contentContainerStyle={styles.productListContent}
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={3}
+          removeClippedSubviews={true}
+          renderItem={({ item: p }) => (
+            <ProductCard
+              product={p}
+              width={146}
+              containerStyle={{ marginRight: 12 }}
+              fromExplore={fromExplore === 'true'}
+              fromStore={true}
+              isOnline={merchant?.isOnline}
+            />
+          )}
+          ListFooterComponent={
+            <ViewAllCard
+              width={136}
+              onPress={() => handleViewAll(data.subCatId, data.name, data.categoryId)}
+              subtitle={`All ${data.name}`}
+              containerStyle={{ marginRight: 0 }}
+            />
+          }
+        />
+      </View>
+    ),
+    [fromExplore, merchant?.isOnline, handleViewAll]
+  );
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -1009,6 +1292,8 @@ export default function MerchantDetailScreen() {
   const ratingValue = merchant?.rating || '4.9';
   const reviewCount = merchant?.reviewCount ? `${merchant.reviewCount}+` : '3.8K+';
   const categoryCount = groupedProducts.length;
+
+  const isGridMode = isMultiBrand || activeFilterCount > 0;
 
   return (
     <View style={styles.container}>
@@ -1053,7 +1338,17 @@ export default function MerchantDetailScreen() {
         </View>
       </View>
 
-      <Animated.ScrollView
+      <Animated.FlatList
+        key={isGridMode ? 'merchant-grid-2' : 'merchant-shelves-1'}
+        data={isGridMode ? (filtering ? [] : processedProducts) : groupedProducts}
+        numColumns={isGridMode ? 2 : 1}
+        columnWrapperStyle={isGridMode ? styles.gridColumnWrapper : undefined}
+        keyExtractor={(item: any, index: number) =>
+          isGridMode
+            ? String(item._id || item.id || index)
+            : String(item.subCatId || index)
+        }
+        renderItem={isGridMode ? renderGridProduct : renderShelfRow}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         scrollEventThrottle={16}
@@ -1064,17 +1359,24 @@ export default function MerchantDetailScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={MUTED} />
         }
-      >
-        {/* ══════════════════════════════════════════════════════════
-            INDEX 0: TOP PRE-FILTER CONTENT (Hero, Identity, Offers, Brands)
-           ══════════════════════════════════════════════════════════ */}
-        <View>
-          {/* Hero Banner — only render when a cover image exists */}
-          {Boolean(merchant.backgroundImage?.url) && (
+        onEndReached={isGridMode ? loadMore : undefined}
+        onEndReachedThreshold={0.4}
+        initialNumToRender={isGridMode ? 6 : 3}
+        maxToRenderPerBatch={isGridMode ? 6 : 3}
+        windowSize={5}
+        removeClippedSubviews={true}
+        ListHeaderComponent={
+          <View>
+            {/* ══════════════════════════════════════════════════════════
+                INDEX 0: TOP PRE-FILTER CONTENT (Hero, Identity, Offers, Brands)
+               ══════════════════════════════════════════════════════════ */}
+            <View>
+              {/* Hero Banner — only render when a cover image exists */}
+              {Boolean(merchant.backgroundImage?.url) && (
             <View style={styles.heroContainer}>
               <Animated.View style={[styles.heroFill, { transform: [{ scale: heroScale }] }]}>
                 <Image
-                  source={{ uri: merchant.backgroundImage.url }}
+                  source={{ uri: optimizeCloudinaryUrl(merchant.backgroundImage.url, 'HERO') }}
                   style={styles.heroFill}
                   contentFit="cover"
                 />
@@ -1096,7 +1398,7 @@ export default function MerchantDetailScreen() {
           <View style={styles.logoRow}>
             <View style={styles.logoWrapper}>
               {merchant.logo?.url ? (
-                <Image source={{ uri: merchant.logo.url }} style={styles.storeLogo} contentFit="contain" />
+                <Image source={{ uri: optimizeCloudinaryUrl(merchant.logo.url, 'THUMB') }} style={styles.storeLogo} contentFit="contain" />
               ) : (
                 <View style={styles.logoFallback}>
                   <Ionicons
@@ -1275,7 +1577,11 @@ export default function MerchantDetailScreen() {
               </TouchableOpacity>
 
               {availableBrands.map((b) => {
-                const isSelected = selectedBrandId === b.id;
+                const isSelected =
+                  Boolean(selectedBrandId) &&
+                  (selectedBrandId === b.id ||
+                    (Boolean(selectedBrandName) &&
+                      b.name.toLowerCase() === selectedBrandName!.toLowerCase()));
                 const initial = (b.name || 'S').charAt(0).toUpperCase();
                 return (
                   <TouchableOpacity
@@ -1290,7 +1596,7 @@ export default function MerchantDetailScreen() {
                   >
                     <View style={[styles.hubLogoRing, isSelected && styles.hubLogoRingActive]}>
                       {b.logo ? (
-                        <Image source={{ uri: b.logo }} style={styles.hubLogoImg} contentFit="cover" />
+                        <Image source={{ uri: optimizeCloudinaryUrl(b.logo, 'THUMB') }} style={styles.hubLogoImg} contentFit="cover" />
                       ) : (
                         <LinearGradient
                           colors={isSelected ? ['#0F172A', '#1E293B'] : ['#334155', '#1E293B']}
@@ -1390,7 +1696,7 @@ export default function MerchantDetailScreen() {
                     >
                       {sc.imageUrl ? (
                         <Image
-                          source={{ uri: sc.imageUrl }}
+                          source={{ uri: optimizeCloudinaryUrl(sc.imageUrl, 'THUMB') }}
                           style={styles.subCatLogoImg}
                           contentFit="cover"
                         />
@@ -1409,253 +1715,181 @@ export default function MerchantDetailScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
-          </View>
-        )}
-        </View>
-
-        {/* ══════════════════════════════════════════════════════════
-            CATALOGUE BODY CONTENT
-           ══════════════════════════════════════════════════════════ */}
-        {isMultiBrand ? (
-          <View style={{ marginTop: 8 }}>
-            {/* 3. Active Brand Filter Banner */}
-            {selectedBrandId && (
-              <View style={styles.activeBrandBanner}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                  <Ionicons name="pricetag-outline" size={14} color="#0F172A" />
-                  <Text style={styles.activeBrandBannerText} numberOfLines={1}>
-                    Showing <Text style={{ fontWeight: '800', color: '#0F172A' }}>{selectedBrandName}</Text>
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setSelectedBrandId(null);
-                    setSelectedBrandName(null);
-                  }}
-                  style={styles.clearBrandChip}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.clearBrandChipText}>Clear</Text>
-                  <Ionicons name="close" size={13} color="#475569" />
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* 4. Top Bestsellers Horizontal Carousel (when no brand filter is active) */}
-            {!selectedBrandId && featuredProducts.length > 0 && (
-              <View style={styles.bestsellerSection}>
-                <View style={styles.bestsellerHeader}>
-                  <View>
-                    <Text style={styles.bestsellerTitle}>
-                      {isWhStore ? '⚡ Hub Bestsellers' : '🔥 Top Picks in Store'}
-                    </Text>
-                    <Text style={styles.bestsellerSubtitle}>
-                      {isWhStore ? 'Ready for instant 30-min doorstep trial' : 'Customer favorites available right now'}
-                    </Text>
-                  </View>
-                </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.bestsellerScroll}
-                >
-                  {featuredProducts.map((p, idx) => (
-                    <View key={`feat_${p._id || idx}`} style={{ width: 154 }}>
-                      <ProductCard
-                        product={p}
-                        width={154}
-                        fromExplore={fromExplore === 'true'}
-                        fromStore={true}
-                        isOnline={merchant?.isOnline}
-                        isNearby={p.isInstantBuyable || p.isNearby || isWhStore}
-                      />
-                    </View>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            {/* 5. 2-Column Product Grid */}
-            <View style={styles.gridSection}>
-              <View style={styles.gridHeaderRow}>
-                <View>
-                  <Text style={styles.gridTitle}>
-                    {selectedBrandId ? `${selectedBrandName} Products` : isWhStore ? 'All Hub Inventory' : 'All Products'}
-                  </Text>
-                  <Text style={styles.gridSubtitle}>
-                    {processedProducts.length} items available
-                  </Text>
-                </View>
-                <View style={styles.liveStockBadge}>
-                  <View style={styles.liveStockDot} />
-                  <Text style={styles.liveStockText}>LIVE STOCK</Text>
-                </View>
-              </View>
-
-              {processedProducts.length === 0 ? (
-                <View style={styles.emptyGrid}>
-                  <View style={styles.emptyIconCircle}>
-                    <Ionicons name="cube-outline" size={32} color="#94A3B8" />
-                  </View>
-                  <Text style={styles.emptyGridTitle}>No Products Found</Text>
-                  <Text style={styles.emptyGridText}>
-                    No items match the selected filters. Try clearing your filters!
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.emptyClearBtn}
-                    onPress={handleClearAllFilters}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.emptyClearBtnText}>Clear All Filters</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View style={styles.gridWrap}>
-                  {processedProducts.map((item, index) => (
-                    <View key={item._id || index} style={{ width: CARD_WIDTH, marginBottom: 16 }}>
-                      <ProductCard
-                        product={item}
-                        width={CARD_WIDTH}
-                        fromExplore={fromExplore === 'true'}
-                        fromStore={true}
-                        isOnline={merchant?.isOnline}
-                        isNearby={item.isInstantBuyable || item.isNearby || isWhStore}
-                      />
-                    </View>
-                  ))}
-                </View>
-              )}
+              </ScrollView>
             </View>
-          </View>
-        ) : (
-          /* ══════════════════════════════════════════════════════════
-              MODE B: SINGLE-BRAND BOUTIQUE SHELVES CATALOGUE
-             ══════════════════════════════════════════════════════════ */
-          activeFilterCount > 0 ? (
-            <View style={{ marginTop: 16 }}>
-              <View style={styles.gridSection}>
-                <View style={styles.gridHeaderRow}>
-                  <View>
-                    <Text style={styles.gridTitle}>
-                      {activeCategoryFilter !== 'All Items' ? activeCategoryFilter : 'Filtered Products'}
-                    </Text>
-                    <Text style={styles.gridSubtitle}>
-                      {processedProducts.length}{' '}
-                      {processedProducts.length === 1 ? 'item' : 'items'} available
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={handleClearAllFilters}
-                    style={styles.clearBrandChip}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.clearBrandChipText}>Clear</Text>
-                    <Ionicons name="close" size={13} color="#475569" />
-                  </TouchableOpacity>
-                </View>
+          )}
+            </View>
 
-                {processedProducts.length === 0 ? (
-                  <View style={styles.emptyGrid}>
-                    <View style={styles.emptyIconCircle}>
-                      <Ionicons name="cube-outline" size={32} color="#94A3B8" />
+            {/* ══════════════════════════════════════════════════════════
+                PRE-GRID HEADERS (Active Brand, Bestsellers, Section Title)
+               ══════════════════════════════════════════════════════════ */}
+            {isMultiBrand ? (
+              <View style={{ marginTop: 8 }}>
+                {/* 3. Active Brand Filter Banner */}
+                {selectedBrandId && (
+                  <View style={styles.activeBrandBanner}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                      <Ionicons name="pricetag-outline" size={14} color="#0F172A" />
+                      <Text style={styles.activeBrandBannerText} numberOfLines={1}>
+                        Showing <Text style={{ fontWeight: '800', color: '#0F172A' }}>{selectedBrandName}</Text>
+                      </Text>
                     </View>
-                    <Text style={styles.emptyGridTitle}>No Products Found</Text>
-                    <Text style={styles.emptyGridText}>
-                      No items match the selected filters. Try clearing your filters!
-                    </Text>
                     <TouchableOpacity
-                      style={styles.emptyClearBtn}
-                      onPress={handleClearAllFilters}
-                      activeOpacity={0.8}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        setSelectedBrandId(null);
+                        setSelectedBrandName(null);
+                      }}
+                      style={styles.clearBrandChip}
+                      activeOpacity={0.7}
                     >
-                      <Text style={styles.emptyClearBtnText}>Clear All Filters</Text>
+                      <Text style={styles.clearBrandChipText}>Clear</Text>
+                      <Ionicons name="close" size={13} color="#475569" />
                     </TouchableOpacity>
                   </View>
-                ) : (
-                  <View style={styles.gridWrap}>
-                    {processedProducts.map((item: any, index: number) => (
-                      <View key={item._id || index} style={{ width: CARD_WIDTH, marginBottom: 16 }}>
-                        <ProductCard
-                          product={item}
-                          width={CARD_WIDTH}
-                          fromExplore={fromExplore === 'true'}
-                          fromStore={true}
-                          isOnline={merchant?.isOnline}
-                        />
+                )}
+
+                {/* 4. Top Bestsellers Horizontal Carousel (when no brand filter is active) */}
+                {!selectedBrandId && featuredProducts.length > 0 && (
+                  <View style={styles.bestsellerSection}>
+                    <View style={styles.bestsellerHeader}>
+                      <View>
+                        <Text style={styles.bestsellerTitle}>
+                          {isWhStore ? '⚡ Hub Bestsellers' : '🔥 Top Picks in Store'}
+                        </Text>
+                        <Text style={styles.bestsellerSubtitle}>
+                          {isWhStore ? 'Ready for instant 30-min doorstep trial' : 'Customer favorites available right now'}
+                        </Text>
                       </View>
-                    ))}
+                    </View>
+                    <FlatList
+                      horizontal
+                      data={featuredProducts}
+                      keyExtractor={(p, idx) => `feat_${p._id || idx}`}
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.bestsellerScroll}
+                      initialNumToRender={4}
+                      maxToRenderPerBatch={4}
+                      windowSize={3}
+                      removeClippedSubviews={true}
+                      renderItem={({ item: p }) => (
+                        <View style={{ width: 154 }}>
+                          <ProductCard
+                            product={p}
+                            width={154}
+                            fromExplore={fromExplore === 'true'}
+                            fromStore={true}
+                            isOnline={merchant?.isOnline}
+                            isNearby={p.isInstantBuyable || p.isNearby || isWhStore}
+                          />
+                        </View>
+                      )}
+                    />
+                  </View>
+                )}
+
+                {/* 5. 2-Column Product Grid Header */}
+                <View style={styles.gridSection}>
+                  <View style={styles.gridHeaderRow}>
+                    <View>
+                      <Text style={styles.gridTitle}>
+                        {selectedBrandId ? `${selectedBrandName} Products` : isWhStore ? 'All Hub Inventory' : 'All Products'}
+                      </Text>
+                      <Text style={styles.gridSubtitle}>
+                        {displayTotalCount} {displayTotalCount === 1 ? 'item' : 'items'} available
+                      </Text>
+                    </View>
+                    <View style={styles.liveStockBadge}>
+                      <View style={styles.liveStockDot} />
+                      <Text style={styles.liveStockText}>LIVE STOCK</Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            ) : activeFilterCount > 0 ? (
+              <View style={{ marginTop: 16 }}>
+                <View style={styles.gridSection}>
+                  <View style={styles.gridHeaderRow}>
+                    <View>
+                      <Text style={styles.gridTitle}>
+                        {activeCategoryFilter !== 'All Items' ? activeCategoryFilter : 'Filtered Products'}
+                      </Text>
+                      <Text style={styles.gridSubtitle}>
+                        {displayTotalCount}{' '}
+                        {displayTotalCount === 1 ? 'item' : 'items'} available
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={handleClearAllFilters}
+                      style={styles.clearBrandChip}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.clearBrandChipText}>Clear</Text>
+                      <Ionicons name="close" size={13} color="#475569" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            ) : (
+              <View style={{ marginTop: 24 }}>
+                {categoryCount > 0 && (
+                  <View style={styles.sectionHead}>
+                    <Text style={styles.sectionEyebrow}>CATALOGUE</Text>
+                    <Text style={styles.sectionCount}>
+                      {categoryCount} {categoryCount === 1 ? 'category' : 'categories'}
+                    </Text>
                   </View>
                 )}
               </View>
-            </View>
-          ) : (
-            <View style={{ marginTop: 24 }}>
-              {categoryCount > 0 && (
-                <View style={styles.sectionHead}>
-                  <Text style={styles.sectionEyebrow}>CATALOGUE</Text>
-                  <Text style={styles.sectionCount}>
-                    {categoryCount} {categoryCount === 1 ? 'category' : 'categories'}
-                  </Text>
-                </View>
-              )}
-
-              {groupedProducts.map((data: any) => (
-                <View key={data.subCatId} style={styles.categoryBlock}>
-                  <View style={styles.categoryHeader}>
-                    <View style={styles.categoryTitleWrap}>
-                      <Text style={styles.categoryName}>{data.name}</Text>
-                      <Text style={styles.categoryMeta}>{data.products.length}</Text>
-                    </View>
-                    <TouchableOpacity
-                      activeOpacity={0.6}
-                      onPress={() => handleViewAll(data.subCatId, data.name, data.categoryId)}
-                      style={styles.viewAllBtn}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Text style={styles.viewAllText}>All</Text>
-                      <Ionicons name="chevron-forward" size={12} color={MUTED} />
-                    </TouchableOpacity>
-                  </View>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    decelerationRate="normal"
-                    contentContainerStyle={styles.productListContent}
-                  >
-                    {data.products.slice(0, 10).map((p: any) => (
-                      <ProductCard
-                        key={p._id || p.id}
-                        product={p}
-                        width={146}
-                        containerStyle={{ marginRight: 12 }}
-                        fromExplore={fromExplore === 'true'}
-                        fromStore={true}
-                        isOnline={merchant?.isOnline}
-                      />
-                    ))}
-                  </ScrollView>
-                </View>
-              ))}
-
-            {categoryCount === 0 && (
-              <View style={styles.emptyState}>
-                <View style={styles.emptyIcon}>
-                  <Ionicons name="bag-outline" size={20} color={MUTED} />
-                </View>
-                <Text style={styles.emptyTitle}>Nothing here yet</Text>
-                <Text style={styles.emptyText}>
-                  {localSelectedGender
-                    ? `No products for ${localSelectedGender.toLowerCase()} at this store.`
-                    : 'No products currently available at this store.'}
-                </Text>
-              </View>
             )}
           </View>
+        }
+        ListEmptyComponent={
+          filtering ? (
+            <View style={{ paddingVertical: 48, alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator size="small" color={INK} />
+            </View>
+          ) : isGridMode ? (
+            <View style={{ paddingHorizontal: 20 }}>
+              <View style={styles.emptyGrid}>
+                <View style={styles.emptyIconCircle}>
+                  <Ionicons name="cube-outline" size={32} color="#94A3B8" />
+                </View>
+                <Text style={styles.emptyGridTitle}>No Products Found</Text>
+                <Text style={styles.emptyGridText}>
+                  No items match the selected filters. Try clearing your filters!
+                </Text>
+                <TouchableOpacity
+                  style={styles.emptyClearBtn}
+                  onPress={handleClearAllFilters}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.emptyClearBtnText}>Clear All Filters</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIcon}>
+                <Ionicons name="bag-outline" size={20} color={MUTED} />
+              </View>
+              <Text style={styles.emptyTitle}>Nothing here yet</Text>
+              <Text style={styles.emptyText}>
+                {localSelectedGender
+                  ? `No products for ${localSelectedGender.toLowerCase()} at this store.`
+                  : 'No products currently available at this store.'}
+              </Text>
+            </View>
           )
-        )}
-      </Animated.ScrollView>
+        }
+        ListFooterComponent={
+          isGridMode && loadingMore ? (
+            <View style={{ paddingVertical: 18, alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator size="small" color={INK} />
+            </View>
+          ) : null
+        }
+      />
 
       {/* Floating Bottom-Right Filter Button */}
       <TouchableOpacity
@@ -2023,6 +2257,7 @@ const styles = StyleSheet.create({
   liveStockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#059669' },
   liveStockText: { fontSize: 8.5, color: '#059669', fontFamily: Typography.fontFamily.bold, letterSpacing: 0.5 },
   gridWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  gridColumnWrapper: { paddingHorizontal: 20, justifyContent: 'space-between' },
 
   emptyGrid: {
     alignItems: 'center', justifyContent: 'center', paddingVertical: 48, paddingHorizontal: 24,

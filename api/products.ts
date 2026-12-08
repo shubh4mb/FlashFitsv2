@@ -162,12 +162,36 @@ export const fetchProductsByCollection = async (merchantId: string, collectionId
     }
 };
 
-export const fetchProductsByMerchant = async (merchantId: string, lat?: number, lng?: number, gender?: string) => {
+export interface MerchantProductsQueryOptions {
+    page?: number;
+    limit?: number;
+    brandId?: string | null;
+    brandName?: string | null;
+    category?: string | null;
+    priceRange?: string | null;
+    sortBy?: string | null;
+}
+
+export const fetchProductsByMerchant = async (
+    merchantId: string,
+    lat?: number,
+    lng?: number,
+    gender?: string,
+    options?: MerchantProductsQueryOptions
+) => {
     try {
         const params: Record<string, any> = { lat, lng };
         if (gender && gender !== 'All') {
             params.gender = gender;
         }
+        if (options?.page !== undefined) params.page = options.page;
+        if (options?.limit !== undefined) params.limit = options.limit;
+        if (options?.brandId) params.brandId = options.brandId;
+        if (options?.brandName) params.brandName = options.brandName;
+        if (options?.category && options.category !== 'All Items') params.category = options.category;
+        if (options?.priceRange) params.priceRange = options.priceRange;
+        if (options?.sortBy && options.sortBy !== 'relevance') params.sortBy = options.sortBy;
+
         const res = await api.get(`user/products/merchant/${merchantId}`, {
             params
         });

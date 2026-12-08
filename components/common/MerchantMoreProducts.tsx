@@ -218,6 +218,9 @@ export default function MerchantMoreProducts({
           style={styles.seeAllButton}
           activeOpacity={0.7}
           onPress={handleViewStore}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={`See all products from ${effectiveShopName}`}
         >
           <Text style={styles.seeAllText}>See All</Text>
           <Ionicons name="chevron-forward" size={13} color="#0F172A" />
@@ -256,6 +259,8 @@ export default function MerchantMoreProducts({
           style={styles.viewMoreEndCard}
           activeOpacity={0.8}
           onPress={handleViewStore}
+          accessibilityRole="button"
+          accessibilityLabel={`See more products from ${effectiveShopName}`}
         >
           <View style={styles.viewMoreIconCircle}>
             <Ionicons name="arrow-forward" size={18} color="#0F172A" />
@@ -272,6 +277,8 @@ export default function MerchantMoreProducts({
         style={styles.bottomNavStrip}
         activeOpacity={0.75}
         onPress={handleViewStore}
+        accessibilityRole="button"
+        accessibilityLabel={`Visit ${effectiveShopName} store`}
       >
         <View style={styles.bottomNavLeft}>
           <Ionicons name="bag-handle-outline" size={15} color="#475569" />

@@ -24,6 +24,7 @@ import { fetchCollectionDetails } from '@/api/collections';
 import { useAddress } from '@/context/AddressContext';
 import { useGender } from '@/context/GenderContext';
 import { GenderThemes, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import ProductCard from '@/components/common/ProductCard';
 import Skeleton from '@/components/common/Skeleton';
 
@@ -47,6 +48,9 @@ export default function CampaignScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const [activeSubTab, setActiveSubTab] = useState(initialSubCuration || 'all');
+  const [genderFilter, setGenderFilter] = useState<'Men' | 'Women'>(
+    selectedGender === 'Women' ? 'Women' : 'Men'
+  );
   const [sortBy, setSortBy] = useState<SortOption>('relevance');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -56,7 +60,7 @@ export default function CampaignScreen() {
   // Time remaining countdown calculation
   const [timeLeft, setTimeLeft] = useState<string>('');
 
-  const loadCampaignData = useCallback(async (isRefresh = false, pageNum = 1, subTab = activeSubTab, sort = sortBy) => {
+  const loadCampaignData = useCallback(async (isRefresh = false, pageNum = 1, subTab = activeSubTab, sort = sortBy, gender = genderFilter) => {
     if (!slug) return;
     try {
       if (pageNum === 1 && !isRefresh) setLoading(true);
@@ -67,6 +71,7 @@ export default function CampaignScreen() {
 
       const res = await fetchCollectionDetails(slug, {
         subCurationId: subTab !== 'all' ? subTab : undefined,
+        gender,
         sortBy: sort,
         page: pageNum,
         limit: 20,
@@ -93,11 +98,11 @@ export default function CampaignScreen() {
       setLoadingMore(false);
       setRefreshing(false);
     }
-  }, [slug, selectedAddress, userLocation, activeSubTab, sortBy]);
+  }, [slug, selectedAddress, userLocation, activeSubTab, sortBy, genderFilter]);
 
   useEffect(() => {
-    loadCampaignData(false, 1, activeSubTab, sortBy);
-  }, [slug, activeSubTab, sortBy]);
+    loadCampaignData(false, 1, activeSubTab, sortBy, genderFilter);
+  }, [slug, activeSubTab, sortBy, genderFilter]);
 
   // Countdown timer effect
   useEffect(() => {
@@ -125,6 +130,12 @@ export default function CampaignScreen() {
   const handleSubTabChange = (tabId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setActiveSubTab(tabId);
+  };
+
+  const handleGenderChange = (gender: 'Men' | 'Women') => {
+    if (gender === genderFilter) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setGenderFilter(gender);
   };
 
   const handleCopyCoupon = async (code: string) => {
@@ -161,31 +172,28 @@ export default function CampaignScreen() {
     return list;
   }, [campaign?.subCurations]);
 
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(app)/(tabs)' as any);
+    }
+  };
+
   return (
     <View style={styles.container}>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          headerTransparent: true,
-          headerTitle: '',
-          headerLeft: () => (
-            <TouchableOpacity 
-              onPress={() => router.back()} 
-              style={[styles.backBtn, { marginTop: Platform.OS === 'android' ? insets.top : 0 }]}
-            >
-              <Ionicons name="chevron-back" size={24} color="#0F172A" />
-            </TouchableOpacity>
-          ),
-          headerRight: () => (
-            <TouchableOpacity 
-              onPress={() => router.push('/(app)/search')} 
-              style={[styles.backBtn, { marginTop: Platform.OS === 'android' ? insets.top : 0 }]}
-            >
-              <Ionicons name="search" size={20} color="#0F172A" />
-            </TouchableOpacity>
-          )
-        }}
-      />
+      <Stack.Screen options={{ headerShown: false }} />
+
+      <TouchableOpacity
+        onPress={handleBack}
+        style={[styles.backBtn, { top: insets.top + 8 }]}
+        activeOpacity={0.8}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
+      >
+        <Ionicons name="chevron-back" size={24} color="#0F172A" />
+      </TouchableOpacity>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -205,7 +213,7 @@ export default function CampaignScreen() {
           {bannerUrl ? (
             <View style={styles.bannerWrapper}>
               <Image 
-                source={{ uri: bannerUrl }} 
+                source={{ uri: optimizeCloudinaryUrl(bannerUrl, 'HERO') }} 
                 style={styles.bannerImage} 
                 contentFit="cover"
                 transition={400}
@@ -320,6 +328,33 @@ export default function CampaignScreen() {
           )}
         </LinearGradient>
 
+        {/* Gender Filter (Men / Women) */}
+        <View style={styles.genderToggleRow}>
+          {(['Men', 'Women'] as const).map((g) => {
+            const isSelected = genderFilter === g;
+            return (
+              <TouchableOpacity
+                key={g}
+                activeOpacity={0.8}
+                onPress={() => handleGenderChange(g)}
+                style={[
+                  styles.genderPill,
+                  isSelected && { backgroundColor: primaryColor, borderColor: primaryColor },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.genderPillText,
+                    isSelected && { color: '#FFFFFF', fontWeight: '800' },
+                  ]}
+                >
+                  {g}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         {/* Results Bar */}
         <View style={styles.resultsBar}>
           <Text style={styles.resultsCountText}>
@@ -409,17 +444,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFAFA',
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    position: 'absolute',
+    left: 16,
+    zIndex: 50,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
-    elevation: 3,
+    elevation: 5,
   },
   heroContainer: {
     paddingBottom: 16,
@@ -598,6 +636,26 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   subTabText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  genderToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  genderPill: {
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  genderPillText: {
     fontSize: 12,
     fontWeight: '700',
     color: '#475569',

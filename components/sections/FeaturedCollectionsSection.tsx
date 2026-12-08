@@ -14,8 +14,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Typography, GenderThemes } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useGender } from '@/context/GenderContext';
 import ProductCard from '@/components/common/ProductCard';
+import ViewAllCard from '@/components/common/ViewAllCard';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -172,7 +174,7 @@ export default function FeaturedCollectionsSection({
                   onPress={() => router.push(`/campaign/${coll.slug}` as any)}
                 >
                   <Image
-                    source={{ uri: bgImg }}
+                    source={{ uri: optimizeCloudinaryUrl(bgImg, 'HERO') }}
                     style={StyleSheet.absoluteFillObject}
                     contentFit="cover"
                     transition={200}
@@ -281,7 +283,7 @@ export default function FeaturedCollectionsSection({
               onPress={() => router.push(`/campaign/${coll.slug}` as any)}
             >
               <Image
-                source={{ uri: bgImg }}
+                source={{ uri: optimizeCloudinaryUrl(bgImg, 'HERO') }}
                 style={StyleSheet.absoluteFillObject}
                 contentFit="cover"
                 transition={150}
@@ -379,6 +381,16 @@ export default function FeaturedCollectionsSection({
                 />
               </View>
             )}
+            ListFooterComponent={
+              activeColl?.slug ? (
+                <ViewAllCard
+                  onPress={() => router.push(`/campaign/${activeColl.slug}` as any)}
+                  accentColor={theme.primary}
+                  subtitle={activeColl.name}
+                  containerStyle={{ marginRight: 0 }}
+                />
+              ) : null
+            }
           />
         </View>
       )}

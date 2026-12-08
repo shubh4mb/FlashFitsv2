@@ -4,6 +4,7 @@ import AddressSelectorModal from '@/components/common/AddressSelectorModal';
 import CouponInput from '@/components/common/CouponInput';
 import RazorpayWebView from '@/components/common/RazorpayWebView';
 import { GenderThemes } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { distanceInMeters, useAddress } from '@/context/AddressContext';
 import { useAlert, useToast } from '@/context/AlertContext';
 import { useCart } from '@/context/CartContext';
@@ -613,7 +614,7 @@ export default function CheckoutScreen() {
           {items.slice(0, 3).map((item, idx) => (
             <View key={item._id || idx} style={styles.summaryItem}>
               <Image
-                source={{ uri: (item.image as any)?.url || item.image }}
+                source={{ uri: optimizeCloudinaryUrl((item.image as any)?.url || item.image, 'THUMB') }}
                 style={styles.summaryImage}
                 contentFit="cover"
               />

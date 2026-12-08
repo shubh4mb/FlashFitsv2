@@ -8,6 +8,7 @@ import {
   Text,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { useOffers } from '../../context/OffersContext';
 import { useRouter } from 'expo-router';
 import Skeleton from '../common/Skeleton';
@@ -70,7 +71,7 @@ export default function PromotionalCarousel() {
           >
             {banner.bannerImage?.url ? (
               <Image
-                source={{ uri: banner.bannerImage.url }}
+                source={{ uri: optimizeCloudinaryUrl(banner.bannerImage.url, 'HERO') }}
                 style={styles.bannerImage}
                 contentFit="cover"
                 cachePolicy="memory-disk"

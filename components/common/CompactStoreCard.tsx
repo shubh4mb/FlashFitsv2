@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 
 export interface CompactStoreCardMerchant {
   _id: string;
@@ -51,7 +52,7 @@ function CompactStoreCard({
       <View style={styles.compactBannerContainer}>
         {merchant.backgroundImage?.url ? (
           <Image
-            source={{ uri: merchant.backgroundImage.url }}
+            source={{ uri: optimizeCloudinaryUrl(merchant.backgroundImage.url, 'CARD') }}
             style={styles.compactBanner}
             contentFit="cover"
           />
@@ -83,7 +84,7 @@ function CompactStoreCard({
         <View style={[styles.compactLogoContainer, isWh && { backgroundColor: '#0F172A', borderColor: '#38BDF8' }]}>
           {merchant.logo?.url ? (
             <Image
-              source={{ uri: merchant.logo.url }}
+              source={{ uri: optimizeCloudinaryUrl(merchant.logo.url, 'THUMB') }}
               style={styles.compactLogo}
               contentFit="contain"
             />

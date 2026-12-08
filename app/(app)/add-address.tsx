@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,19 +14,27 @@ import {
 } from 'react-native';
 import Loader from '@/components/common/Loader';
 import * as SecureStore from 'expo-secure-store';
+import * as Location from 'expo-location';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { addAddress } from '../../api/address';
 import { useAddress } from '../../context/AddressContext';
 import { useToast } from '@/context/AlertContext';
+import { extractAddressFields } from '../../utils/locationHelper';
 
 export default function AddAddressScreen() {
     const { setSelectedAddress, refreshAddresses } = useAddress();
     const params = useLocalSearchParams();
     const showToast = useToast();
     
-    const rawAddress = params.address ? JSON.parse(params.address as string) : null;
+    let rawAddress: any = null;
+    try {
+        rawAddress = params.address ? JSON.parse(params.address as string) : null;
+    } catch {
+        rawAddress = null;
+    }
+    const initialExtracted = extractAddressFields(rawAddress);
     const latitude = params.lat ? Number(params.lat) : null;
     const longitude = params.lng ? Number(params.lng) : null;
 
@@ -37,14 +45,81 @@ export default function AddAddressScreen() {
         name: '',
         phone: '',
         addressLine1: '',
-        addressLine2: '',
+        addressLine2: initialExtracted.street,
         landmark: '',
-        city: rawAddress?.city || rawAddress?.town || rawAddress?.suburb || rawAddress?.village || rawAddress?.municipality || '',
-        state: rawAddress?.state || '',
-        pincode: rawAddress?.postcode || rawAddress?.postal_code || '',
+        city: initialExtracted.city,
+        state: initialExtracted.state,
+        pincode: initialExtracted.pincode,
         latitude: latitude,
         longitude: longitude,
     });
+
+    // If any of city/state/pincode wasn't populated from route params, reverse-geocode from coordinates
+    useEffect(() => {
+        if (!latitude || !longitude) return;
+        if (initialExtracted.city && initialExtracted.state && initialExtracted.pincode) return;
+
+        let cancelled = false;
+
+        const mergeFields = (extracted: ReturnType<typeof extractAddressFields>) => {
+            if (cancelled) return;
+            setFormData(prev => ({
+                ...prev,
+                city: prev.city || extracted.city,
+                state: prev.state || extracted.state,
+                pincode: prev.pincode || extracted.pincode,
+                addressLine2: prev.addressLine2 || extracted.street,
+            }));
+        };
+
+        (async () => {
+            let best = { ...initialExtracted };
+
+            try {
+                const results = await Location.reverseGeocodeAsync({ latitude, longitude });
+                if (results && results.length > 0) {
+                    const nativeFields = extractAddressFields(results[0]);
+                    best = {
+                        city: best.city || nativeFields.city,
+                        state: best.state || nativeFields.state,
+                        pincode: best.pincode || nativeFields.pincode,
+                        street: best.street || nativeFields.street,
+                    };
+                    mergeFields(nativeFields);
+                }
+            } catch {
+                // Native reverse geocode unavailable, fall back to Nominatim
+            }
+
+            if (cancelled || (best.city && best.state && best.pincode)) return;
+
+            try {
+                const resp = await fetch(
+                    `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&addressdetails=1`,
+                    {
+                        headers: {
+                            "User-Agent": "FlashFitsApp/1.0 (contact@flashfits.com)",
+                        },
+                    }
+                );
+                if (resp.ok) {
+                    const text = await resp.text();
+                    if (text && text.trim().startsWith('{')) {
+                        const json = JSON.parse(text);
+                        if (json?.address) {
+                            mergeFields(extractAddressFields(json.address));
+                        }
+                    }
+                }
+            } catch {
+                // Silently ignore network errors; user can still fill manually
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [latitude, longitude]);
 
     // Phone confirmation modal states
     const [showConfirmModal, setShowConfirmModal] = useState(false);

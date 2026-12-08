@@ -115,6 +115,23 @@ export const confirmClothSelection = async (payload: { orderId: string; items: a
 };
 
 /**
+ * Apply or remove a coupon directly on an active Try & Buy order so finalBilling syncs for customer & rider
+ */
+export const updateOrderCoupon = async (payload: { orderId: string; couponCode?: string; removeCoupon?: boolean; items?: any[] }) => {
+    try {
+        const res = await api.post(`/user/order/${payload.orderId}/apply-coupon`, {
+            couponCode: payload.couponCode,
+            removeCoupon: payload.removeCoupon,
+            items: payload.items,
+        });
+        return res.data;
+    } catch (error: any) {
+        console.error('Update order coupon error:', error.response?.data || error.message);
+        throw error;
+    }
+};
+
+/**
  * Create a final Razorpay order for kept items (T&B flow)
  * Sends items with tryStatus to backend, gets Razorpay order details back
  */

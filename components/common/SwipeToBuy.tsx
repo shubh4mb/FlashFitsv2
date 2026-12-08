@@ -127,6 +127,17 @@ export default function SwipeToBuy({
   return (
     <View
       onLayout={onLayout}
+      accessible={true}
+      accessibilityRole="button"
+      accessibilityLabel={displayText}
+      accessibilityHint={disabled ? undefined : 'Double tap to place order, or swipe right'}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityActions={disabled || loading ? [] : [{ name: 'activate', label: displayText }]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'activate' && !disabledRef.current && !loadingRef.current) {
+          onSwipeCompleteRef.current?.();
+        }
+      }}
       style={[
         styles.container,
         {
@@ -138,6 +149,7 @@ export default function SwipeToBuy({
       {/* Dynamic Swipe Glow Trail (Native Driver Compatible) */}
       {!disabled && containerWidth > 0 && (
         <Animated.View
+          importantForAccessibility="no"
           style={[
             styles.progressTrail,
             {
@@ -151,19 +163,22 @@ export default function SwipeToBuy({
       )}
 
       {/* Background Text with Split Contrast */}
-      <Animated.View style={[styles.textContainer, { opacity: disabled ? 0.6 : textOpacity }]}>
+      <Animated.View
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.textContainer, { opacity: disabled ? 0.85 : textOpacity }]}
+      >
         {hasDivider ? (
           <View style={styles.textRow}>
-            <Text style={[styles.textMain, { color: disabled ? '#71717A' : '#FFFFFF' }]}>
+            <Text style={[styles.textMain, { color: disabled ? '#A1A1AA' : '#FFFFFF' }]}>
               {textParts[0].trim()}
             </Text>
             <Text style={styles.textDivider}>•</Text>
-            <Text style={[styles.textAccent, { color: disabled ? '#71717A' : themeColor }]}>
+            <Text style={[styles.textAccent, { color: disabled ? '#A1A1AA' : themeColor }]}>
               {textParts.slice(1).join('•').trim()}
             </Text>
           </View>
         ) : (
-          <Text style={[styles.textMain, { color: disabled ? '#71717A' : '#FFFFFF' }]}>
+          <Text style={[styles.textMain, { color: disabled ? '#A1A1AA' : '#FFFFFF' }]}>
             {displayText}
           </Text>
         )}
@@ -177,6 +192,7 @@ export default function SwipeToBuy({
 
       {/* Swipe Thumb Handle */}
       <Animated.View
+        importantForAccessibility="no-hide-descendants"
         style={[
           styles.handle,
           {

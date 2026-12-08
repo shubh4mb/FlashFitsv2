@@ -11,10 +11,12 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { GenderThemes, Typography, SectionHeaderStyles, BrandColors } from '../../constants/theme';
+import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { useGender } from '../../context/GenderContext';
 import { Product } from '../../utils/recentlyViewed';
 import ProductCard from '../common/ProductCard';
 import Skeleton from '../common/Skeleton';
+import ViewAllCard from '../common/ViewAllCard';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_WIDTH = SCREEN_WIDTH; // Full width
@@ -157,7 +159,7 @@ const ProductHorizontalSection: React.FC<ProductHorizontalSectionProps> = ({
           }}
         >
           <Image
-            source={{ uri: banner.imageUrl }}
+            source={{ uri: optimizeCloudinaryUrl(banner.imageUrl, 'HERO') }}
             style={styles.bannerImage}
             contentFit="cover"
             transition={300}
@@ -177,6 +179,15 @@ const ProductHorizontalSection: React.FC<ProductHorizontalSectionProps> = ({
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         windowSize={10}
+        ListFooterComponent={
+          slug || collectionId || sortBy ? (
+            <ViewAllCard
+              onPress={handleNavigation}
+              accentColor={primaryAccent}
+              subtitle={`All ${title.toLowerCase()}`}
+            />
+          ) : null
+        }
       />
     </View>
   );

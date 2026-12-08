@@ -25,6 +25,7 @@ interface LiveOrderMapProps {
   deliveryRiderStatus?: string;
   pickupCoordinates?: [number, number]; // [lng, lat]
   deliveryCoordinates?: [number, number]; // [lng, lat]
+  initialRiderCoordinates?: [number, number]; // [lng, lat] fallback from polled order
   merchantName?: string;
   riderName?: string;
   estimatedMinutes?: number | string;
@@ -40,6 +41,7 @@ export default function LiveOrderMap({
   deliveryRiderStatus,
   pickupCoordinates,
   deliveryCoordinates,
+  initialRiderCoordinates,
   merchantName = 'Merchant Store',
   riderName = 'Rider',
   estimatedMinutes,
@@ -73,16 +75,47 @@ export default function LiveOrderMap({
   const custLat = deliveryCoordinates?.[1] || 10.8505;
   const custLng = deliveryCoordinates?.[0] || 76.2711;
 
-  // Initial rider position: use live riderCoords or store coordinates
-  const initialRiderLat = riderCoords?.lat || storeLat;
-  const initialRiderLng = riderCoords?.lng || storeLng;
+  // Initial rider position: use live riderCoords, then polled DB coords, or store coordinates
+  const polledRiderLat = initialRiderCoordinates?.[1];
+  const polledRiderLng = initialRiderCoordinates?.[0];
+  const hasValidPolledCoords =
+    typeof polledRiderLat === 'number' &&
+    typeof polledRiderLng === 'number' &&
+    (polledRiderLat !== 0 || polledRiderLng !== 0);
+
+  const initialRiderLat = riderCoords?.lat || (hasValidPolledCoords ? polledRiderLat : storeLat);
+  const initialRiderLng = riderCoords?.lng || (hasValidPolledCoords ? polledRiderLng : storeLng);
+
+  // Sync map marker from polled order coordinates when socket updates lag or on initial mount
+  useEffect(() => {
+    if (!hasValidPolledCoords) return;
+    setRiderCoords((prev) => {
+      if (prev && prev.lat === polledRiderLat && prev.lng === polledRiderLng) {
+        return prev;
+      }
+      return { lat: polledRiderLat!, lng: polledRiderLng! };
+    });
+    const script = `
+      if (typeof updateRiderLocation === 'function') {
+        updateRiderLocation(${polledRiderLat}, ${polledRiderLng});
+      }
+      true;
+    `;
+    webviewRef.current?.injectJavaScript(script);
+    fullScreenWebviewRef.current?.injectJavaScript(script);
+  }, [hasValidPolledCoords, polledRiderLat, polledRiderLng]);
 
   // Listen to live rider location via WebSocket
   useEffect(() => {
     let isMounted = true;
+    const cleanTargetOrderId = orderId ? String(orderId).replace(/^["']|["']$/g, '').trim() : '';
 
-    listenRiderLocation((data) => {
+    listenRiderLocation((data: any) => {
       if (!isMounted || !data || !data.lat || !data.lng) return;
+      if (data.orderId && cleanTargetOrderId) {
+        const incomingOrderId = String(data.orderId).replace(/^["']|["']$/g, '').trim();
+        if (incomingOrderId && incomingOrderId !== cleanTargetOrderId) return;
+      }
 
       setRiderCoords({ lat: data.lat, lng: data.lng });
 

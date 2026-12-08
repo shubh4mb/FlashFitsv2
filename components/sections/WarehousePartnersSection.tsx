@@ -2,6 +2,7 @@ import { fetchMerchants } from '@/api/merchants';
 import { fetchWarehouseMerchants } from '@/api/products';
 import Skeleton from '@/components/common/Skeleton';
 import { SectionHeaderStyles, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { DEFAULT_FALLBACK_COORDS, useAddress } from '@/context/AddressContext';
 import { useGender } from '@/context/GenderContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -222,7 +223,7 @@ export default function WarehousePartnersSection({
               <View style={styles.logoRing}>
                 {hasLogo ? (
                   <Image
-                    source={{ uri: partner.logo?.url }}
+                    source={{ uri: optimizeCloudinaryUrl(partner.logo?.url, 'THUMB') }}
                     style={styles.logoImage}
                     contentFit="cover"
                     transition={200}

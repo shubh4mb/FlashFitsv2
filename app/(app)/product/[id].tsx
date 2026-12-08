@@ -5,6 +5,7 @@ import Loader from '@/components/common/Loader';
 import MerchantCouponCarousel from '@/components/common/MerchantCouponCarousel';
 import ProductCard from '@/components/common/ProductCard';
 import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useAddress } from '@/context/AddressContext';
 import { useCart } from '@/context/CartContext';
 import { useGender } from '@/context/GenderContext';
@@ -657,7 +658,12 @@ const ProductDetailPage = () => {
         setLimitErrorModalVisible(true);
       } else {
         if (error?.response?.status !== 400) {
-          console.error('Failed to add to cart:', error);
+          console.error('Failed to add to cart:', {
+            status: error?.response?.status,
+            url: `${error?.config?.baseURL || ''}${error?.config?.url || ''}`,
+            data: error?.response?.data,
+            message: error?.message,
+          });
         }
         showToast({ message: serverMessage || 'Failed to add item to bag. Please try again.', type: 'error' });
       }
@@ -874,7 +880,12 @@ const ProductDetailPage = () => {
       <View style={styles.errorContainer}>
         <Ionicons name="alert-circle-outline" size={44} color="#CBD5E1" />
         <Text style={styles.errorText}>Product not found</Text>
-        <TouchableOpacity style={[styles.backButton, { backgroundColor: theme.primary }]} onPress={handleBack}>
+        <TouchableOpacity
+          style={[styles.backButton, { backgroundColor: BrandColors.primaryDeep }]}
+          onPress={handleBack}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <Text style={styles.backButtonText}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -898,7 +909,14 @@ const ProductDetailPage = () => {
 
       {/* Floating Static Header */}
       <View style={[styles.staticHeader, { paddingTop: insets.top + 6 }]}>
-        <TouchableOpacity style={styles.staticIcon} onPress={handleBack} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.staticIcon}
+          onPress={handleBack}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
         </TouchableOpacity>
         <View style={{ flex: 1 }} />
@@ -922,15 +940,25 @@ const ProductDetailPage = () => {
       >
         {/* Image Gallery with Parallax */}
         <View style={styles.imageGallery}>
-          <ScrollView
+          <FlatList
+            key={`gallery-${selectedColor || 'default'}`}
+            data={images}
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
+            keyExtractor={(img: any, index: number) => String(img?.public_id || img?.url || index)}
+            initialNumToRender={1}
+            maxToRenderPerBatch={2}
+            windowSize={3}
+            removeClippedSubviews={true}
+            getItemLayout={(_data, index) => ({
+              length: width,
+              offset: width * index,
+              index,
+            })}
             onMomentumScrollEnd={(e) => setActiveIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-          >
-            {images.map((img: any, index: number) => (
+            renderItem={({ item: img, index }) => (
               <Animated.View
-                key={index}
                 style={{
                   width,
                   height: IMAGE_HEIGHT,
@@ -944,12 +972,14 @@ const ProductDetailPage = () => {
                     setIsZoomVisible(true);
                   }}
                   style={{ width: '100%', height: '100%' }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View product image ${index + 1} of ${images.length} in full screen`}
                 >
-                  <Image source={{ uri: img.url }} style={styles.mainImage} contentFit="cover" transition={300} />
+                  <Image source={{ uri: optimizeCloudinaryUrl(img.url, 'HERO') }} style={styles.mainImage} contentFit="cover" transition={300} />
                 </TouchableOpacity>
               </Animated.View>
-            ))}
-          </ScrollView>
+            )}
+          />
 
           {/* Image Counter Pill */}
           <View style={styles.imageCounter}>
@@ -985,7 +1015,7 @@ const ProductDetailPage = () => {
               <Text style={styles.name}>{product.name}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 8 }}>
                 <View style={styles.ratingBadge}>
-                  <Ionicons name="star" size={10} color="#F59E0B" />
+                  <Ionicons name="star" size={10} color="#B45309" />
                   <Text style={styles.ratingText}>{product.ratings || '4.5'}</Text>
                 </View>
               </View>
@@ -994,8 +1024,11 @@ const ProductDetailPage = () => {
               style={styles.inlineShareBtn}
               onPress={handleShare}
               activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Share product"
             >
-              <Ionicons name="share-social-outline" size={15} color="#94A3B8" />
+              <Ionicons name="share-social-outline" size={15} color="#64748B" />
             </TouchableOpacity>
           </View>
 
@@ -1034,11 +1067,11 @@ const ProductDetailPage = () => {
             <View style={styles.offersSection}>
               <View style={styles.offersSectionHeader}>
                 <View style={styles.offersSectionTitleRow}>
-                  <Ionicons name="pricetag" size={14} color={theme.primary} />
+                  <Ionicons name="pricetag" size={14} color={BrandColors.primaryDeep} />
                   <Text style={styles.offersSectionTitle}>Applicable Offers & Coupons</Text>
                 </View>
-                <View style={[styles.offersCountPill, { backgroundColor: theme.primary + '14' }]}>
-                  <Text style={[styles.offersCountText, { color: theme.primary }]}>
+                <View style={[styles.offersCountPill, { backgroundColor: BrandColors.softCyan }]}>
+                  <Text style={[styles.offersCountText, { color: BrandColors.primaryDeep }]}>
                     {applicableOffers.length} available
                   </Text>
                 </View>
@@ -1101,11 +1134,13 @@ const ProductDetailPage = () => {
             style={styles.merchantSection}
             onPress={handleNavigateMerchant}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${product.merchantId?.shopName || product.shopMerchantName || product.sourceMerchantName || 'Partner Store'}`}
           >
             <View style={styles.merchantLogoContainer}>
               {product.merchantId?.logo?.url ? (
                 <Image
-                  source={{ uri: product.merchantId.logo.url }}
+                  source={{ uri: optimizeCloudinaryUrl(product.merchantId.logo.url, 'THUMB') }}
                   style={styles.merchantLogo}
                   contentFit="contain"
                 />
@@ -1136,7 +1171,7 @@ const ProductDetailPage = () => {
                 )}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color="#CBD5E1" />
+            <Ionicons name="chevron-forward" size={16} color="#64748B" />
           </TouchableOpacity>
 
           {/* Dual Availability Banner - Store available when Warehouse is primary */}
@@ -1154,6 +1189,8 @@ const ProductDetailPage = () => {
                 }
               }}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Also in store at ${product.shopMerchantName || product.merchantId?.shopName || 'Store'}`}
             >
               <View style={styles.dualBannerLeft}>
                 <Ionicons name="storefront-outline" size={14} color="#64748B" />
@@ -1163,7 +1200,7 @@ const ProductDetailPage = () => {
               </View>
               <View style={styles.dualBannerAction}>
                 <Text style={styles.dualBannerActionText}>View</Text>
-                <Ionicons name="chevron-forward" size={13} color="#94A3B8" />
+                <Ionicons name="chevron-forward" size={13} color="#64748B" />
               </View>
             </TouchableOpacity>
           )}
@@ -1186,6 +1223,8 @@ const ProductDetailPage = () => {
                 }
               }}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Also available in FlashMart Warehouse"
             >
               <View style={styles.dualBannerLeft}>
                 <Ionicons name="flash-outline" size={14} color="#64748B" />
@@ -1195,7 +1234,7 @@ const ProductDetailPage = () => {
               </View>
               <View style={styles.dualBannerAction}>
                 <Text style={styles.dualBannerActionText}>View</Text>
-                <Ionicons name="chevron-forward" size={13} color="#94A3B8" />
+                <Ionicons name="chevron-forward" size={13} color="#64748B" />
               </View>
             </TouchableOpacity>
           )}
@@ -1225,9 +1264,12 @@ const ProductDetailPage = () => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       }}
                       activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Color ${formatText(c.name)}`}
+                      accessibilityState={{ selected: isSelected }}
                       style={[
                         styles.colorChip,
-                        isSelected && { borderColor: theme.primary, borderWidth: 1.5, backgroundColor: '#FFFFFF' },
+                        isSelected && { borderColor: BrandColors.primaryDeep, borderWidth: 1.5, backgroundColor: '#FFFFFF' },
                       ]}
                     >
                       <View
@@ -1242,7 +1284,7 @@ const ProductDetailPage = () => {
                           },
                         ]}
                       />
-                      <Text style={[styles.chipText, isSelected && { color: theme.primary, fontFamily: Typography.fontFamily.bold }]}>
+                      <Text style={[styles.chipText, isSelected && { color: BrandColors.primaryDeep, fontFamily: Typography.fontFamily.bold }]}>
                         {formatText(c.name)}
                       </Text>
                     </TouchableOpacity>
@@ -1271,16 +1313,20 @@ const ProductDetailPage = () => {
                   }}
                   disabled={outOfStock}
                   activeOpacity={0.7}
+                  hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Size ${s.size}${outOfStock ? ', out of stock' : ''}`}
+                  accessibilityState={{ selected: isSelected, disabled: outOfStock }}
                   style={[
                     styles.sizeChip,
-                    isSelected && { backgroundColor: BrandColors.primary, borderColor: BrandColors.primary },
+                    isSelected && { backgroundColor: '#EBFDFF', borderColor: '#0E7490', borderWidth: 1.5 },
                     outOfStock && styles.disabledSizeChip,
                   ]}
                 >
                   <Text
                     style={[
                       styles.sizeText,
-                      isSelected && styles.selectedSizeText,
+                      isSelected && [styles.selectedSizeText, { color: '#0E7490' }],
                       outOfStock && styles.disabledSizeText,
                     ]}
                   >
@@ -1306,6 +1352,9 @@ const ProductDetailPage = () => {
                   setShowPromiseModal(true);
                 }}
                 style={styles.perksHowItWorksBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="How FlashFits Promise works"
               >
                 <Text style={styles.perksHowItWorksText}>How it works</Text>
                 <Ionicons name="chevron-forward" size={11} color="#64748B" />
@@ -1322,6 +1371,8 @@ const ProductDetailPage = () => {
                     setShowPromiseModal(true);
                   }}
                   style={styles.perkItem}
+                  accessibilityRole="button"
+                  accessibilityLabel="Try and Buy, try before paying"
                 >
                   <View style={[styles.perkIconWrap, { backgroundColor: '#F0FDF4' }]}>
                     <Ionicons name="shirt-outline" size={15} color="#16A34A" />
@@ -1339,6 +1390,8 @@ const ProductDetailPage = () => {
                     setShowPromiseModal(true);
                   }}
                   style={styles.perkItem}
+                  accessibilityRole="button"
+                  accessibilityLabel="30-Minute Delivery, quick to your door"
                 >
                   <View style={[styles.perkIconWrap, { backgroundColor: '#FEF3C7' }]}>
                     <Ionicons name="flash-outline" size={15} color="#D97706" />
@@ -1359,6 +1412,8 @@ const ProductDetailPage = () => {
                     setShowPromiseModal(true);
                   }}
                   style={styles.perkItem}
+                  accessibilityRole="button"
+                  accessibilityLabel="Instant Return, hand back on spot"
                 >
                   <View style={[styles.perkIconWrap, { backgroundColor: '#EFF6FF' }]}>
                     <Ionicons name="refresh-outline" size={15} color="#2563EB" />
@@ -1376,6 +1431,8 @@ const ProductDetailPage = () => {
                     setShowPromiseModal(true);
                   }}
                   style={styles.perkItem}
+                  accessibilityRole="button"
+                  accessibilityLabel="Store Price, same price as store"
                 >
                   <View style={[styles.perkIconWrap, { backgroundColor: '#FAF5FF' }]}>
                     <Ionicons name="pricetag-outline" size={15} color="#9333EA" />
@@ -1395,6 +1452,8 @@ const ProductDetailPage = () => {
                 setShowPromiseModal(true);
               }}
               style={styles.perksFooter}
+              accessibilityRole="button"
+              accessibilityLabel="Rider waits while you try, 100% original brand sourcing. View details"
             >
               <Ionicons name="shield-checkmark" size={12} color="#059669" />
               <Text style={styles.perksFooterText}>
@@ -1414,6 +1473,9 @@ const ProductDetailPage = () => {
                   key={tab.id}
                   onPress={() => setActiveDetailTab(tab.id as any)}
                   style={{ paddingVertical: 10, marginRight: 24, borderBottomWidth: 2, borderBottomColor: activeDetailTab === tab.id ? BrandColors.matteBlack : 'transparent', paddingHorizontal: 2 }}
+                  accessibilityRole="tab"
+                  accessibilityLabel={tab.label}
+                  accessibilityState={{ selected: activeDetailTab === tab.id }}
                 >
                   <Text style={{ fontSize: 13, fontFamily: activeDetailTab === tab.id ? Typography.fontFamily.semiBold : Typography.fontFamily.medium, color: activeDetailTab === tab.id ? BrandColors.matteBlack : '#64748B' }}>
                     {tab.label}
@@ -1437,6 +1499,9 @@ const ProductDetailPage = () => {
                       onPress={() => setIsDescExpanded(!isDescExpanded)}
                       style={{ marginTop: 6, alignSelf: 'flex-start' }}
                       activeOpacity={0.7}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={isDescExpanded ? 'Read less description' : 'Read more description'}
                     >
                       <Text style={{
                         fontSize: 12,
@@ -1466,7 +1531,7 @@ const ProductDetailPage = () => {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
                   {product.attributes?.map((attr: any, index: number) => (
                     <View key={index} style={{ width: '50%', marginBottom: 14, paddingRight: 8 }}>
-                      <Text style={{ fontSize: 11, color: '#94A3B8', fontFamily: Typography.fontFamily.medium, textTransform: 'uppercase', marginBottom: 3, letterSpacing: 0.5 }}>{formatText(attr.attributeId?.name || attr.attribute?.name || attr.name || attr.key || 'Specification')}</Text>
+                      <Text style={{ fontSize: 11, color: '#64748B', fontFamily: Typography.fontFamily.medium, textTransform: 'uppercase', marginBottom: 3, letterSpacing: 0.5 }}>{formatText(attr.attributeId?.name || attr.attribute?.name || attr.name || attr.key || 'Specification')}</Text>
                       <Text style={{ fontSize: 13, color: '#1E293B', fontFamily: Typography.fontFamily.semiBold }}>{formatText(attr.value)}</Text>
                     </View>
                   ))}
@@ -1572,14 +1637,17 @@ const ProductDetailPage = () => {
 
         <Animated.View style={{ transform: [{ scale: wishlistScale }] }}>
           <TouchableOpacity
-            style={[styles.wishlistBtn, isWishlisted && { borderColor: '#EF4444', backgroundColor: '#FEF2F2' }]}
+            style={[styles.wishlistBtn, isWishlisted && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' }]}
             onPress={handleWishlistToggle}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+            accessibilityState={{ selected: isWishlisted }}
           >
             <Ionicons
               name={isWishlisted ? 'heart' : 'heart-outline'}
               size={21}
-              color={isWishlisted ? '#EF4444' : '#64748B'}
+              color={isWishlisted ? '#DC2626' : '#64748B'}
             />
           </TouchableOpacity>
         </Animated.View>
@@ -1588,11 +1656,13 @@ const ProductDetailPage = () => {
           style={styles.cartIconBtn}
           onPress={() => router.push('/cart')}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Open shopping bag${instantCartCount + courierCartCount > 0 ? `, ${instantCartCount + courierCartCount} items` : ''}`}
         >
           <Ionicons name="bag-handle-outline" size={21} color="#64748B" />
 
           {instantCartCount > 0 && (
-            <View style={[styles.cartBadge, styles.cartInstantBadge, { backgroundColor: '#F59E0B' }]}>
+            <View style={[styles.cartBadge, styles.cartInstantBadge, { backgroundColor: '#B45309' }]}>
               <View style={[styles.cartBadgeContent, { paddingLeft: 2 }]}>
                 <Text style={styles.cartBadgeText}>{instantCartCount > 9 ? '9+' : instantCartCount}</Text>
                 <Ionicons name="flash" size={6} color="#fff" style={{ marginLeft: 1 }} />
@@ -1601,7 +1671,7 @@ const ProductDetailPage = () => {
           )}
 
           {courierCartCount > 0 && (
-            <View style={[styles.cartBadge, styles.cartCourierBadge, { backgroundColor: theme.accent || theme.primary }]}>
+            <View style={[styles.cartBadge, styles.cartCourierBadge, { backgroundColor: BrandColors.primaryDeep }]}>
               <Text style={styles.cartBadgeText}>{courierCartCount > 9 ? '9+' : courierCartCount}</Text>
             </View>
           )}
@@ -1612,11 +1682,22 @@ const ProductDetailPage = () => {
           onPress={handleOpenDeliveryOptions}
           activeOpacity={0.85}
           disabled={isAdding || isEntirelyOutOfStock}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isStoreInactive
+              ? 'Store inactive'
+              : isEntirelyOutOfStock
+                ? 'Out of stock'
+                : isMaxStockInCart
+                  ? 'Maximum quantity in bag'
+                  : 'Add to bag'
+          }
+          accessibilityState={{ disabled: isAdding || isEntirelyOutOfStock }}
         >
           <LinearGradient
             colors={
               isEntirelyOutOfStock 
-                ? ['#94A3B8', '#64748B'] 
+                ? ['#64748B', '#475569'] 
                 : isMaxStockInCart 
                   ? ['#475569', '#334155'] 
                   : (theme.buttonGradient || BrandColors.buttonGradient)
@@ -1666,6 +1747,8 @@ const ProductDetailPage = () => {
           style={styles.modalOverlay}
           activeOpacity={1}
           onPress={() => setDeliveryOptionsModalVisible(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close delivery options"
         >
           <View
             style={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}
@@ -1695,6 +1778,9 @@ const ProductDetailPage = () => {
                 onPress={() => setDeliveryOptionsModalVisible(false)}
                 style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }}
                 activeOpacity={0.7}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close delivery options modal"
               >
                 <Ionicons name="close" size={18} color="#64748B" />
               </TouchableOpacity>
@@ -1703,7 +1789,7 @@ const ProductDetailPage = () => {
             {/* Item Summary Pill */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: '#F8FAFC', borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: '#F1F5F9' }}>
               <Image
-                source={{ uri: activeVariant?.images?.[0]?.url }}
+                source={{ uri: optimizeCloudinaryUrl(activeVariant?.images?.[0]?.url, 'THUMB') }}
                 style={{ width: 38, height: 46, borderRadius: 8, backgroundColor: '#E2E8F0' }}
                 contentFit="cover"
               />
@@ -1711,12 +1797,12 @@ const ProductDetailPage = () => {
                 <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#0F172A' }} numberOfLines={1}>
                   {product?.name}
                 </Text>
-                <Text style={{ fontSize: 11, color: selectedSize ? '#64748B' : '#EF4444', fontFamily: Typography.fontFamily.medium, marginTop: 2 }}>
-                  Size: <Text style={{ color: selectedSize ? '#0F172A' : '#EF4444', fontFamily: Typography.fontFamily.bold }}>{selectedSize || 'Not Selected'}</Text>
+                <Text style={{ fontSize: 11, color: selectedSize ? '#64748B' : '#DC2626', fontFamily: Typography.fontFamily.medium, marginTop: 2 }}>
+                  Size: <Text style={{ color: selectedSize ? '#0F172A' : '#DC2626', fontFamily: Typography.fontFamily.bold }}>{selectedSize || 'Not Selected'}</Text>
                   {selectedColor ? ` • Color: ${formatText(selectedColor)}` : ''}
                 </Text>
               </View>
-              <Text style={{ fontSize: 14, fontFamily: Typography.fontFamily.bold, color: theme.primary }}>
+              <Text style={{ fontSize: 14, fontFamily: Typography.fontFamily.bold, color: BrandColors.primaryDeep }}>
                 ₹{activeVariant?.price}
               </Text>
             </View>
@@ -1748,14 +1834,19 @@ const ProductDetailPage = () => {
                       }}
                       disabled={outOfStock}
                       activeOpacity={0.7}
+                      hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Size ${s.size}${outOfStock ? ', out of stock' : ''}`}
+                      accessibilityState={{ selected: isSelected, disabled: outOfStock }}
                       style={{
                         paddingHorizontal: 14,
-                        paddingVertical: 7,
+                        paddingVertical: 9,
                         borderRadius: 8,
-                        backgroundColor: isSelected ? theme.primary : outOfStock ? '#F1F5F9' : '#FFFFFF',
+                        backgroundColor: isSelected ? '#EBFDFF' : outOfStock ? '#F1F5F9' : '#FFFFFF',
                         borderWidth: 1.5,
-                        borderColor: isSelected ? theme.primary : outOfStock ? '#E2E8F0' : selectedSize ? '#CBD5E1' : '#F87171',
-                        minWidth: 42,
+                        borderColor: isSelected ? '#0E7490' : outOfStock ? '#E2E8F0' : selectedSize ? '#CBD5E1' : '#DC2626',
+                        minWidth: 44,
+                        minHeight: 40,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
@@ -1764,7 +1855,7 @@ const ProductDetailPage = () => {
                         style={{
                           fontSize: 12,
                           fontFamily: Typography.fontFamily.bold,
-                          color: isSelected ? '#FFFFFF' : outOfStock ? '#CBD5E1' : '#0F172A',
+                          color: isSelected ? '#0E7490' : outOfStock ? '#64748B' : '#0F172A',
                           textDecorationLine: outOfStock ? 'line-through' : 'none',
                         }}
                       >
@@ -1786,6 +1877,9 @@ const ProductDetailPage = () => {
                     setSelectedFulfillmentMode('flashmart');
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   }}
+                  accessibilityRole="radio"
+                  accessibilityLabel="FlashMart Hub, 30 minutes try at home"
+                  accessibilityState={{ checked: selectedFulfillmentMode === 'flashmart' }}
                   style={[
                     styles.fulfillmentCard,
                     selectedFulfillmentMode === 'flashmart' && styles.fulfillmentCardActiveFlashmart,
@@ -1796,15 +1890,15 @@ const ProductDetailPage = () => {
                       <Ionicons
                         name={selectedFulfillmentMode === 'flashmart' ? "radio-button-on" : "radio-button-off"}
                         size={18}
-                        color={selectedFulfillmentMode === 'flashmart' ? '#10B981' : '#94A3B8'}
+                        color={selectedFulfillmentMode === 'flashmart' ? '#047857' : '#64748B'}
                       />
-                      <Ionicons name="flash" size={16} color="#10B981" />
+                      <Ionicons name="flash" size={16} color="#047857" />
                       <Text style={styles.fulfillmentTitle}>
                         FlashMart Hub
                       </Text>
                     </View>
                     <View style={[styles.fulfillmentBadge, { backgroundColor: '#ECFDF5' }]}>
-                      <Text style={[styles.fulfillmentBadgeText, { color: '#059669' }]}>
+                      <Text style={[styles.fulfillmentBadgeText, { color: '#047857' }]}>
                         30 MINS
                       </Text>
                     </View>
@@ -1823,6 +1917,9 @@ const ProductDetailPage = () => {
                     setSelectedFulfillmentMode('directStore');
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   }}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${merchantShopName}, ${isMerchantOffline ? 'store offline' : '30 minutes try at home'}`}
+                  accessibilityState={{ checked: selectedFulfillmentMode === 'directStore' }}
                   style={[
                     styles.fulfillmentCard,
                     selectedFulfillmentMode === 'directStore' && styles.fulfillmentCardActiveStore,
@@ -1833,15 +1930,15 @@ const ProductDetailPage = () => {
                       <Ionicons
                         name={selectedFulfillmentMode === 'directStore' ? "radio-button-on" : "radio-button-off"}
                         size={18}
-                        color={selectedFulfillmentMode === 'directStore' ? '#F59E0B' : '#94A3B8'}
+                        color={selectedFulfillmentMode === 'directStore' ? '#B45309' : '#64748B'}
                       />
-                      <Ionicons name="storefront-outline" size={16} color="#F59E0B" />
+                      <Ionicons name="storefront-outline" size={16} color="#B45309" />
                       <Text style={styles.fulfillmentTitle} numberOfLines={1}>
                         {merchantShopName}
                       </Text>
                     </View>
                     <View style={[styles.fulfillmentBadge, { backgroundColor: isMerchantOffline ? '#FEE2E2' : '#FEF3C7' }]}>
-                      <Text style={[styles.fulfillmentBadgeText, { color: isMerchantOffline ? '#EF4444' : '#D97706' }]}>
+                      <Text style={[styles.fulfillmentBadgeText, { color: isMerchantOffline ? '#B91C1C' : '#92400E' }]}>
                         {isMerchantOffline ? 'STORE OFFLINE' : '30 MINS'}
                       </Text>
                     </View>
@@ -1871,6 +1968,9 @@ const ProductDetailPage = () => {
                     setSelectedFulfillmentMode('courier');
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   }}
+                  accessibilityRole="radio"
+                  accessibilityLabel="Pan-India Courier, 2 to 4 days delivery"
+                  accessibilityState={{ checked: selectedFulfillmentMode === 'courier' }}
                   style={[
                     styles.fulfillmentCard,
                     selectedFulfillmentMode === 'courier' && styles.fulfillmentCardActiveCourier,
@@ -1881,7 +1981,7 @@ const ProductDetailPage = () => {
                       <Ionicons
                         name={selectedFulfillmentMode === 'courier' ? "radio-button-on" : "radio-button-off"}
                         size={18}
-                        color={selectedFulfillmentMode === 'courier' ? theme.primary : '#94A3B8'}
+                        color={selectedFulfillmentMode === 'courier' ? BrandColors.primaryDeep : '#64748B'}
                       />
                       <Ionicons name="cube-outline" size={16} color="#64748B" />
                       <Text style={styles.fulfillmentTitle}>Pan-India Courier</Text>
@@ -1913,6 +2013,17 @@ const ProductDetailPage = () => {
               onPress={handleAddToCartSelectedMode}
               activeOpacity={0.85}
               disabled={isAdding || isMaxStockInCart}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isMaxStockInCart
+                  ? 'Maximum quantity in bag'
+                  : selectedFulfillmentMode === 'flashmart'
+                    ? 'Add to Warehouse Cart'
+                    : selectedFulfillmentMode === 'directStore'
+                      ? `Add to ${merchantShopName} Cart`
+                      : 'Confirm and add to bag'
+              }
+              accessibilityState={{ disabled: isAdding || isMaxStockInCart }}
             >
               <LinearGradient
                 colors={
@@ -1977,6 +2088,8 @@ const ProductDetailPage = () => {
                 router.push({ pathname: '/cart', params: { tab: 'instant' } } as any);
               }}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Go to cart"
             >
               <LinearGradient
                 colors={theme.buttonGradient || BrandColors.buttonGradient}
@@ -2002,6 +2115,8 @@ const ProductDetailPage = () => {
             style={styles.promiseModalBackdrop}
             activeOpacity={1}
             onPress={() => setShowPromiseModal(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close FlashFits Promise modal"
           />
           <View style={styles.promiseModalContent}>
             <View style={styles.modalHandle} />
@@ -2020,6 +2135,8 @@ const ProductDetailPage = () => {
                 onPress={() => setShowPromiseModal(false)}
                 style={styles.promiseCloseBtn}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close FlashFits Promise modal"
               >
                 <Ionicons name="close" size={18} color="#64748B" />
               </TouchableOpacity>
@@ -2109,8 +2226,10 @@ const ProductDetailPage = () => {
 
             <TouchableOpacity
               onPress={() => setShowPromiseModal(false)}
-              style={[styles.promiseGotItBtn, { backgroundColor: theme.primary || BrandColors.matteBlack }]}
+              style={[styles.promiseGotItBtn, { backgroundColor: BrandColors.primaryDeep }]}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Got it, looks great"
             >
               <Text style={styles.promiseGotItText}>Got it, looks great</Text>
             </TouchableOpacity>
@@ -2120,7 +2239,7 @@ const ProductDetailPage = () => {
 
       {/* Zoom Modal */}
       <ImageViewing
-        images={images.map((img: any) => ({ uri: img.url }))}
+        images={images.map((img: any) => ({ uri: optimizeCloudinaryUrl(img.url, 'ZOOM') }))}
         imageIndex={zoomIndex}
         visible={isZoomVisible}
         onRequestClose={() => setIsZoomVisible(false)}
@@ -2145,7 +2264,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 12.5,
-    color: '#94A3B8',
+    color: '#64748B',
     fontFamily: Typography.fontFamily.medium,
   },
   errorContainer: {
@@ -2207,6 +2326,9 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 100,
     overflow: 'hidden',
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   headerContent: {
     height: 48,
@@ -2247,7 +2369,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 17,
-    backgroundColor: 'rgba(0,0,0,0.25)',
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
     overflow: 'hidden',
   },
   imageGallery: {
@@ -2266,6 +2388,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
     overflow: 'hidden',
   },
   imageCounterText: {
@@ -2363,7 +2486,7 @@ const styles = StyleSheet.create({
   },
   mrp: {
     fontSize: 12.5,
-    color: '#B0B8C4',
+    color: '#64748B',
     textDecorationLine: 'line-through',
     fontFamily: Typography.fontFamily.regular,
   },
@@ -2373,7 +2496,7 @@ const styles = StyleSheet.create({
   },
   discountText: {
     fontSize: 12,
-    color: '#059669',
+    color: '#047857',
     fontFamily: Typography.fontFamily.semiBold,
     letterSpacing: 0.1,
   },
@@ -2419,7 +2542,7 @@ const styles = StyleSheet.create({
   sectionSubtitle: {
     fontSize: 12,
     fontFamily: Typography.fontFamily.regular,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   selectionRow: {
     marginBottom: 18,
@@ -2455,8 +2578,8 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   sizeChip: {
-    width: 40,
-    height: 34,
+    width: 42,
+    height: 40,
     borderRadius: 9,
     backgroundColor: '#F8FAFC',
     alignItems: 'center',
@@ -2466,7 +2589,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   disabledSizeChip: {
-    opacity: 0.35,
+    opacity: 0.55,
     backgroundColor: '#F1F5F9',
   },
   sizeText: {
@@ -2479,13 +2602,13 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fontFamily.bold,
   },
   disabledSizeText: {
-    color: '#94A3B8',
+    color: '#475569',
   },
   strikethrough: {
     position: 'absolute',
     width: '70%',
     height: 1,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: '#64748B',
     transform: [{ rotate: '-20deg' }],
   },
   // FlashFits Perks / Service Highlights
@@ -2812,7 +2935,7 @@ const styles = StyleSheet.create({
   },
   emptyRelatedText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
     fontFamily: Typography.fontFamily.medium,
     textAlign: 'center',
   },
@@ -2856,7 +2979,7 @@ const styles = StyleSheet.create({
   toggleSublabel: {
     fontSize: 9,
     fontFamily: Typography.fontFamily.medium,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   inlineShareBtn: {
     width: 32,
@@ -2927,12 +3050,12 @@ const styles = StyleSheet.create({
   deliveryOptionSub: {
     fontSize: 12,
     fontFamily: Typography.fontFamily.medium,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   deliveryOptionReason: {
     fontSize: 10.5,
     fontFamily: Typography.fontFamily.medium,
-    color: '#EF4444',
+    color: '#DC2626',
     marginTop: 4,
   },
   merchantSection: {
@@ -3048,7 +3171,7 @@ const styles = StyleSheet.create({
   merchantLabel: {
     fontSize: 9,
     fontFamily: Typography.fontFamily.medium,
-    color: '#94A3B8',
+    color: '#64748B',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },

@@ -21,6 +21,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as SecureStore from 'expo-secure-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GenderThemes, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useGender } from '@/context/GenderContext';
 import { createSupportTicket, getMySupportTickets, SupportTicket } from '@/api/support';
 import { getOrderById } from '@/api/orders';
@@ -548,7 +549,7 @@ export default function HelpCenterScreen() {
                 {t.itemDetails ? (
                   <View style={styles.ticketItemInfoRow}>
                     {t.itemDetails.image ? (
-                      <Image source={{ uri: t.itemDetails.image }} style={styles.ticketItemThumb} />
+                      <Image source={{ uri: optimizeCloudinaryUrl(t.itemDetails.image, 'THUMB') }} style={styles.ticketItemThumb} />
                     ) : (
                       <View style={[styles.ticketItemThumb, { alignItems: 'center', justifyContent: 'center' }]}>
                         <Ionicons name="shirt-outline" size={16} color="#94A3B8" />
@@ -571,7 +572,7 @@ export default function HelpCenterScreen() {
                     <Text style={styles.ticketPhotosLabel}>Photo Proof ({t.images.length} photos):</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
                       {t.images.map((img, i) => (
-                        <Image key={i} source={{ uri: img.url }} style={styles.ticketThumb} />
+                        <Image key={i} source={{ uri: optimizeCloudinaryUrl(img.url, 'THUMB') }} style={styles.ticketThumb} />
                       ))}
                     </ScrollView>
                   </View>
@@ -678,7 +679,7 @@ export default function HelpCenterScreen() {
                       >
                         <View style={styles.itemCardImgWrap}>
                           {item.image ? (
-                            <Image source={{ uri: item.image }} style={styles.itemCardImg} />
+                            <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemCardImg} />
                           ) : (
                             <View style={[styles.itemCardImg, { backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' }]}>
                               <Ionicons name="shirt-outline" size={22} color="#94A3B8" />

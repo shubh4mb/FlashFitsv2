@@ -16,6 +16,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Typography, BrandColors } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useCampaign, ActiveCampaign } from '@/context/CampaignContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -208,7 +209,7 @@ export default function CampaignHeroSection() {
         >
           {bannerUrl ? (
             <Image
-              source={{ uri: bannerUrl }}
+              source={{ uri: optimizeCloudinaryUrl(bannerUrl, 'HERO') }}
               style={styles.heroBannerImage}
               contentFit="cover"
               transition={300}

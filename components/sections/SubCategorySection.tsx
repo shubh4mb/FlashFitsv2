@@ -11,6 +11,7 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import { fetchCategories } from '../../api/categories';
 import { GenderThemes, Typography, BrandColors } from '../../constants/theme';
+import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { useGender } from '../../context/GenderContext';
 import Skeleton from '../common/Skeleton';
 
@@ -103,7 +104,7 @@ export default function SubCategorySection({ refreshKey = 0 }: { refreshKey?: nu
         <View style={styles.imageWrapper}>
           {logoUrl ? (
             <Image
-              source={{ uri: logoUrl }}
+              source={{ uri: optimizeCloudinaryUrl(logoUrl, 'THUMB') }}
               style={styles.image}
               resizeMode="contain"
             />

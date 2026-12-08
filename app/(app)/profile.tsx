@@ -16,6 +16,7 @@ import logo from '@/assets/images/logo/logo.png';
 import BrandFooter from '@/components/common/BrandFooter';
 import { useAuth } from '@/context/AuthContext';
 import { BrandColors, Typography } from '@/constants/theme';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useAlert } from '@/context/AlertContext';
 import { triggerRateAppPrompt } from '@/hooks/useRateApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -256,7 +257,7 @@ export default function ProfileScreen() {
                     {/* Avatar */}
                     <View style={styles.avatarContainer}>
                         {user?.profilePicture ? (
-                            <Image source={{ uri: user.profilePicture }} style={styles.avatarImage} />
+                            <Image source={{ uri: optimizeCloudinaryUrl(user.profilePicture, 'THUMB') }} style={styles.avatarImage} />
                         ) : (
                             <View style={styles.avatarInitialsBox}>
                                 <Text style={styles.avatarInitialsText}>{getInitials(user?.name)}</Text>

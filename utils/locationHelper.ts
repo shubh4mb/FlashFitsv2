@@ -20,3 +20,52 @@ export function isWithinRange(lat1: number, lon1: number, lat2: number, lon2: nu
   const distanceKm = calculateDistanceKm(lat1, lon1, lat2, lon2);
   return (distanceKm * 1000) <= rangeMeters;
 }
+
+export interface ExtractedAddressFields {
+  city: string;
+  state: string;
+  pincode: string;
+  street: string;
+}
+
+/**
+ * Normalizes address fields from either Expo Location.reverseGeocodeAsync
+ * (city, subregion, district, region, postalCode, street) or
+ * OpenStreetMap Nominatim (city/town/village, state, postcode/postal_code, road/suburb).
+ */
+export function extractAddressFields(raw: any): ExtractedAddressFields {
+  if (!raw || typeof raw !== 'object') {
+    return { city: '', state: '', pincode: '', street: '' };
+  }
+
+  const city =
+    raw.city ||
+    raw.town ||
+    raw.village ||
+    raw.municipality ||
+    raw.subregion ||
+    raw.district ||
+    raw.county ||
+    raw.suburb ||
+    '';
+
+  const state = raw.state || raw.region || '';
+
+  const rawPincode = raw.postcode || raw.postal_code || raw.postalCode || '';
+  const pincode = String(rawPincode).trim();
+
+  const street =
+    raw.street ||
+    raw.road ||
+    raw.neighbourhood ||
+    raw.quarter ||
+    raw.suburb ||
+    '';
+
+  return {
+    city: String(city).trim(),
+    state: String(state).trim(),
+    pincode,
+    street: String(street).trim(),
+  };
+}

@@ -172,6 +172,9 @@ interface CartContextType {
   moveToCourier: (params: { merchantId?: string; itemId?: string }) => Promise<void>;
   deliveryTip: number;
   setDeliveryTip: (tip: number) => void;
+  deliveryTips: Record<string, number>;
+  getMerchantTip: (merchantId: string) => number;
+  setMerchantTip: (merchantId: string, tip: number) => void;
   applyOffer: (offerId: string, targetItemIds?: string[]) => Promise<void>;
   removeOffer: (offerId: string) => Promise<void>;
 }
@@ -183,6 +186,14 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [cart, setCart] = useState<CartData | null>(null);
   const [loading, setLoading] = useState(true);
   const [deliveryTip, setDeliveryTip] = useState(0);
+  const [deliveryTips, setDeliveryTips] = useState<Record<string, number>>({});
+  const getMerchantTip = useCallback(
+    (merchantId: string) => deliveryTips[merchantId] ?? 0,
+    [deliveryTips]
+  );
+  const setMerchantTip = useCallback((merchantId: string, tip: number) => {
+    setDeliveryTips((prev) => ({ ...prev, [merchantId]: tip }));
+  }, []);
   const { isAuthenticated } = useAuth();
 
   const inFlightRef = useRef(false);
@@ -566,6 +577,9 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     moveToCourier,
     deliveryTip,
     setDeliveryTip,
+    deliveryTips,
+    getMerchantTip,
+    setMerchantTip,
     applyOffer,
     removeOffer,
   }), [
@@ -579,6 +593,9 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     moveToCourier,
     deliveryTip,
     setDeliveryTip,
+    deliveryTips,
+    getMerchantTip,
+    setMerchantTip,
     applyOffer,
     removeOffer,
   ]);

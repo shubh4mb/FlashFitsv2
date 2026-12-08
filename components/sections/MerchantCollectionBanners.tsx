@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
+import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { useOffers } from '../../context/OffersContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -49,7 +50,7 @@ export default function MerchantCollectionBanners({ merchantId, theme }: Props) 
             style={styles.bannerCard}
           >
             <Image
-              source={{ uri: banner.bannerImage?.url }}
+              source={{ uri: optimizeCloudinaryUrl(banner.bannerImage?.url, 'HERO') }}
               style={styles.bannerImage}
               contentFit="cover"
             />
