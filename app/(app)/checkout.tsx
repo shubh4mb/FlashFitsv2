@@ -2,7 +2,8 @@ import { Address, getAddresses } from '@/api/address';
 import { createRazorpayOrder, initiateCourierOrder, initiateCourierCheckout, verifyCourierOrderPayment, verifyPayment } from '@/api/orders';
 import AddressSelectorModal from '@/components/common/AddressSelectorModal';
 import CouponInput from '@/components/common/CouponInput';
-import RazorpayWebView from '@/components/common/RazorpayWebView';
+import { openRazorpayCheckout } from '@/utils/razorpayCheckout';
+import { payUpfront } from '@/utils/upfrontPayment';
 import { GenderThemes } from '@/constants/theme';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { distanceInMeters, useAddress } from '@/context/AddressContext';
@@ -63,41 +64,10 @@ export default function CheckoutScreen() {
 
 
   // Razorpay WebView State
-  const [razorpayOptions, setRazorpayOptions] = useState<any>(null);
-  const [showRazorpay, setShowRazorpay] = useState(false);
-  const checkoutPromiseRef = useRef<{ resolve: (value: any) => void; reject: (reason?: any) => void } | null>(null);
 
-  const openRazorpayCheckout = (options: any): Promise<any> => {
-    return new Promise((resolve, reject) => {
-      setRazorpayOptions(options);
-      checkoutPromiseRef.current = { resolve, reject };
-      setShowRazorpay(true);
-    });
-  };
 
-  const handleRazorpaySuccess = (data: any) => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.resolve(data);
-      checkoutPromiseRef.current = null;
-    }
-  };
 
-  const handleRazorpayError = (error: any) => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.reject(error);
-      checkoutPromiseRef.current = null;
-    }
-  };
 
-  const handleRazorpayClose = () => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.reject({ code: 'PAYMENT_CANCELLED' });
-      checkoutPromiseRef.current = null;
-    }
-  };
 
   const offerDiscount = appliedOffers?.totalDiscount || 0;
 
@@ -331,15 +301,7 @@ export default function CheckoutScreen() {
           theme: { color: '#0F172A' },
         };
 
-        const paymentData = await openRazorpayCheckout(options);
-
-        // Verify payment with backend
-        const verifyResult = await verifyPayment({
-          razorpay_order_id: paymentData.razorpay_order_id,
-          razorpay_payment_id: paymentData.razorpay_payment_id,
-          razorpay_signature: paymentData.razorpay_signature,
-          orderId: result.orderId,
-        });
+        const verifyResult = await payUpfront(options, result.orderId);
 
         if (verifyResult.success) {
           clearAppliedOffers();
@@ -962,14 +924,6 @@ export default function CheckoutScreen() {
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
         requireAddressOnly={true}
-      />
-
-      <RazorpayWebView
-        visible={showRazorpay}
-        options={razorpayOptions}
-        onSuccess={handleRazorpaySuccess}
-        onError={handleRazorpayError}
-        onClose={handleRazorpayClose}
       />
 
     </View>

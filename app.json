@@ -33,13 +33,10 @@
         "NSCameraUsageDescription": "Allow FlashFits to take photos of items for returns or reviews.",
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": [
-          "upi",
-          "tez",
-          "phonepe",
-          "paytmmp",
-          "bhim",
-          "credpay",
-          "whatsapp"
+          "upi", "whatsapp", "tez", "phonepe", "paytmmp", "credpay", "mobikwik", "in.fampay.app", "bhim", "amazonpay",
+          "navi", "kiwi", "payzapp", "jupiter", "omnicard", "icici", "popclubapp", "sbiyono", "myjio", "slice-upi",
+          "bobupi", "shriramone", "indusmobile", "kotakbank", "snapmint", "freecharge", "navipay", "whatsapp-consumer",
+          "postpe", "super", "lxme", "scapia", "curieapp"
         ]
       }
     },

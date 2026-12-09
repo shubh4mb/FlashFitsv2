@@ -32,7 +32,7 @@ import { getMyReviews } from '@/api/reviews';
 import { joinOrderRoom, listenOrderUpdates, removeOrderListeners, leaveOrderRoom } from '@/sockets/order.socket';
 import { getSocket } from '@/config/socket';
 import { calculateFinalBilling } from '@/utils/ItemSelectionCalculation';
-import RazorpayWebView from '@/components/common/RazorpayWebView';
+import { openRazorpayCheckout } from '@/utils/razorpayCheckout';
 import { useAlert, useToast } from '@/context/AlertContext';
 import { useAuth } from '@/context/AuthContext';
 import { applyCoupon as applyCouponApi, getAvailableOffers } from '@/api/offers';
@@ -442,41 +442,10 @@ export default function OrderTrackingScreen() {
   });
 
   // Razorpay WebView State
-  const [razorpayOptions, setRazorpayOptions] = useState<any>(null);
-  const [showRazorpay, setShowRazorpay] = useState(false);
-  const checkoutPromiseRef = useRef<{ resolve: (value: any) => void; reject: (reason?: any) => void } | null>(null);
 
-  const openRazorpayCheckout = (options: any): Promise<any> => {
-    return new Promise((resolve, reject) => {
-      setRazorpayOptions(options);
-      checkoutPromiseRef.current = { resolve, reject };
-      setShowRazorpay(true);
-    });
-  };
 
-  const handleRazorpaySuccess = (data: any) => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.resolve(data);
-      checkoutPromiseRef.current = null;
-    }
-  };
 
-  const handleRazorpayError = (error: any) => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.reject(error);
-      checkoutPromiseRef.current = null;
-    }
-  };
 
-  const handleRazorpayClose = () => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.reject({ code: 'PAYMENT_CANCELLED' });
-      checkoutPromiseRef.current = null;
-    }
-  };
 
   // ── Fetch order ──
   const fetchOrder = useCallback(async () => {
@@ -4474,14 +4443,6 @@ export default function OrderTrackingScreen() {
           </View>
         </View>
       </Modal>
-
-      <RazorpayWebView
-        visible={showRazorpay}
-        options={razorpayOptions}
-        onSuccess={handleRazorpaySuccess}
-        onError={handleRazorpayError}
-        onClose={handleRazorpayClose}
-      />
     </View>
   );
 }

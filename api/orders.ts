@@ -65,6 +65,34 @@ export const verifyPayment = async (params: {
     }
 };
 
+export type PaymentState = 'paid' | 'pending' | 'failed' | 'cancelled';
+
+/** Server-side view of an upfront payment: what the webhook/verify has recorded (the server reconciles with Razorpay if still unpaid). */
+export const getPaymentStatus = async (orderId: string): Promise<{ paid: boolean; state: PaymentState; failure?: { description?: string } | null }> => {
+    const res = await api.get(`/user/order/${orderId}/payment-status`);
+    return res.data;
+};
+
+/**
+ * After the payment screen closes (success, cancel, or the app was backgrounded in a UPI app) the app may not
+ * have a clean answer. Ask the server, with a short bounded retry, instead of assuming failure.
+ * Returns true only if the server confirms the order is paid.
+ */
+export const waitForPayment = async (orderId: string, timeoutMs = 20000): Promise<boolean> => {
+    const deadline = Date.now() + timeoutMs;
+    let delay = 1000;
+    while (true) {
+        try {
+            const s = await getPaymentStatus(orderId);
+            if (s.paid) return true;
+            if (s.state === 'cancelled') return false;
+        } catch { /* network blip: keep trying until the deadline */ }
+        if (Date.now() + delay > deadline) return false;
+        await new Promise((r) => setTimeout(r, delay));
+        delay = Math.min(delay * 1.5, 4000);
+    }
+};
+
 /**
  * Cancel a T&B order
  */

@@ -7,7 +7,7 @@ import CouponInput from '@/components/common/CouponInput';
 import Loader from '@/components/common/Loader';
 import MerchantMoreProducts from '@/components/common/MerchantMoreProducts';
 import PremiumRefreshWrapper from '@/components/common/PremiumRefreshWrapper';
-import RazorpayWebView from '@/components/common/RazorpayWebView';
+import { payUpfront } from '@/utils/upfrontPayment';
 import SwipeToBuy from '@/components/common/SwipeToBuy';
 import { ThemedText } from '@/components/common/themed-text';
 import { ThemedView } from '@/components/common/themed-view';
@@ -66,44 +66,13 @@ export default function CartScreen() {
   const { computeBestOffers, couponCode, appliedOffers } = useOffers();
 
   // Razorpay & Swipe to Buy State
-  const [razorpayOptions, setRazorpayOptions] = useState<any>(null);
-  const [showRazorpay, setShowRazorpay] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [resetSwipeKey, setResetSwipeKey] = useState(0);
   const [showTryBuyAgreementModal, setShowTryBuyAgreementModal] = useState(false);
   const [pendingMerchantId, setPendingMerchantId] = useState<string | null>(null);
-  const checkoutPromiseRef = useRef<{ resolve: (value: any) => void; reject: (reason?: any) => void } | null>(null);
-  const openRazorpayCheckout = (options: any): Promise<any> => {
-    return new Promise((resolve, reject) => {
-      setRazorpayOptions(options);
-      checkoutPromiseRef.current = { resolve, reject };
-      setShowRazorpay(true);
-    });
-  };
 
-  const handleRazorpaySuccess = (data: any) => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.resolve(data);
-      checkoutPromiseRef.current = null;
-    }
-  };
 
-  const handleRazorpayError = (error: any) => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.reject(error);
-      checkoutPromiseRef.current = null;
-    }
-  };
 
-  const handleRazorpayClose = () => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.reject({ code: 'PAYMENT_CANCELLED' });
-      checkoutPromiseRef.current = null;
-    }
-  };
 
   const scrollX = useRef(new Animated.Value(0)).current;
   const horizontalScrollRef = useRef<ScrollView>(null);
@@ -429,14 +398,7 @@ export default function CartScreen() {
         theme: { color: theme.primary },
       };
 
-      const paymentData = await openRazorpayCheckout(options);
-
-      const verifyResult = await verifyPayment({
-        razorpay_order_id: paymentData.razorpay_order_id,
-        razorpay_payment_id: paymentData.razorpay_payment_id,
-        razorpay_signature: paymentData.razorpay_signature,
-        orderId: result.orderId,
-      });
+      const verifyResult = await payUpfront(options, result.orderId);
 
       if (verifyResult.success) {
         await refreshCart();
@@ -1755,14 +1717,6 @@ export default function CartScreen() {
         visible={modalVisible} 
         onClose={() => setModalVisible(false)} 
         requireAddressOnly={true}
-      />
-
-      <RazorpayWebView
-        visible={showRazorpay}
-        options={razorpayOptions}
-        onSuccess={handleRazorpaySuccess}
-        onError={handleRazorpayError}
-        onClose={handleRazorpayClose}
       />
 
       {/* ── Doorstep Try & Buy Protocol & Guidance Modal ── */}
