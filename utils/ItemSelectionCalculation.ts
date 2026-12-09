@@ -15,8 +15,9 @@ export function calculateFinalBilling({
     discountToApply = 0,
     overtimePenalty = 0,
 }: BillingInput) {
-    // === STEP 1: Accepted (kept) items ===
-    const acceptedItems = orderItems.filter(
+    // === STEP 1: Accepted (kept or non-triable) items ===
+    const availableItems = orderItems.filter(item => item.status !== "out_of_stock");
+    const acceptedItems = availableItems.filter(
         item => item.tryStatus === "keep" || item.tryStatus === "accepted" || item.tryStatus === "not-triable"
     );
 
@@ -27,10 +28,10 @@ export function calculateFinalBilling({
     }
 
     // === STEP 2: Return logic ===
-    const returnedItemsCount = orderItems.filter(
+    const returnedItemsCount = availableItems.filter(
         i => i.tryStatus === "returned" || i.tryStatus === "return"
     ).length;
-    const allItemsKept = returnedItemsCount === 0 && orderItems.length > 0;
+    const allItemsKept = acceptedItems.length > 0 && returnedItemsCount === 0 && availableItems.length > 0;
 
     // Return charge applies only if there are return items and delivery is not free
     const isReturnFree = Number(deliveryCharge) === 0 || Number(returnCharge) === 0;

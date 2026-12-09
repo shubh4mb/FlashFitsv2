@@ -137,6 +137,30 @@ const statusToSteps = (status?: string, deliveryRiderStatus?: string): OrderStep
   return steps;
 };
 
+const isCustomerOtpStage = (ord: any): boolean => {
+  if (!ord) return false;
+  const st = ord.orderStatus || '';
+  if (['completed', 'cancelled', 'rejected', 'return_in_progress'].includes(st)) {
+    return false;
+  }
+  if (ord.customerDeliveryStatus === 'cancelled' || ord.deliveryRiderStatus === 'cancelled') {
+    return false;
+  }
+  if (st === 'in_transit' && ord.deliveryRiderStatus === 'at_delivery') {
+    return true;
+  }
+  if (st === 'selection_made' && !ord.trialPhaseEnd) {
+    return true;
+  }
+  return false;
+};
+
+const mapServerTryStatus = (raw?: string): 'keep' | 'returned' | 'pending' => {
+  if (raw === 'accepted' || raw === 'keep' || raw === 'not-triable') return 'keep';
+  if (raw === 'returned' || raw === 'return') return 'returned';
+  return 'pending';
+};
+
 // ── Trial Timer Component ──
 const FREE_TRIAL_MINUTES = 10;
 
@@ -384,6 +408,8 @@ export default function OrderTrackingScreen() {
   const [reviews, setReviews] = useState<any[]>([]);
   const hasNotifiedArrival = useRef(false);
   const userSwitchedToOnlineRef = useRef(false);
+  const orderRef = useRef<OrderData | null>(null);
+  const localItemDraftsRef = useRef<Record<string, { tryStatus: 'keep' | 'returned'; returnReason: string | null }>>({});
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [trialActive, setTrialActive] = useState(false);
   const [trialStart, setTrialStart] = useState<string | number | null>(null);
@@ -478,6 +504,41 @@ export default function OrderTrackingScreen() {
     }
   };
 
+  const mergeServerItemsWithDrafts = useCallback((serverItems: any[], orderData?: any): Item[] => {
+    const st = orderData?.orderStatus || '';
+    const serverFinalized =
+      ['selection_made', 'return_in_progress', 'completed'].includes(st) ||
+      orderData?.paymentStatus === 'paid';
+
+    return serverItems.map((i: any) => {
+      const mapped = mapServerTryStatus(i.tryStatus);
+      const itemIdStr = i?._id ? String(i._id) : '';
+      const isOos = i.status === 'out_of_stock';
+
+      if (isOos || serverFinalized || mapped !== 'pending') {
+        if (itemIdStr && localItemDraftsRef.current[itemIdStr]) {
+          delete localItemDraftsRef.current[itemIdStr];
+        }
+        return {
+          ...i,
+          tryStatus: mapped,
+          returnReason: i.returnReason || null,
+          status: i.status || 'available',
+          outOfStockReason: i.outOfStockReason || null,
+        };
+      }
+
+      const draft = itemIdStr ? localItemDraftsRef.current[itemIdStr] : undefined;
+      return {
+        ...i,
+        tryStatus: draft ? draft.tryStatus : mapped,
+        returnReason: draft ? draft.returnReason : (i.returnReason || null),
+        status: i.status || 'available',
+        outOfStockReason: i.outOfStockReason || null,
+      };
+    });
+  }, []);
+
   // ── Fetch order ──
   const fetchOrder = useCallback(async () => {
     if (!cleanOrderId) return null;
@@ -490,17 +551,16 @@ export default function OrderTrackingScreen() {
         hasNotifiedArrival.current = true;
       }
 
-      setOrder((prev) => {
-        if (userSwitchedToOnlineRef.current && data.paymentStatus !== 'paid') {
-          return {
+      const nextOrder = (userSwitchedToOnlineRef.current && data.paymentStatus !== 'paid')
+        ? {
             ...data,
             paymentMethod: 'online',
             deliveryRiderStatus: data.deliveryRiderStatus === 'collecting_cash' ? 'try_phase' : data.deliveryRiderStatus,
-          };
-        }
-        return data;
-      });
-      setOtp(data.trialPhaseEnd ? '' : (data.otp || ''));
+          }
+        : data;
+      orderRef.current = nextOrder;
+      setOrder(nextOrder);
+      setOtp(isCustomerOtpStage(nextOrder) ? String(nextOrder.otp || '') : '');
       setSteps(statusToSteps(data.orderStatus, data.deliveryRiderStatus));
 
       if (data.deliveryRiderDetails?.name) {
@@ -510,22 +570,11 @@ export default function OrderTrackingScreen() {
       }
 
       if (data.items) {
-        setItems(data.items.map(i => {
-          const raw = (i.tryStatus as string | undefined);
-          const mapped: 'keep' | 'returned' | 'pending' = (raw === 'accepted' || raw === 'keep')
-            ? 'keep'
-            : (raw === 'returned' || raw === 'return')
-              ? 'returned'
-              : 'pending';
-          return { 
-            ...i, 
-            tryStatus: mapped, 
-            returnReason: i.returnReason || null,
-            status: i.status || 'available',
-            outOfStockReason: i.outOfStockReason || null,
-          };
-        }));
-        const alreadySubmitted = data.orderStatus === 'selection_made' || data.items.some((i: any) => i.tryStatus === 'accepted' || i.tryStatus === 'keep' || i.tryStatus === 'returned');
+        setItems(mergeServerItemsWithDrafts(data.items, data));
+        const avail = data.items.filter((i: any) => i.status !== 'out_of_stock');
+        const alreadySubmitted =
+          ['selection_made', 'return_in_progress', 'completed'].includes(data.orderStatus || '') ||
+          (avail.length > 0 && avail.every((i: any) => ['accepted', 'keep', 'returned', 'return', 'not-triable'].includes(i.tryStatus as string)));
         if (alreadySubmitted) {
           setIsSelectionSubmitted(true);
         }
@@ -591,6 +640,16 @@ export default function OrderTrackingScreen() {
           showToast({ message: 'Your rider has reached your location!', type: 'info' });
         }
 
+        const mergedForOtp: OrderData = {
+          ...(orderRef.current || {}),
+          ...update,
+          orderStatus: update.orderStatus || orderRef.current?.orderStatus,
+          deliveryRiderStatus: update.deliveryRiderStatus || orderRef.current?.deliveryRiderStatus,
+          customerDeliveryStatus: update.customerDeliveryStatus || orderRef.current?.customerDeliveryStatus,
+          trialPhaseEnd: update.trialPhaseEnd ?? orderRef.current?.trialPhaseEnd,
+        };
+        orderRef.current = mergedForOtp;
+
         if (update.orderStatus || update.deliveryRiderStatus || update.customerDeliveryStatus) {
           setSteps(prev => {
             const newSteps = statusToSteps(update.orderStatus, update.deliveryRiderStatus);
@@ -609,7 +668,11 @@ export default function OrderTrackingScreen() {
             cancelledAt: update.cancelledAt || prev.cancelledAt,
           } : prev);
         }
-        if (update.otp !== undefined) setOtp(update.otp || '');
+        if (update.otp !== undefined) {
+          setOtp(isCustomerOtpStage(mergedForOtp) ? String(update.otp || '') : '');
+        } else if (!isCustomerOtpStage(mergedForOtp)) {
+          setOtp('');
+        }
         if (update.paymentStatus) {
           setOrder(prev => prev ? { ...prev, paymentStatus: update.paymentStatus } : prev);
         }
@@ -628,21 +691,14 @@ export default function OrderTrackingScreen() {
           setOrder(prev => prev ? { ...prev, returnPhotos: update.returnPhotos } : prev);
         }
         if (update.items) {
-          setItems(update.items.map((i: any) => {
-            const raw = i.tryStatus;
-            const mapped = (raw === 'accepted' || raw === 'keep')
-              ? 'keep'
-              : (raw === 'returned' || raw === 'return')
-                ? 'returned'
-                : 'pending';
-            return { 
-              ...i, 
-              tryStatus: mapped, 
-              returnReason: i.returnReason || null,
-              status: i.status || 'available',
-              outOfStockReason: i.outOfStockReason || null,
-            };
-          }));
+          setItems(mergeServerItemsWithDrafts(update.items, mergedForOtp));
+          const avail = update.items.filter((i: any) => i.status !== 'out_of_stock');
+          const serverSubmitted =
+            ['selection_made', 'return_in_progress', 'completed'].includes(mergedForOtp.orderStatus || '') ||
+            (avail.length > 0 && avail.every((i: any) => ['accepted', 'keep', 'returned', 'return', 'not-triable'].includes(i.tryStatus)));
+          if (serverSubmitted) {
+            setIsSelectionSubmitted(true);
+          }
         }
         if (update.totalAmount !== undefined) {
           setOrder(prev => prev ? { ...prev, totalAmount: update.totalAmount } : prev);
@@ -684,6 +740,7 @@ export default function OrderTrackingScreen() {
             setTrialActive(true);
             setTrialStart(data.trialPhaseStart);
             setTrialDuration(data.trialPhaseDuration);
+            setOtp('');
           }
         });
 
@@ -707,6 +764,7 @@ export default function OrderTrackingScreen() {
               overtimePenalty: data.overtimePenalty ?? prev.overtimePenalty,
               finalBilling: data.finalBilling ?? prev.finalBilling,
             } : prev);
+            fetchOrder();
 
             showAlert({
               title: '⏰ OTP Verified',
@@ -908,7 +966,23 @@ export default function OrderTrackingScreen() {
   const isTryPhase = !isCancelled && !isCompleted && ['try_phase', 'selection_made'].includes(status);
   const isTracking = !isCancelled && ['placed', 'accepted', 'packed', 'in_transit'].includes(status);
   const isRiderVerified = Boolean(order?.trialPhaseEnd || order?.photoVerified || (order as any)?.isPhotoVerified);
-  const hasSubmittedSelection = isSelectionSubmitted || order?.orderStatus === 'selection_made' || isRiderVerified;
+  const serverHasSelection = Boolean(
+    ['selection_made', 'return_in_progress', 'completed'].includes(status) ||
+    (Array.isArray(order?.items) &&
+      order.items.filter((i: any) => i.status !== 'out_of_stock').length > 0 &&
+      order.items
+        .filter((i: any) => i.status !== 'out_of_stock')
+        .every((i: any) => ['accepted', 'keep', 'returned', 'return', 'not-triable'].includes(i.tryStatus)))
+  );
+  const hasSubmittedSelection = isSelectionSubmitted || serverHasSelection;
+  const showHandoverOtpBar = Boolean(
+    status === 'in_transit' &&
+    order?.deliveryRiderStatus === 'at_delivery' &&
+    !isCancelled &&
+    !isCompleted &&
+    !isRiderVerified &&
+    (otp || order?.otp)
+  );
 
   // ── Cancelled Order Calculations & Labels ──
   const cancellationReason =
@@ -1469,13 +1543,21 @@ export default function OrderTrackingScreen() {
   }, [items, effectiveDeliveryCharge, effectiveReturnCharge, order?.finalBilling?.deliveryTip, order?.deliveryTip, estimatedOvertimePenalty, discountToApply]);
 
   // ── Item keep/return ──
-  const handleItemUpdate = (index: number, tryStatus: 'keep' | 'returned', reason: string | null) => {
-    const updated = [...items];
-    updated[index] = { ...updated[index], tryStatus, returnReason: reason };
-    setItems(updated);
+  const handleItemUpdate = (itemId: string, tryStatus: 'keep' | 'returned', reason: string | null) => {
+    const idStr = String(itemId || '');
+    if (idStr) {
+      localItemDraftsRef.current[idStr] = { tryStatus, returnReason: reason };
+    }
+    setItems(prev =>
+      prev.map(it =>
+        String(it._id) === idStr
+          ? { ...it, tryStatus, returnReason: reason }
+          : it
+      )
+    );
   };
 
-  const allSelected = items.length > 0 && items.every(isItemDecided);
+  const allSelected = availableItems.length > 0 && availableItems.every(isItemDecided);
   const hasReturns = items.some(isItemReturned);
 
   useEffect(() => {
@@ -1507,7 +1589,12 @@ export default function OrderTrackingScreen() {
 
       const res = await confirmClothSelection(payload);
       if (res?.order) {
+        localItemDraftsRef.current = {};
+        orderRef.current = { ...(orderRef.current || {}), ...res.order };
         setOrder((prev) => ({ ...(prev || {}), ...res.order }));
+        if (Array.isArray(res.order.items)) {
+          setItems(mergeServerItemsWithDrafts(res.order.items, res.order));
+        }
         if (res.order.otp && !res.order.trialPhaseEnd) {
           setOtp(String(res.order.otp));
         }
@@ -1525,9 +1612,13 @@ export default function OrderTrackingScreen() {
 
   // ── Submit selection & Pay (Triggered from Bill Summary Screen after rider verifies OTP & photo) ──
   const handleSubmitSelection = async () => {
+    if (!allSelected) {
+      showToast({ message: 'Please mark every item as Keep or Return before paying.', type: 'warning' });
+      return;
+    }
+
     setSubmitting(true);
     try {
-      // Ensure all items are decided without blocking: any item explicitly returned stays returned, everything else is kept
       const finalizedItems = items.filter(i => i.status !== 'out_of_stock').map(i => {
         const isRet = isItemReturned(i);
         return {
@@ -2314,14 +2405,12 @@ export default function OrderTrackingScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Fixed OTP Bar (Always visible during active order flow) */}
-      {(otp || order?.otp) && !isCompleted && !isCancelled && !isRiderVerified && (
+      {/* Handover OTP Bar — shown ONLY when rider has arrived at customer location */}
+      {showHandoverOtpBar && (
         <View style={styles.fixedOtpBar}>
           <View style={styles.fixedOtpLeft}>
             <Ionicons name="key-outline" size={18} color="#1D4ED8" />
-            <Text style={styles.fixedOtpLabel}>
-              {isTryPhase ? 'Trial Completion OTP' : 'Handover OTP'}
-            </Text>
+            <Text style={styles.fixedOtpLabel}>Handover OTP</Text>
           </View>
           <View style={styles.fixedOtpPill}>
             <Text style={styles.fixedOtpValue}>{otp || order?.otp}</Text>
@@ -2579,7 +2668,7 @@ export default function OrderTrackingScreen() {
                         <View style={styles.actionRow}>
                           <TouchableOpacity
                             style={[styles.actionBtn, isItemKept(item) && { backgroundColor: '#DCFCE7', borderColor: '#16A34A' }]}
-                            onPress={() => handleItemUpdate(idx, 'keep', null)}
+                            onPress={() => handleItemUpdate(item._id, 'keep', null)}
                           >
                             <Ionicons name={isItemKept(item) ? 'checkmark-circle' : 'checkmark-circle-outline'} size={18} color={isItemKept(item) ? '#16A34A' : '#94A3B8'} />
                             <Text style={[styles.actionText, isItemKept(item) && { color: '#16A34A', fontWeight: '800' }]}>
@@ -2588,7 +2677,7 @@ export default function OrderTrackingScreen() {
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={[styles.actionBtn, isItemReturned(item) && { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}
-                            onPress={() => handleItemUpdate(idx, 'returned', item.returnReason || '')}
+                            onPress={() => handleItemUpdate(item._id, 'returned', item.returnReason || '')}
                           >
                             <Ionicons name={isItemReturned(item) ? 'arrow-undo-circle' : 'arrow-undo-circle-outline'} size={18} color={isItemReturned(item) ? '#EF4444' : '#94A3B8'} />
                             <Text style={[styles.actionText, isItemReturned(item) && { color: '#EF4444', fontWeight: '800' }]}>
@@ -2603,7 +2692,7 @@ export default function OrderTrackingScreen() {
                             placeholder="Feel free to add feedback (Optional)"
                             placeholderTextColor="#94A3B8"
                             value={item.returnReason || ''}
-                            onChangeText={text => handleItemUpdate(idx, 'returned', text)}
+                            onChangeText={text => handleItemUpdate(item._id, 'returned', text)}
                             multiline
                           />
                         )}
@@ -2815,7 +2904,7 @@ export default function OrderTrackingScreen() {
                     <Text style={{ fontSize: 14, fontWeight: '700', color: '#0F172A' }}>
                       Items Breakdown ({items.filter(isItemKept).length} kept, {items.filter(isItemReturned).length} returned)
                     </Text>
-                    {Boolean(order?.trialPhaseEnd && hasSubmittedSelection) && (
+                    {Boolean(order?.trialPhaseEnd && hasSubmittedSelection && allSelected) && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
                         <Ionicons name="lock-closed" size={11} color="#64748B" />
                         <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748B' }}>LOCKED</Text>
@@ -2823,47 +2912,67 @@ export default function OrderTrackingScreen() {
                     )}
                   </View>
                   {items.filter(item => item.status !== 'out_of_stock').map((item) => {
-                    const originalIdx = items.findIndex(i => i._id === item._id);
-                    const selectionLocked = Boolean(order?.trialPhaseEnd && hasSubmittedSelection);
+                    const kept = isItemKept(item);
+                    const returned = isItemReturned(item);
+                    const selectionLocked = Boolean(order?.trialPhaseEnd && hasSubmittedSelection && allSelected);
+                    const statusLabel = kept ? 'KEPT' : returned ? 'RETURNED' : 'PENDING';
+                    const statusColor = kept ? '#16A34A' : returned ? '#EF4444' : '#D97706';
                     return (
                       <View key={item._id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
                         <View style={{ flex: 1, marginRight: 10 }}>
                           <Text style={{ fontSize: 13, fontWeight: '600', color: '#1E293B' }}>{item.name}</Text>
                           <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                            Size: {item.size} • Status: <Text style={{ fontWeight: '700', color: isItemKept(item) ? '#16A34A' : '#EF4444' }}>{isItemKept(item) ? 'KEPT' : 'RETURNED'}</Text>
+                            Size: {item.size} • Status: <Text style={{ fontWeight: '700', color: statusColor }}>{statusLabel}</Text>
                           </Text>
                         </View>
                         <View style={{ alignItems: 'flex-end', gap: 4 }}>
                           <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
-                            {isItemKept(item) ? `₹${item.price * (item.quantity || 1)}` : '₹0'}
+                            {kept ? `₹${item.price * (item.quantity || 1)}` : '₹0'}
                           </Text>
                           {!selectionLocked ? (
-                            <TouchableOpacity
-                              style={{
-                                paddingHorizontal: 8,
-                                paddingVertical: 3,
-                                borderRadius: 6,
-                                backgroundColor: isItemKept(item) ? '#FEF2F2' : '#DCFCE7',
-                                borderWidth: 1,
-                                borderColor: isItemKept(item) ? '#FECACA' : '#BBF7D0',
-                              }}
-                              onPress={() => handleItemUpdate(originalIdx, isItemKept(item) ? 'returned' : 'keep', isItemKept(item) ? (item.returnReason || '') : null)}
-                            >
-                              <Text style={{ fontSize: 10, fontWeight: '700', color: isItemKept(item) ? '#EF4444' : '#16A34A' }}>
-                                {isItemKept(item) ? 'Return item' : 'Keep item'}
-                              </Text>
-                            </TouchableOpacity>
+                            <View style={{ flexDirection: 'row', gap: 6 }}>
+                              <TouchableOpacity
+                                style={{
+                                  paddingHorizontal: 8,
+                                  paddingVertical: 3,
+                                  borderRadius: 6,
+                                  backgroundColor: kept ? '#16A34A' : '#DCFCE7',
+                                  borderWidth: 1,
+                                  borderColor: '#16A34A',
+                                }}
+                                onPress={() => handleItemUpdate(item._id, 'keep', null)}
+                              >
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: kept ? '#FFFFFF' : '#16A34A' }}>
+                                  Keep
+                                </Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={{
+                                  paddingHorizontal: 8,
+                                  paddingVertical: 3,
+                                  borderRadius: 6,
+                                  backgroundColor: returned ? '#EF4444' : '#FEF2F2',
+                                  borderWidth: 1,
+                                  borderColor: '#EF4444',
+                                }}
+                                onPress={() => handleItemUpdate(item._id, 'returned', item.returnReason || '')}
+                              >
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: returned ? '#FFFFFF' : '#EF4444' }}>
+                                  Return
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
                           ) : (
                             <View
                               style={{
                                 paddingHorizontal: 8,
                                 paddingVertical: 3,
                                 borderRadius: 6,
-                                backgroundColor: isItemKept(item) ? '#DCFCE7' : '#FEF2F2',
+                                backgroundColor: kept ? '#DCFCE7' : returned ? '#FEF2F2' : '#FEF3C7',
                               }}
                             >
-                              <Text style={{ fontSize: 10, fontWeight: '700', color: isItemKept(item) ? '#15803D' : '#DC2626' }}>
-                                {isItemKept(item) ? 'KEPT' : 'RETURNED'}
+                              <Text style={{ fontSize: 10, fontWeight: '700', color: kept ? '#15803D' : returned ? '#DC2626' : '#B45309' }}>
+                                {statusLabel}
                               </Text>
                             </View>
                           )}
@@ -4133,14 +4242,14 @@ export default function OrderTrackingScreen() {
           <TouchableOpacity
             style={[
               styles.stickyPayBtnTouchable,
-              submitting && { opacity: 0.8 },
+              (submitting || !allSelected) && { opacity: 0.7 },
             ]}
             onPress={handleSubmitSelection}
-            disabled={submitting}
+            disabled={submitting || !allSelected}
             activeOpacity={0.85}
           >
             <LinearGradient
-              colors={(theme as any)?.buttonGradient || BrandColors.buttonGradient || ['#00C2E8', '#0088B8']}
+              colors={!allSelected ? ['#94A3B8', '#64748B'] : ((theme as any)?.buttonGradient || BrandColors.buttonGradient || ['#00C2E8', '#0088B8'])}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.stickyPayBtn}
@@ -4151,7 +4260,9 @@ export default function OrderTrackingScreen() {
                 <View style={styles.stickyPayBtnContent}>
                   <Ionicons
                     name={
-                      billingSummary.totalPayable === 0
+                      !allSelected
+                        ? 'alert-circle'
+                        : billingSummary.totalPayable === 0
                         ? 'checkmark-circle'
                         : isAllReturned
                           ? 'cash'
@@ -4161,7 +4272,9 @@ export default function OrderTrackingScreen() {
                     color="#fff"
                   />
                   <Text style={styles.stickyPayBtnText}>
-                    {billingSummary.totalPayable === 0
+                    {!allSelected
+                      ? 'Select Keep or Return for all items'
+                      : billingSummary.totalPayable === 0
                       ? 'Complete Return (₹0 Due)'
                       : isAllReturned
                         ? `Pay ₹${billingSummary.totalPayable} to Rider`

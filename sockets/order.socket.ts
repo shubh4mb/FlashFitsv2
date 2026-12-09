@@ -1,8 +1,21 @@
+import * as SecureStore from 'expo-secure-store';
 import { getSocket, initSocket } from '@/config/socket';
 
 let activeOrders: string[] = [];
 
 // ── T&B Order Sockets ──
+
+const ensureUserRoomJoined = async (socket: any) => {
+    try {
+        const userId = await SecureStore.getItemAsync('userId');
+        const cleanUserId = userId ? String(userId).replace(/^["']|["']$/g, '').trim() : '';
+        if (cleanUserId && socket?.connected) {
+            socket.emit('joinUserRoom', cleanUserId);
+        }
+    } catch {
+        // ignore secure store read errors
+    }
+};
 
 export const joinOrderRoom = async (orderId: string) => {
     if (!orderId) return;
@@ -13,6 +26,7 @@ export const joinOrderRoom = async (orderId: string) => {
         return new Promise<void>((resolve) => {
             socket.once('connect', () => {
                 if (!activeOrders.includes(cleanId)) activeOrders.push(cleanId);
+                ensureUserRoomJoined(socket);
                 socket.emit('joinOrderRoom', cleanId);
                 if (orderId !== cleanId) socket.emit('joinOrderRoom', orderId);
                 resolve();
@@ -22,6 +36,7 @@ export const joinOrderRoom = async (orderId: string) => {
     }
 
     if (!activeOrders.includes(cleanId)) activeOrders.push(cleanId);
+    await ensureUserRoomJoined(socket);
     socket.emit('joinOrderRoom', cleanId);
     if (orderId !== cleanId) socket.emit('joinOrderRoom', orderId);
 };
