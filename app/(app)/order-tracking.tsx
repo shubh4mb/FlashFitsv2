@@ -27,12 +27,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGender } from '@/context/GenderContext';
 import { GenderThemes, Typography, BrandColors } from '@/constants/theme';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
-import { getOrderById, finalpaymentInitiate, finalPaymentVerify, confirmCodSelection, reportUnresponsiveRider, confirmClothSelection, updateOrderCoupon, cancelOrder } from '@/api/orders';
+import { getOrderById, finalpaymentInitiate, confirmCodSelection, reportUnresponsiveRider, confirmClothSelection, updateOrderCoupon, cancelOrder } from '@/api/orders';
 import { getMyReviews } from '@/api/reviews';
 import { joinOrderRoom, listenOrderUpdates, removeOrderListeners, leaveOrderRoom } from '@/sockets/order.socket';
 import { getSocket } from '@/config/socket';
 import { calculateFinalBilling } from '@/utils/ItemSelectionCalculation';
-import { openRazorpayCheckout } from '@/utils/razorpayCheckout';
+import { payFinal } from '@/utils/upfrontPayment';
 import { useAlert, useToast } from '@/context/AlertContext';
 import { useAuth } from '@/context/AuthContext';
 import { applyCoupon as applyCouponApi, getAvailableOffers } from '@/api/offers';
@@ -1315,7 +1315,13 @@ export default function OrderTrackingScreen() {
           discountType: o.discountType,
           discountValue: o.discountValue,
           conditions: o.conditions,
-          description: o.description || (o.couponCode ? `Coupon code ${o.couponCode}` : `Applied store promotion from ${o.merchantName || storeName}`),
+          description:
+            o.description ||
+            (o.couponCode
+              ? `Coupon code ${o.couponCode}`
+              : o.scope === 'admin'
+              ? 'Applied FlashFits platform promotion'
+              : `Applied store promotion from ${o.merchantName || storeName}`),
           merchantName: o.merchantName || (o.scope === 'merchant' ? storeName : undefined),
           scope: o.scope,
           freeDelivery: o.freeDelivery,
@@ -1650,10 +1656,7 @@ export default function OrderTrackingScreen() {
       };
 
       try {
-        const paymentData = await openRazorpayCheckout(options);
-
-        // Verify with backend
-        const verifyResult = await finalPaymentVerify(paymentData, internalOrderId);
+        const verifyResult = await payFinal(options, internalOrderId);
 
         if (verifyResult.success) {
           setOrder(prev => prev ? {

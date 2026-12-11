@@ -1,9 +1,8 @@
 import { Address, getAddresses } from '@/api/address';
-import { createRazorpayOrder, initiateCourierOrder, initiateCourierCheckout, verifyCourierOrderPayment, verifyPayment } from '@/api/orders';
+import { createRazorpayOrder, initiateCourierOrder, initiateCourierCheckout, verifyPayment } from '@/api/orders';
 import AddressSelectorModal from '@/components/common/AddressSelectorModal';
 import CouponInput from '@/components/common/CouponInput';
-import { openRazorpayCheckout } from '@/utils/razorpayCheckout';
-import { payUpfront } from '@/utils/upfrontPayment';
+import { payUpfront, payCourier } from '@/utils/upfrontPayment';
 import { GenderThemes } from '@/constants/theme';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { distanceInMeters, useAddress } from '@/context/AddressContext';
@@ -369,13 +368,7 @@ export default function CheckoutScreen() {
           theme: { color: '#0F172A' },
         };
 
-        const paymentData = await openRazorpayCheckout(options);
-
-        const verifyResult = await verifyCourierOrderPayment({
-          razorpay_order_id: paymentData.razorpay_order_id,
-          razorpay_payment_id: paymentData.razorpay_payment_id,
-          razorpay_signature: paymentData.razorpay_signature,
-        });
+        const verifyResult = await payCourier(options, initRes.orderId);
 
         if (verifyResult.success) {
           clearAppliedOffers();

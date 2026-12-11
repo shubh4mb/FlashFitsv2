@@ -22,16 +22,43 @@ export interface RazorpaySuccess {
   razorpay_signature: string;
 }
 
+function parseRazorpayPayload(e: any) {
+  const rawDesc = typeof e?.description === 'string' ? e.description.trim() : '';
+  let parsed: any = null;
+  if (rawDesc.startsWith('{')) {
+    try {
+      parsed = JSON.parse(rawDesc);
+    } catch { /* ignore malformed JSON */ }
+  }
+  const errObj = parsed?.error || e?.error || {};
+  const code = errObj.code ?? e?.code;
+  const reason: string = errObj.reason || '';
+  const desc: string = errObj.description || (!rawDesc.startsWith('{') ? rawDesc : '') || e?.message || '';
+  return { code, reason, desc };
+}
+
+function toFriendlyPaymentMessage(code: any, desc: string): string {
+  const trimmed = desc.trim();
+  if (!trimmed || /^[A-Z0-9_]+$/.test(trimmed)) {
+    if (code === 'NETWORK_ERROR' || trimmed === 'NETWORK_ERROR') {
+      return 'Network issue while processing payment. Please check your connection and try again.';
+    }
+    return 'Payment could not be completed. Please try another payment method or try again.';
+  }
+  return trimmed;
+}
+
 /** The SDK rejects with { code, description, ... }; screens already test for { code: 'PAYMENT_CANCELLED' }. */
 export function normalizePaymentError(e: any) {
-  const desc: string = e?.description || e?.error?.description || e?.message || '';
-  const reason: string = e?.error?.reason || '';
+  const { code, reason, desc } = parseRazorpayPayload(e);
   // Android PAYMENT_CANCELED = 2; iOS and some UPI apps only say so in the text.
-  if (e?.code === 2 || reason === 'payment_cancelled' || /cancel/i.test(desc)) {
+  if (e?.code === 2 || code === 2 || reason === 'payment_cancelled' || /cancel/i.test(desc)) {
     return { code: 'PAYMENT_CANCELLED', message: 'Payment cancelled.' };
   }
-  const err: any = new Error(desc || 'Payment failed. Please try again.');
-  err.code = e?.code;
+  const friendly = toFriendlyPaymentMessage(code, desc);
+  const err: any = new Error(friendly);
+  err.code = code;
+  err.description = friendly;
   err.razorpay = e;
   return err;
 }
