@@ -10,11 +10,11 @@ import {
 } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 import { useAddress, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
-import { useGender } from '@/context/GenderContext';
 import { getRecentlyViewed, Product } from '@/utils/recentlyViewed';
 import ProductCard from '@/components/common/ProductCard';
 import Loader from '@/components/common/Loader';
@@ -27,9 +27,10 @@ const CARD_WIDTH = (SCREEN_WIDTH - (HORIZONTAL_PADDING * 2) - CARD_GAP) / 2;
 export default function RecentlyViewedScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { selectedGender } = useGender();
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { userLocation, selectedAddress } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const accentColor = tokens.cta.primary;
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,7 +99,7 @@ export default function RecentlyViewedScreen() {
         />
       </View>
     ),
-    [router]
+    [router, styles]
   );
 
   return (
@@ -113,7 +114,7 @@ export default function RecentlyViewedScreen() {
           left: 0,
           right: 0,
           height: insets.top,
-          backgroundColor: '#FFFFFF',
+          backgroundColor: tokens.surface,
           zIndex: 100,
         }}
       />
@@ -128,7 +129,7 @@ export default function RecentlyViewedScreen() {
           style={styles.headerBtn}
           activeOpacity={0.7}
         >
-          <Ionicons name="chevron-back" size={24} color="#0F172A" />
+          <Icon name="back" size={24} color={tokens.text.primary} />
         </TouchableOpacity>
 
         <View style={styles.headerTitleWrap}>
@@ -145,7 +146,7 @@ export default function RecentlyViewedScreen() {
           style={styles.headerBtn}
           activeOpacity={0.7}
         >
-          <Ionicons name="search" size={22} color="#0F172A" />
+          <Icon name="search" size={22} color={tokens.text.primary} />
         </TouchableOpacity>
       </View>
 
@@ -157,15 +158,15 @@ export default function RecentlyViewedScreen() {
         </View>
       ) : products.length === 0 ? (
         <View style={styles.centerContainer}>
-          <View style={[styles.emptyIconCircle, { backgroundColor: '#F1F5F9' }]}>
-            <Ionicons name="time-outline" size={52} color="#64748B" />
+          <View style={[styles.emptyIconCircle, { backgroundColor: tokens.surfaceAlt }]}>
+            <Icon name="clock" size={52} color={tokens.text.muted} />
           </View>
           <Text style={styles.emptyTitle}>No Recently Viewed Items</Text>
           <Text style={styles.emptySubtitle}>
             Outfits and items you explore will automatically appear here so you can pick up where you left off.
           </Text>
           <TouchableOpacity
-            style={[styles.exploreBtn, { backgroundColor: theme.primary || BrandColors.matteBlack }]}
+            style={[styles.exploreBtn, { backgroundColor: accentColor }]}
             activeOpacity={0.85}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -173,7 +174,7 @@ export default function RecentlyViewedScreen() {
             }}
           >
             <Text style={styles.exploreBtnText}>Explore Fits</Text>
-            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
+            <Icon name="arrow" size={18} color={tokens.cta.onPrimary} style={{ marginLeft: 6 }} />
           </TouchableOpacity>
         </View>
       ) : (
@@ -194,8 +195,8 @@ export default function RecentlyViewedScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={theme.primary}
-              colors={[theme.primary]}
+              tintColor={accentColor}
+              colors={[accentColor]}
             />
           }
         />
@@ -204,107 +205,108 @@ export default function RecentlyViewedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: HORIZONTAL_PADDING,
-    paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
-  },
-  headerBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 20,
-  },
-  headerTitleWrap: {
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-    marginTop: 1,
-  },
-  listContent: {
-    paddingHorizontal: HORIZONTAL_PADDING,
-    paddingTop: 16,
-  },
-  columnWrapper: {
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  cardContainer: {
-    width: CARD_WIDTH,
-  },
-  centerContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-  },
-  loadingText: {
-    marginTop: 14,
-    fontSize: 14,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  emptyIconCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.regular,
-    textAlign: 'center',
-    lineHeight: 21,
-    marginBottom: 28,
-  },
-  exploreBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 28,
-    borderRadius: 25,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  exploreBtnText: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: t.bg,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: HORIZONTAL_PADDING,
+      paddingBottom: 12,
+      backgroundColor: t.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.border,
+    },
+    headerBtn: {
+      width: 40,
+      height: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 20,
+    },
+    headerTitleWrap: {
+      alignItems: 'center',
+    },
+    headerTitle: {
+      fontSize: 18,
+      fontFamily: Typography.fontFamily.bold,
+      fontWeight: '700',
+      color: t.text.primary,
+    },
+    headerSubtitle: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.muted,
+      marginTop: 1,
+    },
+    listContent: {
+      paddingHorizontal: HORIZONTAL_PADDING,
+      paddingTop: 16,
+    },
+    columnWrapper: {
+      justifyContent: 'space-between',
+      marginBottom: 16,
+    },
+    cardContainer: {
+      width: CARD_WIDTH,
+    },
+    centerContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 32,
+    },
+    loadingText: {
+      marginTop: 14,
+      fontSize: 14,
+      color: t.text.muted,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    emptyIconCircle: {
+      width: 96,
+      height: 96,
+      borderRadius: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 20,
+    },
+    emptyTitle: {
+      fontSize: 20,
+      fontFamily: Typography.fontFamily.bold,
+      fontWeight: '700',
+      color: t.text.primary,
+      marginBottom: 8,
+      textAlign: 'center',
+    },
+    emptySubtitle: {
+      fontSize: 14,
+      color: t.text.muted,
+      fontFamily: Typography.fontFamily.regular,
+      textAlign: 'center',
+      lineHeight: 21,
+      marginBottom: 28,
+    },
+    exploreBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      paddingHorizontal: 28,
+      borderRadius: 25,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    exploreBtnText: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      fontWeight: '700',
+      color: t.cta.onPrimary,
+    },
+  });

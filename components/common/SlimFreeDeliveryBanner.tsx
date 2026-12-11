@@ -11,10 +11,12 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Typography } from '@/constants/theme';
+import Icon from '@/components/common/Icon';
+import { BaubleIcon } from '@/components/seasonal/SeasonalArt';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { fetchPromotions, PromoAnnouncement } from '@/api/promotions';
 import { useOffers } from '@/context/OffersContext';
 import { useAuth } from '@/context/AuthContext';
@@ -72,6 +74,8 @@ export default function SlimFreeDeliveryBanner({
   const { width: windowWidth } = useWindowDimensions();
   const { isAuthenticated } = useAuth();
   const { offers } = useOffers();
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [promotions, setPromotions] = useState<PromoAnnouncement[]>(DEFAULT_PROMOTIONS);
   const [selectedPromo, setSelectedPromo] = useState<PromoAnnouncement>(DEFAULT_PROMOTIONS[0]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -178,16 +182,18 @@ export default function SlimFreeDeliveryBanner({
     }
   };
 
-  // Badge gradient colors depending on promo badge/type
+  // Badge gradient colors depending on promo badge/type & active theme
   const getBadgeColors = (badge: string): readonly [string, string] => {
     const upper = (badge || '').toUpperCase();
     if (upper.includes('REFER') || upper.includes('GIFT') || upper.includes('COUPON')) {
-      return ['#FBBF24', '#F59E0B'] as const; // Warm Gold
+      return [tokens.deco.gold, tokens.status.warn] as const;
     }
     if (upper.includes('SALE') || upper.includes('OFF') || upper.includes('DISCOUNT')) {
-      return ['#F43F5E', '#E11D48'] as const; // Rose/Red
+      return isSeasonal
+        ? [tokens.accent.primary, tokens.deco.berry] as const
+        : [tokens.deco.berry, tokens.accent.primary] as const;
     }
-    return ['#00F5FF', '#00C2E8'] as const; // Signature Cyan
+    return [tokens.brand.electric, tokens.brand.primary] as const;
   };
 
   const breakoutStyle = breakoutPadding
@@ -214,10 +220,11 @@ export default function SlimFreeDeliveryBanner({
             end={{ x: 1, y: 1 }}
             style={styles.badgeGradient}
           >
-            <Ionicons
+            <Icon
               name={promo.icon === 'gift' ? 'gift' : 'flash'}
+              variant="filled"
               size={11}
-              color="#05131E"
+              color={tokens.text.matte}
             />
             <Text style={styles.badgeText}>{promo.badge}</Text>
           </LinearGradient>
@@ -233,11 +240,17 @@ export default function SlimFreeDeliveryBanner({
 
         {/* Action arrow chip */}
         <View style={styles.actionArrowCircle}>
-          <Ionicons name="chevron-forward" size={10} color="#00F5FF" />
+          <Icon name="fwd" size={10} color={tokens.strip.spark} />
         </View>
 
-        {/* Separator Diamond */}
-        <Text style={styles.separatorDiamond}>✦</Text>
+        {/* Separator */}
+        {isSeasonal ? (
+          <View style={styles.separatorBauble}>
+            <BaubleIcon size={13} />
+          </View>
+        ) : (
+          <Text style={styles.separatorDiamond}>✦</Text>
+        )}
       </TouchableOpacity>
     );
   };
@@ -245,21 +258,21 @@ export default function SlimFreeDeliveryBanner({
   return (
     <View style={[styles.container, breakoutStyle, style]}>
       <LinearGradient
-        colors={['#07121D', '#0D1E30', '#07121D']}
+        colors={[tokens.strip.bg, tokens.strip.bg]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={styles.gradientContainer}
       >
         {/* Left & Right Soft Edge Fades */}
         <LinearGradient
-          colors={['#07121D', 'transparent']}
+          colors={[tokens.strip.bg, 'transparent']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.fadeLeft}
           pointerEvents="none"
         />
         <LinearGradient
-          colors={['transparent', '#07121D']}
+          colors={['transparent', tokens.strip.bg]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.fadeRight}
@@ -308,10 +321,11 @@ export default function SlimFreeDeliveryBanner({
                 colors={getBadgeColors(selectedPromo.badge)}
                 style={styles.modalIconGradient}
               >
-                <Ionicons
+                <Icon
                   name={selectedPromo.icon === 'gift' ? 'gift' : 'flash'}
+                  variant="filled"
                   size={28}
-                  color="#05131E"
+                  color={tokens.text.matte}
                 />
               </LinearGradient>
             </View>
@@ -329,21 +343,21 @@ export default function SlimFreeDeliveryBanner({
 
             <View style={styles.modalHighlights}>
               <View style={styles.highlightRow}>
-                <Ionicons name="checkmark-circle" size={18} color="#10B981" />
+                <Icon name="check" variant="filled" size={18} color={tokens.status.ok} />
                 <Text style={styles.highlightRowText}>
-                  <Text style={{ fontWeight: '700', color: '#0F172A' }}>Zero Code Needed:</Text> Automatically applied at checkout
+                  <Text style={styles.highlightBold}>Zero Code Needed:</Text> Automatically applied at checkout
                 </Text>
               </View>
               <View style={styles.highlightRow}>
-                <Ionicons name="checkmark-circle" size={18} color="#10B981" />
+                <Icon name="check" variant="filled" size={18} color={tokens.status.ok} />
                 <Text style={styles.highlightRowText}>
-                  <Text style={{ fontWeight: '700', color: '#0F172A' }}>Doorstep Try & Buy:</Text> Try outfits at home with 30-minute doorstep trial
+                  <Text style={styles.highlightBold}>Doorstep Try & Buy:</Text> Try outfits at home with 30-minute doorstep trial
                 </Text>
               </View>
               <View style={styles.highlightRow}>
-                <Ionicons name="gift-outline" size={18} color="#0284C7" />
+                <Icon name="gift" variant="outline" size={18} color={tokens.brand.dark} />
                 <Text style={styles.highlightRowText}>
-                  <Text style={{ fontWeight: '700', color: '#0F172A' }}>Want more?</Text> Refer friends to earn +1 free delivery coupon each!
+                  <Text style={styles.highlightBold}>Want more?</Text> Refer friends to earn +1 free delivery coupon each!
                 </Text>
               </View>
             </View>
@@ -359,10 +373,10 @@ export default function SlimFreeDeliveryBanner({
                 }}
               >
                 <LinearGradient
-                  colors={['#00C2E8', '#0088B8']}
+                  colors={[tokens.cta.primary, tokens.cta.secondary]}
                   style={styles.modalReferBtnGradient}
                 >
-                  <Ionicons name="gift-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Icon name="gift" variant="outline" size={16} color={tokens.cta.onPrimary} style={{ marginRight: 6 }} />
                   <Text style={styles.modalReferBtnText}>Refer & Earn More</Text>
                 </LinearGradient>
               </TouchableOpacity>
@@ -382,7 +396,7 @@ export default function SlimFreeDeliveryBanner({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     width: '100%',
     alignSelf: 'stretch',
@@ -393,11 +407,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderLeftWidth: 0,
     borderRightWidth: 0,
-    borderColor: 'rgba(0, 245, 255, 0.22)',
-    backgroundColor: '#07121D',
+    borderColor: t.border,
+    backgroundColor: t.strip.bg,
     ...Platform.select({
       ios: {
-        shadowColor: '#00C2E8',
+        shadowColor: t.brand.primary,
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.12,
         shadowRadius: 4,
@@ -444,20 +458,20 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 9.5,
     fontWeight: '900',
-    color: '#05131E',
+    color: t.text.matte,
     letterSpacing: 0.3,
   },
   mainText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#F1F5F9',
+    color: t.strip.ink,
     letterSpacing: -0.1,
     marginRight: 6,
   },
   subText: {
     fontSize: 11,
     fontWeight: '500',
-    color: '#94A3B8',
+    color: t.strip.muted,
     letterSpacing: -0.1,
     marginRight: 6,
   },
@@ -465,17 +479,20 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: 'rgba(0, 245, 255, 0.14)',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 0.8,
-    borderColor: 'rgba(0, 245, 255, 0.35)',
+    borderColor: t.strip.spark,
     marginRight: 10,
   },
   separatorDiamond: {
     fontSize: 10,
-    color: '#00F5FF',
-    opacity: 0.5,
+    color: t.strip.spark,
+    opacity: 0.7,
+    marginRight: 12,
+  },
+  separatorBauble: {
     marginRight: 12,
   },
   fadeLeft: {
@@ -498,20 +515,20 @@ const styles = StyleSheet.create({
   /* Modal */
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    backgroundColor: t.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
   modalCard: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 24,
     padding: 24,
     alignItems: 'center',
     ...Platform.select({
       ios: {
-        shadowColor: '#000',
+        shadowColor: t.text.matte,
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.2,
         shadowRadius: 20,
@@ -537,27 +554,27 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontFamily: Typography.fontFamily.extraBold,
-    color: '#0F172A',
+    color: t.text.primary,
     textAlign: 'center',
     marginBottom: 8,
   },
   modalSubtitle: {
     fontSize: 13,
     fontFamily: Typography.fontFamily.regular,
-    color: '#475569',
+    color: t.text.secondary,
     textAlign: 'center',
     lineHeight: 19,
     marginBottom: 20,
   },
   modalHighlights: {
     width: '100%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.bg,
     borderRadius: 16,
     padding: 14,
     gap: 10,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   highlightRow: {
     flexDirection: 'row',
@@ -568,8 +585,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontFamily: Typography.fontFamily.regular,
-    color: '#334155',
+    color: t.text.secondary,
     lineHeight: 16,
+  },
+  highlightBold: {
+    fontWeight: '700',
+    color: t.text.primary,
   },
   modalButtonsRow: {
     width: '100%',
@@ -589,7 +610,7 @@ const styles = StyleSheet.create({
   modalReferBtnText: {
     fontSize: 13,
     fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
   },
   modalDismissBtn: {
     width: '100%',
@@ -600,6 +621,6 @@ const styles = StyleSheet.create({
   modalDismissText: {
     fontSize: 13,
     fontFamily: Typography.fontFamily.semiBold,
-    color: '#64748B',
+    color: t.text.muted,
   },
 });

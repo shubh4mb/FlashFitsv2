@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useOffers } from '../../context/OffersContext';
 import { useCart } from '../../context/CartContext';
 import { useCourierCart } from '../../context/CourierCartContext';
 import CouponOffersModal, { OfferItem } from '../modals/CouponOffersModal';
-import { Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
+import { GiftIcon } from '@/components/seasonal/SeasonalArt';
 
 interface CouponInputProps {
   cartContext: any;
@@ -23,11 +26,14 @@ interface CouponInputProps {
  */
 export default function CouponInput({
   cartContext,
-  themeColor = '#0F172A',
+  themeColor,
   orderType = 'try_and_buy',
   appliedOffersData,
   onOffersUpdated,
 }: CouponInputProps) {
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const effectiveThemeColor = themeColor || tokens.cta.primary;
   const { refreshCart, applyOffer, removeOffer } = useCart();
   const { refreshCart: refreshCourierCart, applyOfferCourier, removeOfferCourier } = useCourierCart();
 
@@ -116,7 +122,6 @@ export default function CouponInput({
       ) {
         return false;
       }
-      // Hide redundant unapplied auto/first-time free-delivery offers when one is already active
       const isPureAutoFreeDel =
         !isManualCouponOffer(o) &&
         Boolean(o.freeDelivery || o.type === 'FREE_DELIVERY') &&
@@ -272,7 +277,7 @@ export default function CouponInput({
         <View style={styles.appliedCard}>
           <View style={styles.appliedHeader}>
             <View style={styles.appliedHeaderLeft}>
-              <MaterialCommunityIcons name="tag-check" size={18} color="#047857" />
+              <MaterialCommunityIcons name="tag-check" size={18} color={tokens.status.ok} />
               <Text style={styles.appliedHeaderTitle} numberOfLines={1}>Applied Discounts</Text>
             </View>
             {totalSavings > 0 ? (
@@ -294,7 +299,7 @@ export default function CouponInput({
                 <View style={styles.appliedItemLeft}>
                   <View style={styles.appliedMetaRow}>
                     <View style={[styles.typeBadge, styles.couponTypeBadge]}>
-                      <Ionicons name="ticket-outline" size={10} color="#6D28D9" />
+                      <Icon name="ticket-outline" size={10} color={tokens.accent.primary} />
                       <Text style={styles.couponTypeBadgeText}>COUPON</Text>
                     </View>
                   </View>
@@ -354,14 +359,18 @@ export default function CouponInput({
                 : isFreeDelItem
                 ? 'bicycle-outline'
                 : 'pricetag-outline';
-              const badgeIconColor = isCouponItem ? '#6D28D9' : isFreeDelItem ? '#047857' : '#B45309';
+              const badgeIconColor = isCouponItem
+                ? tokens.accent.primary
+                : isFreeDelItem
+                ? tokens.status.ok
+                : tokens.status.warn;
 
               return (
                 <View key={id} style={styles.appliedItemRow}>
                   <View style={styles.appliedItemLeft}>
                     <View style={styles.appliedMetaRow}>
                       <View style={[styles.typeBadge, badgeStyle]}>
-                        <Ionicons name={badgeIconName} size={10} color={badgeIconColor} />
+                        <Icon name={badgeIconName} size={10} color={badgeIconColor} />
                         <Text style={badgeTextStyle}>
                           {isCouponItem ? 'COUPON' : isFreeDelItem ? 'FREE DELIVERY' : 'STORE OFFER'}
                         </Text>
@@ -385,7 +394,7 @@ export default function CouponInput({
                   </View>
                   {isAutoPlatformFreeDel ? (
                     <View style={styles.activeAutoBadge}>
-                      <Ionicons name="checkmark-circle" size={13} color="#047857" />
+                      <Icon name="checkmark-circle" size={13} color={tokens.status.ok} />
                       <Text style={styles.activeAutoBadgeText}>Active</Text>
                     </View>
                   ) : (
@@ -415,7 +424,7 @@ export default function CouponInput({
                   <View style={styles.appliedItemLeft}>
                     <View style={styles.appliedMetaRow}>
                       <View style={[styles.typeBadge, styles.freeDelTypeBadge]}>
-                        <Ionicons name="bicycle-outline" size={10} color="#047857" />
+                        <Icon name="bicycle-outline" size={10} color={tokens.status.ok} />
                         <Text style={styles.freeDelTypeBadgeText}>FREE DELIVERY</Text>
                       </View>
                       <Text style={styles.autoAppliedTag}>Auto-applied</Text>
@@ -428,7 +437,7 @@ export default function CouponInput({
                     </Text>
                   </View>
                   <View style={styles.activeAutoBadge}>
-                    <Ionicons name="checkmark-circle" size={13} color="#047857" />
+                    <Icon name="checkmark-circle" size={13} color={tokens.status.ok} />
                     <Text style={styles.activeAutoBadgeText}>Active</Text>
                   </View>
                 </View>
@@ -444,10 +453,10 @@ export default function CouponInput({
             accessibilityRole="button"
             accessibilityLabel="View or change coupons and offers"
           >
-            <Text style={[styles.changeOffersText, { color: themeColor }]}>
+            <Text style={[styles.changeOffersText, { color: effectiveThemeColor }]}>
               View or change coupons & offers
             </Text>
-            <Ionicons name="chevron-forward" size={14} color={themeColor} />
+            <Icon name="chevron-forward" size={14} color={effectiveThemeColor} />
           </TouchableOpacity>
         </View>
       ) : (
@@ -455,7 +464,7 @@ export default function CouponInput({
         <View style={styles.unappliedSection}>
           {/* Header */}
           <View style={styles.header}>
-            <Ionicons name="pricetags" size={16} color={themeColor} />
+            <Icon name="pricetags" size={16} color={effectiveThemeColor} />
             <Text style={styles.headerTitle}>Coupons & Offers</Text>
           </View>
 
@@ -463,7 +472,7 @@ export default function CouponInput({
           {ineligibleCouponReason && activeCouponCode && (
             <View style={styles.ineligibleBanner}>
               <View style={styles.ineligibleLeft}>
-                <Ionicons name="alert-circle-outline" size={16} color="#D97706" />
+                <Icon name="alert" size={16} color={tokens.status.warn} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.ineligibleTitle}>Coupon {activeCouponCode} not active</Text>
                   <Text style={styles.ineligibleReason}>{ineligibleCouponReason}</Text>
@@ -485,11 +494,11 @@ export default function CouponInput({
           {/* Sleek Input Bar */}
           <View style={styles.inputRow}>
             <View style={styles.inputWrapper}>
-              <Ionicons name="ticket-outline" size={16} color="#64748B" />
+              <Icon name="ticket-outline" size={16} color={tokens.text.muted} />
               <TextInput
                 style={styles.input}
                 placeholder="Enter coupon code"
-                placeholderTextColor="#64748B"
+                placeholderTextColor={tokens.text.muted}
                 value={inputCode}
                 onChangeText={(text) => setInputCode(text.toUpperCase())}
                 autoCapitalize="characters"
@@ -501,7 +510,7 @@ export default function CouponInput({
             <TouchableOpacity
               style={[
                 styles.applyBtn,
-                { backgroundColor: inputCode.trim() ? themeColor : '#E2E8F0' },
+                { backgroundColor: inputCode.trim() ? effectiveThemeColor : tokens.border },
               ]}
               onPress={() => handleApplyCode()}
               disabled={!inputCode.trim() || couponLoading || localLoading}
@@ -510,12 +519,12 @@ export default function CouponInput({
               accessibilityState={{ disabled: !inputCode.trim() || couponLoading || localLoading }}
             >
               {couponLoading || localLoading ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={tokens.text.inverse} />
               ) : (
                 <Text
                   style={[
                     styles.applyText,
-                    { color: inputCode.trim() ? '#fff' : '#475569' },
+                    { color: inputCode.trim() ? tokens.text.inverse : tokens.text.secondary },
                   ]}
                 >
                   Apply
@@ -527,7 +536,7 @@ export default function CouponInput({
           {/* Error Row */}
           {couponError && (
             <View style={styles.errorRow} accessibilityLiveRegion="polite">
-              <Ionicons name="alert-circle" size={14} color="#DC2626" />
+              <Icon name="alert" variant="filled" size={14} color={tokens.status.err} />
               <Text style={styles.errorText}>{couponError}</Text>
             </View>
           )}
@@ -544,8 +553,12 @@ export default function CouponInput({
             accessibilityLabel={`View available offers and coupons. ${combinedOffers.length > 0 ? `${combinedOffers.length} offers available` : ''}`}
           >
             <View style={styles.triggerLeft}>
-              <View style={[styles.triggerIconCircle, { backgroundColor: themeColor + '12' }]}>
-                <MaterialCommunityIcons name="ticket-percent" size={18} color={themeColor} />
+              <View style={[styles.triggerIconCircle, { backgroundColor: effectiveThemeColor + '15' }]}>
+                {isSeasonal ? (
+                  <GiftIcon size={17} color={effectiveThemeColor} />
+                ) : (
+                  <MaterialCommunityIcons name="ticket-percent" size={18} color={effectiveThemeColor} />
+                )}
               </View>
               <View>
                 <Text style={styles.triggerTitle}>View Available Offers & Coupons</Text>
@@ -557,7 +570,7 @@ export default function CouponInput({
               </View>
             </View>
             <View style={styles.triggerArrowCircle}>
-              <Ionicons name="chevron-forward" size={16} color="#64748B" />
+              <Icon name="fwd" size={16} color={tokens.text.muted} />
             </View>
           </TouchableOpacity>
         </View>
@@ -578,7 +591,7 @@ export default function CouponInput({
         }}
         onRemoveOffer={handleRemoveOfferItem}
         onRemoveCoupon={handleRemoveCouponCode}
-        themeColor={themeColor}
+        themeColor={effectiveThemeColor}
         orderType={orderType}
         cartTotal={cartContext?.subtotal || 0}
       />
@@ -586,329 +599,330 @@ export default function CouponInput({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    marginBottom: 16,
-  },
-  unappliedSection: {},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 10,
-  },
-  headerTitle: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  inputRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  inputWrapper: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 12,
-    height: 42,
-  },
-  input: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    letterSpacing: 0.5,
-  },
-  applyBtn: {
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    height: 42,
-  },
-  applyText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  errorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 6,
-  },
-  errorText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#EF4444',
-  },
-  viewOffersTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 10,
-    marginTop: 10,
-  },
-  triggerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  triggerIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  triggerTitle: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  triggerSub: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-    marginTop: 1,
-  },
-  triggerArrowCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  // Applied State Styles
-  appliedCard: {
-    backgroundColor: '#ECFDF5',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    padding: 12,
-  },
-  appliedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#D1FAE5',
-    marginBottom: 10,
-  },
-  appliedHeaderLeft: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  appliedHeaderTitle: {
-    fontSize: 13.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#065F46',
-  },
-  savingsBadge: {
-    flexShrink: 0,
-    backgroundColor: '#047857',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  savingsBadgeText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-  },
-  appliedListContainer: {
-    gap: 8,
-  },
-  appliedItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  appliedItemLeft: {
-    flex: 1,
-    minWidth: 0,
-    gap: 3,
-  },
-  appliedMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 1,
-  },
-  typeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 5,
-    borderWidth: 1,
-  },
-  autoAppliedTag: {
-    fontSize: 10.5,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#64748B',
-  },
-  couponTypeBadge: {
-    backgroundColor: '#EDE9FE',
-    borderColor: '#DDD6FE',
-  },
-  couponTypeBadgeText: {
-    fontSize: 9.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#6D28D9',
-    letterSpacing: 0.4,
-  },
-  offerTypeBadge: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
-  },
-  offerTypeBadgeText: {
-    fontSize: 9.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#B45309',
-    letterSpacing: 0.4,
-  },
-  freeDelTypeBadge: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
-  },
-  freeDelTypeBadgeText: {
-    fontSize: 9.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#047857',
-    letterSpacing: 0.4,
-  },
-  activeAutoBadge: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  activeAutoBadgeText: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#047857',
-  },
-  appliedCodeText: {
-    fontSize: 13.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    letterSpacing: 0.5,
-  },
-  appliedTitleText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  appliedDiscountSub: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#047857',
-  },
-  inlineRemoveBtn: {
-    flexShrink: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-  },
-  inlineRemoveText: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#DC2626',
-  },
-  changeOffersBtn: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#D1FAE5',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  changeOffersText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  ineligibleBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFBEB',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    padding: 10,
-    marginBottom: 10,
-    gap: 8,
-  },
-  ineligibleLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  ineligibleTitle: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#92400E',
-  },
-  ineligibleReason: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#B45309',
-    marginTop: 1,
-  },
-  ineligibleRemoveBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: '#FEF3C7',
-  },
-  ineligibleRemoveText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#92400E',
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      backgroundColor: t.surface,
+      borderRadius: 20,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: t.border,
+      marginBottom: 16,
+    },
+    unappliedSection: {},
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 10,
+    },
+    headerTitle: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    inputRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    inputWrapper: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.border,
+      paddingHorizontal: 12,
+      height: 42,
+    },
+    input: {
+      flex: 1,
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      letterSpacing: 0.5,
+    },
+    applyBtn: {
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: 42,
+    },
+    applyText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    errorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginTop: 6,
+    },
+    errorText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.status.err,
+    },
+    viewOffersTrigger: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.border,
+      padding: 10,
+      marginTop: 10,
+    },
+    triggerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+    },
+    triggerIconCircle: {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    triggerTitle: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    triggerSub: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.muted,
+      marginTop: 1,
+    },
+    triggerArrowCircle: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: t.surface,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    // Applied State Styles
+    appliedCard: {
+      backgroundColor: t.status.okSoft,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: t.status.ok,
+      padding: 12,
+    },
+    appliedHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      paddingBottom: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+      marginBottom: 10,
+    },
+    appliedHeaderLeft: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    appliedHeaderTitle: {
+      fontSize: 13.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.ok,
+    },
+    savingsBadge: {
+      flexShrink: 0,
+      backgroundColor: t.status.ok,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    savingsBadgeText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.inverse,
+    },
+    appliedListContainer: {
+      gap: 8,
+    },
+    appliedItemRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      backgroundColor: t.surface,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    appliedItemLeft: {
+      flex: 1,
+      minWidth: 0,
+      gap: 3,
+    },
+    appliedMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginBottom: 1,
+    },
+    typeBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 5,
+      borderWidth: 1,
+    },
+    autoAppliedTag: {
+      fontSize: 10.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.muted,
+    },
+    couponTypeBadge: {
+      backgroundColor: t.accent.soft,
+      borderColor: t.accent.primary,
+    },
+    couponTypeBadgeText: {
+      fontSize: 9.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.accent.primary,
+      letterSpacing: 0.4,
+    },
+    offerTypeBadge: {
+      backgroundColor: t.status.warnSoft,
+      borderColor: t.status.warn,
+    },
+    offerTypeBadgeText: {
+      fontSize: 9.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.warn,
+      letterSpacing: 0.4,
+    },
+    freeDelTypeBadge: {
+      backgroundColor: t.status.okSoft,
+      borderColor: t.status.ok,
+    },
+    freeDelTypeBadgeText: {
+      fontSize: 9.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.ok,
+      letterSpacing: 0.4,
+    },
+    activeAutoBadge: {
+      flexShrink: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+      backgroundColor: t.status.okSoft,
+      borderWidth: 1,
+      borderColor: t.status.ok,
+    },
+    activeAutoBadgeText: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.ok,
+    },
+    appliedCodeText: {
+      fontSize: 13.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      letterSpacing: 0.5,
+    },
+    appliedTitleText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    appliedDiscountSub: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.status.ok,
+    },
+    inlineRemoveBtn: {
+      flexShrink: 0,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 8,
+      backgroundColor: t.status.errSoft,
+      borderWidth: 1,
+      borderColor: t.status.err,
+    },
+    inlineRemoveText: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.err,
+    },
+    changeOffersBtn: {
+      marginTop: 10,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    changeOffersText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    ineligibleBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: t.status.warnSoft,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.status.warn,
+      padding: 10,
+      marginBottom: 10,
+      gap: 8,
+    },
+    ineligibleLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flex: 1,
+    },
+    ineligibleTitle: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.warn,
+    },
+    ineligibleReason: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.status.warn,
+      marginTop: 1,
+    },
+    ineligibleRemoveBtn: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+      backgroundColor: t.surface,
+    },
+    ineligibleRemoveText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.warn,
+    },
+  });

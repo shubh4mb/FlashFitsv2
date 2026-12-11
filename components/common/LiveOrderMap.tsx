@@ -11,9 +11,12 @@ import {
   StatusBar,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getBackendBaseUrl } from '@/config/env';
 import { listenRiderLocation, removeRiderLocationListener } from '@/sockets/order.socket';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 
 interface LiveOrderMapProps {
   orderId?: string;
@@ -46,6 +49,8 @@ export default function LiveOrderMap({
   onTouchStart,
   onTouchEnd,
 }: LiveOrderMapProps) {
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const webviewRef = useRef<WebView>(null);
   const fullScreenWebviewRef = useRef<WebView>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -137,18 +142,18 @@ export default function LiveOrderMap({
     switch (deliveryRiderStatus) {
       case 'assigned':
       case 'en_route_pickup':
-        return { text: 'Rider heading to store', color: '#f59e0b', icon: 'bike-fast' };
+        return { text: 'Rider heading to store', color: tokens.status.warn, icon: 'bike-fast' };
       case 'at_pickup':
-        return { text: 'Rider picking up items', color: '#f59e0b', icon: 'storefront' };
+        return { text: 'Rider picking up items', color: tokens.status.warn, icon: 'storefront' };
       case 'picked_up':
       case 'en_route_delivery':
-        return { text: 'Rider on the way to you', color: '#10b981', icon: 'moped' };
+        return { text: 'Rider on the way to you', color: tokens.status.okBright, icon: 'moped' };
       case 'at_delivery':
-        return { text: 'Rider at your location!', color: '#3b82f6', icon: 'home-variant' };
+        return { text: 'Rider at your location!', color: tokens.brand.dark, icon: 'home-variant' };
       default:
-        return { text: 'Live Delivery Tracking', color: '#6366f1', icon: 'map-marker-path' };
+        return { text: 'Live Delivery Tracking', color: tokens.accent.primary, icon: 'map-marker-path' };
     }
-  }, [deliveryRiderStatus]);
+  }, [deliveryRiderStatus, tokens]);
 
   // Leaflet HTML with smooth touch, high-performance gestures, and Carto Basemaps
   const backendBaseUrl = getBackendBaseUrl();
@@ -432,7 +437,7 @@ export default function LiveOrderMap({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {estimatedMinutes ? (
             <View style={styles.etaBadge}>
-              <Ionicons name="flash" size={12} color="#f59e0b" />
+              <Icon name="flash" variant="filled" size={12} color={tokens.status.warn} />
               <Text style={styles.etaText}>~{estimatedMinutes}m</Text>
             </View>
           ) : null}
@@ -443,7 +448,7 @@ export default function LiveOrderMap({
             onPress={() => setIsFullScreen(true)}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons name="fullscreen" size={18} color="#475569" />
+            <MaterialCommunityIcons name="fullscreen" size={18} color={tokens.text.secondary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -483,7 +488,7 @@ export default function LiveOrderMap({
 
         {!mapReady && (
           <View style={styles.loaderOverlay}>
-            <ActivityIndicator size="small" color="#2563eb" />
+            <ActivityIndicator size="small" color={tokens.cta.primary} />
             <Text style={styles.loaderText}>Loading live map...</Text>
           </View>
         )}
@@ -491,16 +496,16 @@ export default function LiveOrderMap({
         {/* Floating Controls: Zoom In, Zoom Out, Recenter & Fit Route */}
         <View style={styles.mapControls}>
           <TouchableOpacity style={styles.controlBtn} onPress={() => handleZoomIn(false)} activeOpacity={0.8}>
-            <Ionicons name="add" size={18} color="#0f172a" />
+            <Icon name="plus" size={18} color={tokens.text.primary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.controlBtn} onPress={() => handleZoomOut(false)} activeOpacity={0.8}>
-            <Ionicons name="remove" size={18} color="#0f172a" />
+            <Icon name="minus" size={18} color={tokens.text.primary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.controlBtn} onPress={() => handleRecenter(false)} activeOpacity={0.8}>
-            <MaterialCommunityIcons name="crosshairs-gps" size={18} color="#0f172a" />
+            <MaterialCommunityIcons name="crosshairs-gps" size={18} color={tokens.text.primary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.controlBtn} onPress={() => handleFitBounds(false)} activeOpacity={0.8}>
-            <MaterialCommunityIcons name="arrow-expand-all" size={18} color="#0f172a" />
+            <MaterialCommunityIcons name="arrow-expand-all" size={18} color={tokens.text.primary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -508,15 +513,15 @@ export default function LiveOrderMap({
       {/* Bottom Footer Info */}
       <View style={styles.footerRow}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#f59e0b' }]} />
+          <View style={[styles.legendDot, { backgroundColor: tokens.status.warn }]} />
           <Text style={styles.legendText}>Store</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#10b981' }]} />
+          <View style={[styles.legendDot, { backgroundColor: tokens.status.okBright }]} />
           <Text style={styles.legendText}>{riderName}</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#3b82f6' }]} />
+          <View style={[styles.legendDot, { backgroundColor: tokens.brand.dark }]} />
           <Text style={styles.legendText}>You</Text>
         </View>
       </View>
@@ -537,7 +542,7 @@ export default function LiveOrderMap({
               onPress={() => setIsFullScreen(false)}
               activeOpacity={0.7}
             >
-              <Ionicons name="chevron-down" size={24} color="#0f172a" />
+              <Icon name="down" size={24} color={tokens.text.primary} />
             </TouchableOpacity>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.fullScreenTitle}>Live Delivery Route</Text>
@@ -547,7 +552,7 @@ export default function LiveOrderMap({
             </View>
             {estimatedMinutes ? (
               <View style={styles.etaBadge}>
-                <Ionicons name="flash" size={12} color="#f59e0b" />
+                <Icon name="flash" variant="filled" size={12} color={tokens.status.warn} />
                 <Text style={styles.etaText}>~{estimatedMinutes}m</Text>
               </View>
             ) : null}
@@ -578,7 +583,7 @@ export default function LiveOrderMap({
 
             {!fullMapReady && (
               <View style={styles.loaderOverlay}>
-                <ActivityIndicator size="small" color="#2563eb" />
+                <ActivityIndicator size="small" color={tokens.cta.primary} />
                 <Text style={styles.loaderText}>Loading map view...</Text>
               </View>
             )}
@@ -586,16 +591,16 @@ export default function LiveOrderMap({
             {/* Floating Controls for Fullscreen View */}
             <View style={styles.fullScreenMapControls}>
               <TouchableOpacity style={styles.controlBtn} onPress={() => handleZoomIn(true)} activeOpacity={0.8}>
-                <Ionicons name="add" size={20} color="#0f172a" />
+                <Icon name="plus" size={20} color={tokens.text.primary} />
               </TouchableOpacity>
               <TouchableOpacity style={styles.controlBtn} onPress={() => handleZoomOut(true)} activeOpacity={0.8}>
-                <Ionicons name="remove" size={20} color="#0f172a" />
+                <Icon name="minus" size={20} color={tokens.text.primary} />
               </TouchableOpacity>
               <TouchableOpacity style={styles.controlBtn} onPress={() => handleRecenter(true)} activeOpacity={0.8}>
-                <MaterialCommunityIcons name="crosshairs-gps" size={20} color="#0f172a" />
+                <MaterialCommunityIcons name="crosshairs-gps" size={20} color={tokens.text.primary} />
               </TouchableOpacity>
               <TouchableOpacity style={styles.controlBtn} onPress={() => handleFitBounds(true)} activeOpacity={0.8}>
-                <MaterialCommunityIcons name="arrow-expand-all" size={20} color="#0f172a" />
+                <MaterialCommunityIcons name="arrow-expand-all" size={20} color={tokens.text.primary} />
               </TouchableOpacity>
             </View>
           </View>
@@ -603,15 +608,15 @@ export default function LiveOrderMap({
           {/* Full Screen Footer Legend */}
           <View style={styles.fullScreenFooter}>
             <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: '#f59e0b' }]} />
+              <View style={[styles.legendDot, { backgroundColor: tokens.status.warn }]} />
               <Text style={styles.legendText}>Store: {merchantName}</Text>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: '#10b981' }]} />
+              <View style={[styles.legendDot, { backgroundColor: tokens.status.okBright }]} />
               <Text style={styles.legendText}>Rider: {riderName}</Text>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: '#3b82f6' }]} />
+              <View style={[styles.legendDot, { backgroundColor: tokens.brand.dark }]} />
               <Text style={styles.legendText}>Your Place</Text>
             </View>
           </View>
@@ -621,181 +626,182 @@ export default function LiveOrderMap({
   );
 }
 
-const styles = StyleSheet.create({
-  cardContainer: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    overflow: 'hidden',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  statusHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  statusText: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-  etaBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fef3c7',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 4,
-  },
-  etaText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#b45309',
-  },
-  expandHeaderBtn: {
-    padding: 4,
-    borderRadius: 8,
-    backgroundColor: '#f1f5f9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mapWrapper: {
-    height: 270,
-    width: '100%',
-    position: 'relative',
-    backgroundColor: '#f8fafc',
-  },
-  webview: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  loaderOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#f8fafc',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-  },
-  loaderText: {
-    fontSize: 12,
-    color: '#64748b',
-    fontWeight: '500',
-  },
-  mapControls: {
-    position: 'absolute',
-    right: 12,
-    bottom: 12,
-    gap: 6,
-  },
-  controlBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#ffffff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingVertical: 8,
-    backgroundColor: '#fafaf9',
-    borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendText: {
-    fontSize: 11,
-    color: '#64748b',
-    fontWeight: '600',
-  },
-  // ── Fullscreen Modal Styles ──
-  fullScreenContainer: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  fullScreenHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-    backgroundColor: '#ffffff',
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#f1f5f9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fullScreenTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-  fullScreenSubtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  fullScreenMapWrap: {
-    flex: 1,
-    position: 'relative',
-    backgroundColor: '#f8fafc',
-  },
-  fullScreenMapControls: {
-    position: 'absolute',
-    right: 16,
-    bottom: 24,
-    gap: 8,
-  },
-  fullScreenFooter: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-    backgroundColor: '#ffffff',
-    gap: 12,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    cardContainer: {
+      backgroundColor: t.surface,
+      borderRadius: 20,
+      overflow: 'hidden',
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: t.border,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 10,
+      elevation: 3,
+    },
+    statusHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      backgroundColor: t.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+    },
+    statusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    statusText: {
+      fontSize: 13,
+      fontWeight: '700',
+      letterSpacing: 0.2,
+    },
+    etaBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.status.warnSoft,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+      gap: 4,
+    },
+    etaText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: t.status.warn,
+    },
+    expandHeaderBtn: {
+      padding: 4,
+      borderRadius: 8,
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    mapWrapper: {
+      height: 270,
+      width: '100%',
+      position: 'relative',
+      backgroundColor: t.surfaceAlt,
+    },
+    webview: {
+      flex: 1,
+      backgroundColor: 'transparent',
+    },
+    loaderOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: t.surfaceAlt,
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 8,
+    },
+    loaderText: {
+      fontSize: 12,
+      color: t.text.muted,
+      fontWeight: '500',
+    },
+    mapControls: {
+      position: 'absolute',
+      right: 12,
+      bottom: 12,
+      gap: 6,
+    },
+    controlBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: t.surface,
+      justifyContent: 'center',
+      alignItems: 'center',
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.15,
+      shadowRadius: 4,
+      elevation: 3,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    footerRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-around',
+      alignItems: 'center',
+      paddingVertical: 8,
+      backgroundColor: t.surfaceAlt,
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    legendDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    legendText: {
+      fontSize: 11,
+      color: t.text.muted,
+      fontWeight: '600',
+    },
+    // ── Fullscreen Modal Styles ──
+    fullScreenContainer: {
+      flex: 1,
+      backgroundColor: t.surface,
+    },
+    fullScreenHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+      backgroundColor: t.surface,
+    },
+    closeBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    fullScreenTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: t.text.primary,
+    },
+    fullScreenSubtitle: {
+      fontSize: 12,
+      fontWeight: '600',
+      marginTop: 1,
+    },
+    fullScreenMapWrap: {
+      flex: 1,
+      position: 'relative',
+      backgroundColor: t.surfaceAlt,
+    },
+    fullScreenMapControls: {
+      position: 'absolute',
+      right: 16,
+      bottom: 24,
+      gap: 8,
+    },
+    fullScreenFooter: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-around',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+      backgroundColor: t.surface,
+      gap: 12,
+    },
+  });

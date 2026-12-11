@@ -9,9 +9,11 @@ import {
   Animated,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 import { useGender, SubGender } from '@/context/GenderContext';
 
 const { width } = Dimensions.get('window');
@@ -27,7 +29,8 @@ export default function KidsComingSoonSection({
 }: KidsComingSoonSectionProps) {
   const { selectedGender, setSelectedGender, selectedSubGender, setSelectedSubGender } = useGender();
   const [isNotified, setIsNotified] = useState(false);
-  const theme = GenderThemes[selectedGender] || GenderThemes.Kids;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const handleNotifyPress = () => {
     try {
@@ -117,7 +120,7 @@ export default function KidsComingSoonSection({
       {/* ── Hero Banner Card ── */}
       <View style={styles.heroCard}>
         <LinearGradient
-          colors={['#0F172A', '#1E293B', '#09131F']}
+          colors={[tokens.hero.a, tokens.hero.b]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroGradient}
@@ -129,12 +132,12 @@ export default function KidsComingSoonSection({
           {/* Top Badge */}
           <View style={styles.badgeRow}>
             <LinearGradient
-              colors={['#00F5FF', '#00C2E8']}
+              colors={isSeasonal ? [tokens.deco.gold, tokens.accent.soft] : [tokens.brand.electric, tokens.brand.primary]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.heroBadge}
             >
-              <Ionicons name="sparkles" size={11} color="#05131E" style={{ marginRight: 4 }} />
+              <Icon name="sparkle" size={11} color={tokens.text.matte} style={{ marginRight: 4 }} />
               <Text style={styles.heroBadgeText}>{badge}</Text>
             </LinearGradient>
 
@@ -147,13 +150,13 @@ export default function KidsComingSoonSection({
           {/* Main Illustration Icon */}
           <View style={styles.iconCircle}>
             <LinearGradient
-              colors={['rgba(0, 194, 232, 0.25)', 'rgba(0, 194, 232, 0.05)']}
+              colors={[tokens.brand.soft, tokens.hero.b]}
               style={styles.iconCircleInner}
             >
               <MaterialCommunityIcons
                 name={selectedSubGender === 'Boys' ? 'tshirt-crew-outline' : selectedSubGender === 'Girls' ? 'hanger' : 'party-popper'}
                 size={40}
-                color={BrandColors.primary}
+                color={isSeasonal ? tokens.deco.gold : tokens.brand.primary}
               />
             </LinearGradient>
           </View>
@@ -170,18 +173,24 @@ export default function KidsComingSoonSection({
             style={styles.notifyButton}
           >
             <LinearGradient
-              colors={isNotified ? ['#10B981', '#059669'] : [BrandColors.primary, '#0088B8']}
+              colors={
+                isNotified
+                  ? [tokens.status.okBright, tokens.status.ok]
+                  : isSeasonal
+                  ? [tokens.deco.gold, tokens.cta.secondary]
+                  : [tokens.brand.primary, tokens.brand.dark]
+              }
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.notifyGradient}
             >
-              <Ionicons
+              <Icon
                 name={isNotified ? 'checkmark-circle' : 'notifications-outline'}
                 size={18}
-                color="#FFFFFF"
+                color={isSeasonal && !isNotified ? tokens.cta.onSecondary : tokens.text.inverse}
                 style={{ marginRight: 8 }}
               />
-              <Text style={styles.notifyText}>
+              <Text style={[styles.notifyText, isSeasonal && !isNotified && { color: tokens.cta.onSecondary }]}>
                 {isNotified ? "You're on the VIP Launch List!" : 'Notify Me When Drops Go Live'}
               </Text>
             </LinearGradient>
@@ -194,8 +203,8 @@ export default function KidsComingSoonSection({
         <Text style={styles.sectionHeaderTitle}>What to expect for Kids</Text>
 
         <View style={styles.featureCard}>
-          <View style={[styles.featureIconWrap, { backgroundColor: '#E0F2FE' }]}>
-            <Ionicons name="flash-outline" size={20} color="#0284C7" />
+          <View style={[styles.featureIconWrap, { backgroundColor: tokens.brand.soft }]}>
+            <Icon name="flash" size={20} color={tokens.brand.dark} />
           </View>
           <View style={styles.featureTextWrap}>
             <Text style={styles.featureTitle}>30-Min Doorstep Trial</Text>
@@ -206,20 +215,20 @@ export default function KidsComingSoonSection({
         </View>
 
         <View style={styles.featureCard}>
-          <View style={[styles.featureIconWrap, { backgroundColor: '#FEF3C7' }]}>
-            <Ionicons name="storefront-outline" size={20} color="#D97706" />
+          <View style={[styles.featureIconWrap, { backgroundColor: tokens.status.warnSoft }]}>
+            <Icon name="storefront-outline" size={20} color={tokens.status.warn} />
           </View>
           <View style={styles.featureTextWrap}>
             <Text style={styles.featureTitle}>Verified Kids Outlets</Text>
             <Text style={styles.featureSubtitle}>
-              Onboarding partner stores like <Text style={{ fontWeight: '700', color: '#0F172A' }}>E_kid</Text> & premium local kids boutiques.
+              Onboarding partner stores like <Text style={{ fontWeight: '700', color: tokens.text.primary }}>E_kid</Text> & premium local kids boutiques.
             </Text>
           </View>
         </View>
 
         <View style={styles.featureCard}>
-          <View style={[styles.featureIconWrap, { backgroundColor: '#DCFCE7' }]}>
-            <Ionicons name="sparkles-outline" size={20} color="#16A34A" />
+          <View style={[styles.featureIconWrap, { backgroundColor: tokens.status.okSoft }]}>
+            <Icon name="sparkle" size={20} color={tokens.status.ok} />
           </View>
           <View style={styles.featureTextWrap}>
             <Text style={styles.featureTitle}>Ages 0 to 14 Years</Text>
@@ -240,12 +249,12 @@ export default function KidsComingSoonSection({
             onPress={() => handleSwitchGender('Men')}
           >
             <LinearGradient
-              colors={['#FFFFFF', '#F8FAFC']}
+              colors={[tokens.surface, tokens.surfaceAlt]}
               style={styles.switchBtnGradient}
             >
-              <Ionicons name="male" size={16} color="#0F172A" style={{ marginRight: 6 }} />
+              <Icon name="male" size={16} color={tokens.text.primary} style={{ marginRight: 6 }} />
               <Text style={styles.switchBtnText}>Shop Men</Text>
-              <Ionicons name="arrow-forward" size={14} color="#64748B" style={{ marginLeft: 6 }} />
+              <Icon name="arrow" size={14} color={tokens.text.muted} style={{ marginLeft: 6 }} />
             </LinearGradient>
           </TouchableOpacity>
 
@@ -255,12 +264,12 @@ export default function KidsComingSoonSection({
             onPress={() => handleSwitchGender('Women')}
           >
             <LinearGradient
-              colors={['#FFFFFF', '#F8FAFC']}
+              colors={[tokens.surface, tokens.surfaceAlt]}
               style={styles.switchBtnGradient}
             >
-              <Ionicons name="female" size={16} color="#0F172A" style={{ marginRight: 6 }} />
+              <Icon name="female" size={16} color={tokens.text.primary} style={{ marginRight: 6 }} />
               <Text style={styles.switchBtnText}>Shop Women</Text>
-              <Ionicons name="arrow-forward" size={14} color="#64748B" style={{ marginLeft: 6 }} />
+              <Icon name="arrow" size={14} color={tokens.text.muted} style={{ marginLeft: 6 }} />
             </LinearGradient>
           </TouchableOpacity>
         </View>
@@ -269,282 +278,285 @@ export default function KidsComingSoonSection({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 36,
-  },
-  subGenderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginBottom: 16,
-  },
-  subPill: {
-    paddingVertical: 7,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 3,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
-  },
-  subPillActive: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
-  },
-  subPillText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#64748B',
-  },
-  subPillTextActive: {
-    color: '#FFFFFF',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  heroCard: {
-    borderRadius: 24,
-    overflow: 'hidden',
-    marginBottom: 20,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.12,
-        shadowRadius: 16,
-      },
-      android: {
-        elevation: 6,
-      },
-    }),
-  },
-  heroGradient: {
-    padding: 24,
-    alignItems: 'center',
-    position: 'relative',
-  },
-  ambientGlowTop: {
-    position: 'absolute',
-    top: -40,
-    right: -40,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: 'rgba(0, 194, 232, 0.15)',
-  },
-  ambientGlowBottom: {
-    position: 'absolute',
-    bottom: -50,
-    left: -50,
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginBottom: 20,
-  },
-  heroBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-  },
-  heroBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#05131E',
-    letterSpacing: 0.5,
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    gap: 6,
-  },
-  livePulseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#F59E0B',
-  },
-  statusPillText: {
-    fontSize: 9,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FCD34D',
-    letterSpacing: 0.4,
-  },
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-    borderWidth: 1.5,
-    borderColor: 'rgba(0, 194, 232, 0.3)',
-  },
-  iconCircleInner: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroTitle: {
-    fontSize: 22,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#FFFFFF',
-    textAlign: 'center',
-    marginBottom: 6,
-    letterSpacing: -0.3,
-  },
-  heroTagline: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#94A3B8',
-    textAlign: 'center',
-    marginBottom: 12,
-    paddingHorizontal: 10,
-  },
-  heroDesc: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#CBD5E1',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 20,
-    paddingHorizontal: 12,
-  },
-  notifyButton: {
-    width: '100%',
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  notifyGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-  },
-  notifyText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
-  },
-  highlightsContainer: {
-    marginBottom: 24,
-  },
-  sectionHeaderTitle: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginBottom: 12,
-    letterSpacing: 0.1,
-  },
-  featureCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    gap: 12,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.03,
-        shadowRadius: 6,
-      },
-      android: {
-        elevation: 1.5,
-      },
-    }),
-  },
-  featureIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  featureTextWrap: {
-    flex: 1,
-  },
-  featureTitle: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginBottom: 3,
-  },
-  featureSubtitle: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#64748B',
-    lineHeight: 17,
-  },
-  switchSection: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  switchHeaderTitle: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#64748B',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  switchButtonsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  switchBtn: {
-    flex: 1,
-    borderRadius: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  switchBtnGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-  },
-  switchBtnText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      paddingBottom: 36,
+    },
+    subGenderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      marginBottom: 16,
+    },
+    subPill: {
+      paddingVertical: 7,
+      paddingHorizontal: 16,
+      borderRadius: 20,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.border,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.04,
+          shadowRadius: 3,
+        },
+        android: {
+          elevation: 1,
+        },
+      }),
+    },
+    subPillActive: {
+      backgroundColor: t.cta.primary,
+      borderColor: t.cta.primary,
+    },
+    subPillText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.muted,
+    },
+    subPillTextActive: {
+      color: t.cta.onPrimary,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    heroCard: {
+      borderRadius: 24,
+      overflow: 'hidden',
+      marginBottom: 20,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.12,
+          shadowRadius: 16,
+        },
+        android: {
+          elevation: 6,
+        },
+      }),
+    },
+    heroGradient: {
+      padding: 24,
+      alignItems: 'center',
+      position: 'relative',
+    },
+    ambientGlowTop: {
+      position: 'absolute',
+      top: -40,
+      right: -40,
+      width: 140,
+      height: 140,
+      borderRadius: 70,
+      backgroundColor: t.brand.soft,
+      opacity: 0.18,
+    },
+    ambientGlowBottom: {
+      position: 'absolute',
+      bottom: -50,
+      left: -50,
+      width: 160,
+      height: 160,
+      borderRadius: 80,
+      backgroundColor: t.status.okSoft,
+      opacity: 0.12,
+    },
+    badgeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      width: '100%',
+      marginBottom: 20,
+    },
+    heroBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 5,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+    },
+    heroBadgeText: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: t.text.matte,
+      letterSpacing: 0.5,
+    },
+    statusPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.borderStrong,
+      paddingVertical: 4,
+      paddingHorizontal: 10,
+      borderRadius: 12,
+      gap: 6,
+    },
+    livePulseDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: t.status.warn,
+    },
+    statusPillText: {
+      fontSize: 9,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.warnSoft,
+      letterSpacing: 0.4,
+    },
+    iconCircle: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+      backgroundColor: t.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 16,
+      borderWidth: 1.5,
+      borderColor: t.brand.softLine,
+    },
+    iconCircleInner: {
+      width: 68,
+      height: 68,
+      borderRadius: 34,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    heroTitle: {
+      fontSize: 22,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.hero.ink,
+      textAlign: 'center',
+      marginBottom: 6,
+      letterSpacing: -0.3,
+    },
+    heroTagline: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.hero.muted,
+      textAlign: 'center',
+      marginBottom: 12,
+      paddingHorizontal: 10,
+    },
+    heroDesc: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.hero.muted,
+      textAlign: 'center',
+      lineHeight: 18,
+      marginBottom: 20,
+      paddingHorizontal: 12,
+    },
+    notifyButton: {
+      width: '100%',
+      borderRadius: 14,
+      overflow: 'hidden',
+    },
+    notifyGradient: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      paddingHorizontal: 20,
+    },
+    notifyText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.inverse,
+      letterSpacing: 0.2,
+    },
+    highlightsContainer: {
+      marginBottom: 24,
+    },
+    sectionHeaderTitle: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 12,
+      letterSpacing: 0.1,
+    },
+    featureCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      backgroundColor: t.surface,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: t.border,
+      gap: 12,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.03,
+          shadowRadius: 6,
+        },
+        android: {
+          elevation: 1.5,
+        },
+      }),
+    },
+    featureIconWrap: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 2,
+    },
+    featureTextWrap: {
+      flex: 1,
+    },
+    featureTitle: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 3,
+    },
+    featureSubtitle: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.muted,
+      lineHeight: 17,
+    },
+    switchSection: {
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 18,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    switchHeaderTitle: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.muted,
+      marginBottom: 12,
+      textAlign: 'center',
+    },
+    switchButtonsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    switchBtn: {
+      flex: 1,
+      borderRadius: 12,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    switchBtnGradient: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+    },
+    switchBtnText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+  });

@@ -1,6 +1,8 @@
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { BrandColors, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 import {
   ActivityIndicator,
   Animated,
@@ -27,9 +29,12 @@ export default function SwipeToBuy({
   loading = false,
   text = 'Swipe to Place Try & Buy Order',
   disabledText,
-  themeColor = BrandColors.primary,
+  themeColor,
   resetKey,
 }: SwipeToBuyProps) {
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const effectiveThemeColor = themeColor || (isSeasonal ? tokens.cta.secondary : tokens.brand.primary);
   const [containerWidth, setContainerWidth] = useState(0);
   const panX = useRef(new Animated.Value(0)).current;
   const isCompletedRef = useRef(false);
@@ -141,8 +146,8 @@ export default function SwipeToBuy({
       style={[
         styles.container,
         {
-          backgroundColor: disabled ? '#27272A' : BrandColors.matteBlack,
-          borderColor: disabled ? '#3F3F46' : 'rgba(255,255,255,0.12)',
+          backgroundColor: disabled ? tokens.borderStrong : tokens.text.matte,
+          borderColor: disabled ? tokens.text.muted : tokens.borderStrong,
         },
       ]}
     >
@@ -155,7 +160,7 @@ export default function SwipeToBuy({
             {
               width: containerWidth,
               left: -containerWidth + HANDLE_SIZE + PADDING * 2,
-              backgroundColor: themeColor + '25',
+              backgroundColor: effectiveThemeColor + '25',
               transform: [{ translateX: panX }],
             },
           ]}
@@ -169,23 +174,23 @@ export default function SwipeToBuy({
       >
         {hasDivider ? (
           <View style={styles.textRow}>
-            <Text style={[styles.textMain, { color: disabled ? '#A1A1AA' : '#FFFFFF' }]}>
+            <Text style={[styles.textMain, { color: disabled ? tokens.text.muted : tokens.text.inverse }]}>
               {textParts[0].trim()}
             </Text>
             <Text style={styles.textDivider}>•</Text>
-            <Text style={[styles.textAccent, { color: disabled ? '#A1A1AA' : themeColor }]}>
+            <Text style={[styles.textAccent, { color: disabled ? tokens.text.muted : effectiveThemeColor }]}>
               {textParts.slice(1).join('•').trim()}
             </Text>
           </View>
         ) : (
-          <Text style={[styles.textMain, { color: disabled ? '#A1A1AA' : '#FFFFFF' }]}>
+          <Text style={[styles.textMain, { color: disabled ? tokens.text.muted : tokens.text.inverse }]}>
             {displayText}
           </Text>
         )}
 
         {!disabled && !loading && (
           <View style={styles.chevrons}>
-            <Feather name="chevrons-right" size={17} color={themeColor} />
+            <Feather name="chevrons-right" size={17} color={effectiveThemeColor} />
           </View>
         )}
       </Animated.View>
@@ -196,84 +201,85 @@ export default function SwipeToBuy({
         style={[
           styles.handle,
           {
-            backgroundColor: disabled ? '#3F3F46' : themeColor,
+            backgroundColor: disabled ? tokens.text.muted : effectiveThemeColor,
             transform: [{ translateX: panX }],
           },
         ]}
         {...panResponder.panHandlers}
       >
         {loading ? (
-          <ActivityIndicator color={disabled ? '#A1A1AA' : '#121212'} size="small" />
+          <ActivityIndicator color={disabled ? tokens.text.faint : tokens.text.matte} size="small" />
         ) : disabled ? (
-          <Ionicons name="lock-closed" size={18} color="#A1A1AA" />
+          <Icon name="lock" variant="filled" size={18} color={tokens.text.faint} />
         ) : (
-          <Feather name="arrow-right" size={22} color="#121212" />
+          <Feather name="arrow-right" size={22} color={tokens.text.matte} />
         )}
       </Animated.View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    height: 52,
-    borderRadius: 26,
-    justifyContent: 'center',
-    padding: 4,
-    borderWidth: 1.5,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  progressTrail: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    borderRadius: 26,
-  },
-  textContainer: {
-    ...StyleSheet.absoluteFillObject,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingLeft: 38,
-    paddingRight: 12,
-    gap: 4,
-  },
-  textRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  textMain: {
-    fontSize: 12.5,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.2,
-  },
-  textDivider: {
-    fontSize: 12.5,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#71717A',
-    marginHorizontal: 4,
-  },
-  textAccent: {
-    fontSize: 12.5,
-    fontFamily: Typography.fontFamily.extraBold,
-    letterSpacing: 0.2,
-  },
-  chevrons: {
-    marginLeft: 3,
-  },
-  handle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      height: 52,
+      borderRadius: 26,
+      justifyContent: 'center',
+      padding: 4,
+      borderWidth: 1.5,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    progressTrail: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      bottom: 0,
+      borderRadius: 26,
+    },
+    textContainer: {
+      ...StyleSheet.absoluteFillObject,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingLeft: 38,
+      paddingRight: 12,
+      gap: 4,
+    },
+    textRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    textMain: {
+      fontSize: 12.5,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 0.2,
+    },
+    textDivider: {
+      fontSize: 12.5,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.muted,
+      marginHorizontal: 4,
+    },
+    textAccent: {
+      fontSize: 12.5,
+      fontFamily: Typography.fontFamily.extraBold,
+      letterSpacing: 0.2,
+    },
+    chevrons: {
+      marginLeft: 3,
+    },
+    handle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+      elevation: 4,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.25,
+      shadowRadius: 4,
+    },
+  });
 

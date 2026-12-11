@@ -1,10 +1,12 @@
-import React, { forwardRef, useMemo } from 'react';
+import React, { forwardRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
 import { Modalize } from 'react-native-modalize';
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAddress } from '../../context/AddressContext';
 import { Address } from '../../api/address';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { ThemeTokens } from '@/constants/themes';
+import Icon from '@/components/common/Icon';
 
 interface AddressSelectionModalProps {
     onDismiss?: () => void;
@@ -15,8 +17,10 @@ const capitalize = (str?: string) => {
     return str.charAt(0).toUpperCase() + str.slice(1);
 };
 
-const AddressSelectionModal = forwardRef((props: AddressSelectionModalProps, ref: any) => {
+const AddressSelectionModal = forwardRef(function AddressSelectionModal(props: AddressSelectionModalProps, ref: any) {
     const { addresses, selectedAddress, setSelectedAddress } = useAddress();
+    const { tokens } = useTheme();
+    const styles = useThemedStyles(createStyles);
     const { onDismiss } = props;
 
     const handleAddNewAddress = () => {
@@ -36,10 +40,10 @@ const AddressSelectionModal = forwardRef((props: AddressSelectionModalProps, ref
                 }}
             >
                 <View style={styles.iconContainer}>
-                    <Ionicons
+                    <Icon
                         name={item.addressType === 'Home' ? 'home-outline' : item.addressType === 'Work' ? 'briefcase-outline' : 'location-outline'}
                         size={24}
-                        color={isSelected ? '#0F0F0F' : '#64748B'}
+                        color={isSelected ? tokens.text.primary : tokens.text.muted}
                     />
                 </View>
                 <View style={styles.textContainer}>
@@ -48,7 +52,7 @@ const AddressSelectionModal = forwardRef((props: AddressSelectionModalProps, ref
                     <Text style={styles.areaCity}>{capitalize(item.area)}, {capitalize(item.city)}</Text>
                 </View>
                 {isSelected && (
-                    <Ionicons name="checkmark-circle" size={24} color="#0F0F0F" />
+                    <Icon name="checkmark-circle" size={24} color={tokens.cta.primary} />
                 )}
             </TouchableOpacity>
         );
@@ -70,14 +74,14 @@ const AddressSelectionModal = forwardRef((props: AddressSelectionModalProps, ref
             }
             FooterComponent={
                 <TouchableOpacity style={styles.addAddressButton} onPress={handleAddNewAddress}>
-                    <Ionicons name="add" size={24} color="#0F0F0F" />
+                    <Icon name="plus" size={24} color={tokens.text.primary} />
                     <Text style={styles.addAddressText}>Add New Address</Text>
                 </TouchableOpacity>
             }
         >
             <View style={styles.container}>
                 <TouchableOpacity style={styles.currentLocationButton}>
-                    <Ionicons name="navigate-outline" size={24} color="#0F0F0F" />
+                    <Icon name="navigate" size={24} color={tokens.text.primary} />
                     <View style={styles.currentLocationTextContainer}>
                         <Text style={styles.currentLocationTitle}>Use Current Location</Text>
                         <Text style={styles.currentLocationSubtitle}>Enable location to find your address</Text>
@@ -104,117 +108,119 @@ const AddressSelectionModal = forwardRef((props: AddressSelectionModalProps, ref
     );
 });
 
-const styles = StyleSheet.create({
-    modal: {
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
-    },
-    header: {
-        padding: 20,
-        borderBottomWidth: 1,
-        borderBottomColor: '#F1F5F9',
-    },
-    headerTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#0F0F0F',
-        textAlign: 'center',
-    },
-    container: {
-        padding: 20,
-    },
-    currentLocationButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 12,
-    },
-    currentLocationTextContainer: {
-        marginLeft: 16,
-    },
-    currentLocationTitle: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#0F0F0F',
-    },
-    currentLocationSubtitle: {
-        fontSize: 14,
-        color: '#64748B',
-    },
-    divider: {
-        height: 1,
-        backgroundColor: '#F1F5F9',
-        marginVertical: 20,
-    },
-    sectionTitle: {
-        fontSize: 12,
-        fontWeight: 'bold',
-        color: '#94A3B8',
-        letterSpacing: 1,
-        marginBottom: 16,
-    },
-    addressItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 16,
-        paddingHorizontal: 12,
-        borderRadius: 12,
-        marginBottom: 8,
-    },
-    selectedItem: {
-        backgroundColor: '#F8FAFC',
-    },
-    iconContainer: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#F1F5F9',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    textContainer: {
-        flex: 1,
-        marginLeft: 16,
-    },
-    addressType: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#64748B',
-        marginBottom: 2,
-    },
-    selectedText: {
-        color: '#0F0F0F',
-    },
-    addressLine: {
-        fontSize: 15,
-        color: '#0F0F0F',
-        fontWeight: '500',
-    },
-    areaCity: {
-        fontSize: 13,
-        color: '#64748B',
-    },
-    addAddressButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
-        borderTopWidth: 1,
-        borderTopColor: '#F1F5F9',
-    },
-    addAddressText: {
-        marginLeft: 8,
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#0F0F0F',
-    },
-    emptyContainer: {
-        padding: 20,
-        alignItems: 'center',
-    },
-    emptyText: {
-        color: '#94A3B8',
-        fontSize: 14,
-    },
-});
+const createStyles = (t: ThemeTokens) =>
+    StyleSheet.create({
+        modal: {
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            backgroundColor: t.surface,
+        },
+        header: {
+            padding: 20,
+            borderBottomWidth: 1,
+            borderBottomColor: t.border,
+        },
+        headerTitle: {
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: t.text.primary,
+            textAlign: 'center',
+        },
+        container: {
+            padding: 20,
+        },
+        currentLocationButton: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 12,
+        },
+        currentLocationTextContainer: {
+            marginLeft: 16,
+        },
+        currentLocationTitle: {
+            fontSize: 16,
+            fontWeight: '600',
+            color: t.text.primary,
+        },
+        currentLocationSubtitle: {
+            fontSize: 14,
+            color: t.text.muted,
+        },
+        divider: {
+            height: 1,
+            backgroundColor: t.border,
+            marginVertical: 20,
+        },
+        sectionTitle: {
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: t.text.faint,
+            letterSpacing: 1,
+            marginBottom: 16,
+        },
+        addressItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 16,
+            paddingHorizontal: 12,
+            borderRadius: 12,
+            marginBottom: 8,
+        },
+        selectedItem: {
+            backgroundColor: t.surfaceAlt,
+        },
+        iconContainer: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: t.surfaceAlt,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        textContainer: {
+            flex: 1,
+            marginLeft: 16,
+        },
+        addressType: {
+            fontSize: 14,
+            fontWeight: 'bold',
+            color: t.text.muted,
+            marginBottom: 2,
+        },
+        selectedText: {
+            color: t.text.primary,
+        },
+        addressLine: {
+            fontSize: 15,
+            color: t.text.primary,
+            fontWeight: '500',
+        },
+        areaCity: {
+            fontSize: 13,
+            color: t.text.muted,
+        },
+        addAddressButton: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            borderTopWidth: 1,
+            borderTopColor: t.border,
+        },
+        addAddressText: {
+            marginLeft: 8,
+            fontSize: 16,
+            fontWeight: '600',
+            color: t.text.primary,
+        },
+        emptyContainer: {
+            padding: 20,
+            alignItems: 'center',
+        },
+        emptyText: {
+            color: t.text.faint,
+            fontSize: 14,
+        },
+    });
 
 export default AddressSelectionModal;

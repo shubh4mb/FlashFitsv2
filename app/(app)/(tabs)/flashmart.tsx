@@ -11,7 +11,7 @@ import {
   Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import BrandFooter from '@/components/common/BrandFooter';
 import * as Haptics from 'expo-haptics';
@@ -22,10 +22,12 @@ import Skeleton from '@/components/common/Skeleton';
 import AvailableBrandsSection from '@/components/sections/AvailableBrandsSection';
 import KidsComingSoonSection from '@/components/sections/KidsComingSoonSection';
 import SlimFreeDeliveryBanner from '@/components/common/SlimFreeDeliveryBanner';
+import Icon from '@/components/common/Icon';
 
 import { useGender } from '@/context/GenderContext';
 import { useAddress, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
-import { GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { fetchWarehouseProducts, fetchWarehouseMerchants } from '@/api/products';
 import { fetchMerchants } from '@/api/merchants';
 
@@ -56,7 +58,8 @@ export default function FlashMartScreen() {
 
   const { selectedGender, selectedSubGender } = useGender();
   const { selectedAddress, userLocation } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const scrollY = React.useRef(new Animated.Value(0)).current;
   const [headerHeight, setHeaderHeight] = useState(insets.top > 0 ? insets.top + 95 : 145);
@@ -292,7 +295,7 @@ export default function FlashMartScreen() {
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Sort By</Text>
             <TouchableOpacity onPress={() => setIsSortModalVisible(false)}>
-              <Ionicons name="close" size={22} color="#0F172A" />
+              <Icon name="close" size={22} color={tokens.text.primary} />
             </TouchableOpacity>
           </View>
 
@@ -313,12 +316,12 @@ export default function FlashMartScreen() {
                   <Text
                     style={[
                       styles.sortOptionText,
-                      isSelected && { color: '#0F172A', fontFamily: Typography.fontFamily.bold },
+                      isSelected && { color: tokens.text.primary, fontFamily: Typography.fontFamily.bold },
                     ]}
                   >
                     {opt.label}
                   </Text>
-                  {isSelected && <Ionicons name="checkmark-circle" size={20} color="#0F172A" />}
+                  {isSelected && <Icon name="checkmark-circle" size={20} color={tokens.cta.primary} />}
                 </TouchableOpacity>
               );
             })}
@@ -346,7 +349,7 @@ export default function FlashMartScreen() {
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Filter Products</Text>
             <TouchableOpacity onPress={() => setIsFilterModalVisible(false)}>
-              <Ionicons name="close" size={22} color="#0F172A" />
+              <Icon name="close" size={22} color={tokens.text.primary} />
             </TouchableOpacity>
           </View>
 
@@ -465,7 +468,7 @@ export default function FlashMartScreen() {
         onPress={() => setIsSortModalVisible(true)}
         activeOpacity={0.7}
       >
-        <MaterialCommunityIcons name="sort-variant" size={18} color="#0F172A" />
+        <MaterialCommunityIcons name="sort-variant" size={18} color={tokens.text.primary} />
         <Text style={styles.filterBarButtonText} numberOfLines={1}>
           {sortBy === 'price_low_high'
             ? 'Price: Low-High'
@@ -484,7 +487,7 @@ export default function FlashMartScreen() {
         onPress={() => setIsFilterModalVisible(true)}
         activeOpacity={0.7}
       >
-        <Ionicons name="options-outline" size={17} color="#0F172A" />
+        <Icon name="filter" size={17} color={tokens.text.primary} />
         <Text style={styles.filterBarButtonText}>Filter</Text>
         {activeFilterCount > 0 && (
           <View style={styles.filterBadge}>
@@ -501,7 +504,7 @@ export default function FlashMartScreen() {
             onPress={handleClearAllFilters}
             activeOpacity={0.7}
           >
-            <Ionicons name="close-circle" size={15} color="#DC2626" />
+            <Icon name="close-circle" size={15} color={tokens.status.err} />
             <Text style={styles.clearBarButtonText}>Clear</Text>
           </TouchableOpacity>
         </>
@@ -556,9 +559,9 @@ export default function FlashMartScreen() {
           {selectedBrandId && (
             <View style={styles.activeBrandBanner}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                <Ionicons name="pricetag-outline" size={14} color="#0F172A" />
+                <Icon name="pricetag-outline" size={14} color={tokens.text.primary} />
                 <Text style={styles.activeBrandBannerText} numberOfLines={1}>
-                  Showing <Text style={{ fontWeight: '800', color: '#0F172A' }}>{activeBrandName}</Text>
+                  Showing <Text style={{ fontWeight: '800', color: tokens.text.primary }}>{activeBrandName}</Text>
                 </Text>
               </View>
               <TouchableOpacity
@@ -571,7 +574,7 @@ export default function FlashMartScreen() {
                 activeOpacity={0.7}
               >
                 <Text style={styles.clearBrandChipText}>Clear</Text>
-                <Ionicons name="close" size={13} color="#475569" />
+                <Icon name="close" size={13} color={tokens.text.secondary} />
               </TouchableOpacity>
             </View>
           )}
@@ -648,7 +651,7 @@ export default function FlashMartScreen() {
             ) : processedProducts.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <View style={styles.emptyIconCircle}>
-                  <Ionicons name="cube-outline" size={36} color="#94A3B8" />
+                  <Icon name="box" size={36} color={tokens.text.faint} />
                 </View>
                 <Text style={styles.emptyTitle}>No Warehouse Products</Text>
                 <Text style={styles.emptySub}>
@@ -693,360 +696,360 @@ export default function FlashMartScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  contentWrapper: {
-    flex: 1,
-  },
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: t.bg,
+    },
+    contentWrapper: {
+      flex: 1,
+    },
 
-  /* Filter & Sort Bar */
-  stickyFilterBarWrap: {
-    backgroundColor: '#F8FAFC',
-    paddingBottom: 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
-    zIndex: 10,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  filterBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    marginHorizontal: 16,
-    marginTop: 6,
-    marginBottom: 6,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 6,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  filterBarButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  filterBarButtonText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#0F172A',
-  },
-  filterDivider: {
-    width: 1,
-    height: 18,
-    backgroundColor: '#E2E8F0',
-    marginHorizontal: 8,
-  },
-  filterBadge: {
-    backgroundColor: '#0F172A',
-    borderRadius: 9,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    minWidth: 18,
-    alignItems: 'center',
-  },
-  filterBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  clearBarButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-  },
-  clearBarButtonText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#DC2626',
-  },
+    /* Filter & Sort Bar */
+    stickyFilterBarWrap: {
+      backgroundColor: t.bg,
+      paddingBottom: 2,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.border,
+      zIndex: 10,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.04,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
+    filterBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.surface,
+      marginHorizontal: 16,
+      marginTop: 6,
+      marginBottom: 6,
+      borderRadius: 14,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderWidth: 1,
+      borderColor: t.border,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.04,
+          shadowRadius: 6,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
+    filterBarButton: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    filterBarButtonText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+    },
+    filterDivider: {
+      width: 1,
+      height: 18,
+      backgroundColor: t.border,
+      marginHorizontal: 8,
+    },
+    filterBadge: {
+      backgroundColor: t.cta.primary,
+      borderRadius: 9,
+      paddingHorizontal: 5,
+      paddingVertical: 1,
+      minWidth: 18,
+      alignItems: 'center',
+    },
+    filterBadgeText: {
+      color: t.cta.onPrimary,
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    clearBarButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 6,
+    },
+    clearBarButtonText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.err,
+    },
 
-  /* Active Brand Prioritization Banner */
-  activeBrandBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E2E8F0',
-    borderWidth: 1,
-    borderRadius: 12,
-    marginHorizontal: 16,
-    marginBottom: 10,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
-  },
-  activeBrandBannerText: {
-    fontSize: 12.5,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#475569',
-  },
-  clearBrandChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  clearBrandChipText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#475569',
-  },
+    /* Active Brand Prioritization Banner */
+    activeBrandBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: t.surface,
+      borderColor: t.border,
+      borderWidth: 1,
+      borderRadius: 12,
+      marginHorizontal: 16,
+      marginBottom: 10,
+      paddingVertical: 9,
+      paddingHorizontal: 12,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.04,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 1,
+        },
+      }),
+    },
+    activeBrandBannerText: {
+      fontSize: 12.5,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.secondary,
+    },
+    clearBrandChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: t.surfaceAlt,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+    },
+    clearBrandChipText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.secondary,
+    },
 
+    /* Sections */
+    sectionContainer: {
+      marginTop: 16,
+    },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      marginBottom: 12,
+    },
+    sectionTitle: {
+      fontSize: 17,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    sectionSubtitle: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.faint,
+      marginTop: 1,
+    },
+    liveBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: t.surfaceAlt,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    liveDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: t.status.okBright,
+    },
+    liveBadgeText: {
+      fontSize: 9.5,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.text.primary,
+      letterSpacing: 0.4,
+    },
 
-  /* Sections */
-  sectionContainer: {
-    marginTop: 16,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  sectionSubtitle: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#94A3B8',
-    marginTop: 1,
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#0F172A',
-  },
-  liveBadgeText: {
-    fontSize: 9.5,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#0F172A',
-    letterSpacing: 0.4,
-  },
+    /* Grid */
+    gridContainer: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      paddingHorizontal: 14,
+      justifyContent: 'space-between',
+    },
 
-  /* Grid */
-  gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 14,
-    justifyContent: 'space-between',
-  },
+    /* Empty State */
+    emptyContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 40,
+      paddingHorizontal: 24,
+    },
+    emptyIconCircle: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 4,
+    },
+    emptySub: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.faint,
+      textAlign: 'center',
+      lineHeight: 18,
+      marginBottom: 14,
+    },
+    emptyClearBtn: {
+      backgroundColor: t.cta.primary,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 12,
+    },
+    emptyClearBtnText: {
+      color: t.cta.onPrimary,
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+    },
 
-  /* Empty State */
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-    paddingHorizontal: 24,
-  },
-  emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#334155',
-    marginBottom: 4,
-  },
-  emptySub: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#94A3B8',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 14,
-  },
-  emptyClearBtn: {
-    backgroundColor: '#0F172A',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  emptyClearBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-  },
-
-  /* Modals */
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
-  },
-  modalHandle: {
-    width: 36,
-    height: 4,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 12,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    marginBottom: 12,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  sortOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F1F5F9',
-  },
-  sortOptionText: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#334155',
-  },
-  modalFilterScroll: {
-    paddingBottom: 12,
-  },
-  filterSectionHeading: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginBottom: 10,
-  },
-  filterTagsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 14,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  filterChipActive: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
-  },
-  filterChipText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#475569',
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-  },
-  modalResetBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalResetBtnText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#64748B',
-  },
-  modalApplyBtn: {
-    flex: 2,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: '#0F172A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalApplyBtnText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-  },
-});
+    /* Modals */
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: t.overlay,
+      justifyContent: 'flex-end',
+    },
+    modalContent: {
+      backgroundColor: t.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    },
+    modalHandle: {
+      width: 36,
+      height: 4,
+      backgroundColor: t.border,
+      borderRadius: 2,
+      alignSelf: 'center',
+      marginBottom: 12,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingBottom: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+      marginBottom: 12,
+    },
+    modalTitle: {
+      fontSize: 17,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    sortOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 14,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.border,
+    },
+    sortOptionText: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.secondary,
+    },
+    modalFilterScroll: {
+      paddingBottom: 12,
+    },
+    filterSectionHeading: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 10,
+    },
+    filterTagsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    filterChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 14,
+      backgroundColor: t.surfaceAlt,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    filterChipActive: {
+      backgroundColor: t.cta.primary,
+      borderColor: t.cta.primary,
+    },
+    filterChipText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.secondary,
+    },
+    filterChipTextActive: {
+      color: t.cta.onPrimary,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    modalFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingTop: 14,
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+    },
+    modalResetBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: t.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalResetBtnText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.muted,
+    },
+    modalApplyBtn: {
+      flex: 2,
+      paddingVertical: 12,
+      borderRadius: 14,
+      backgroundColor: t.cta.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalApplyBtnText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.cta.onPrimary,
+    },
+  });

@@ -11,11 +11,11 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Typography, GenderThemes } from '@/constants/theme';
+import Icon from '@/components/common/Icon';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
-import { useGender } from '@/context/GenderContext';
 import ProductCard from '@/components/common/ProductCard';
 import ViewAllCard from '@/components/common/ViewAllCard';
 
@@ -35,8 +35,8 @@ export default function FeaturedCollectionsSection({
   containerMarginHorizontal,
 }: FeaturedCollectionsSectionProps) {
   const router = useRouter();
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const cardWidth = fromExplore ? SCREEN_WIDTH - 24 : SCREEN_WIDTH - horizontalMargin * 2;
   const containerMargin = containerMarginHorizontal !== undefined
@@ -200,7 +200,7 @@ export default function FeaturedCollectionsSection({
                     <View style={styles.collectionActionRow}>
                       <View style={styles.collectionActionBtn}>
                         <Text style={styles.collectionActionText}>Explore Drop</Text>
-                        <Ionicons name="arrow-forward" size={13} color="#0F172A" />
+                        <Icon name="arrow" size={13} color={tokens.text.primary} />
                       </View>
                       {coll.products?.length > 0 && (
                         <Text style={styles.collectionProductCount}>
@@ -225,7 +225,7 @@ export default function FeaturedCollectionsSection({
                   styles.carouselDot,
                   idx === safeActiveIdx && [
                     styles.carouselDotActive,
-                    { backgroundColor: theme.primary },
+                    { backgroundColor: tokens.cta.primary },
                   ],
                 ]}
               />
@@ -248,7 +248,7 @@ export default function FeaturedCollectionsSection({
                     styles.collectionTabChip,
                     isSelected && [
                       styles.collectionTabChipActive,
-                      { backgroundColor: theme.primary },
+                      { backgroundColor: tokens.cta.primary },
                     ],
                   ]}
                   activeOpacity={0.8}
@@ -305,7 +305,7 @@ export default function FeaturedCollectionsSection({
                 <View style={styles.collectionActionRow}>
                   <View style={styles.collectionActionBtn}>
                     <Text style={styles.collectionActionText}>Explore Drop</Text>
-                    <Ionicons name="arrow-forward" size={13} color="#0F172A" />
+                    <Icon name="arrow" size={13} color={tokens.text.primary} />
                   </View>
                   {coll.products?.length > 0 && (
                     <Text style={styles.collectionProductCount}>
@@ -339,8 +339,8 @@ export default function FeaturedCollectionsSection({
               style={styles.seeAllBtn}
               onPress={() => router.push(`/campaign/${activeColl.slug}` as any)}
             >
-              <Text style={[styles.seeAllText, { color: theme.primary }]}>See All</Text>
-              <Ionicons name="chevron-forward" size={15} color={theme.primary} />
+              <Text style={[styles.seeAllText, { color: tokens.cta.primary }]}>See All</Text>
+              <Icon name="fwd" size={15} color={tokens.cta.primary} />
             </TouchableOpacity>
           </View>
 
@@ -385,7 +385,7 @@ export default function FeaturedCollectionsSection({
               activeColl?.slug ? (
                 <ViewAllCard
                   onPress={() => router.push(`/campaign/${activeColl.slug}` as any)}
-                  accentColor={theme.primary}
+                  accentColor={tokens.cta.primary}
                   subtitle={activeColl.name}
                   containerStyle={{ marginRight: 0 }}
                 />
@@ -398,7 +398,7 @@ export default function FeaturedCollectionsSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   collectionContainer: {
     marginTop: 6,
     marginBottom: 20,
@@ -407,11 +407,11 @@ const styles = StyleSheet.create({
     height: 185,
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#0F172A',
+    backgroundColor: t.hero.a,
     marginBottom: 14,
     ...Platform.select({
       ios: {
-        shadowColor: '#000',
+        shadowColor: t.text.matte,
         shadowOpacity: 0.12,
         shadowRadius: 10,
         shadowOffset: { width: 0, height: 4 },
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: t.borderStrong,
   },
   carouselDotActive: {
     width: 18,
@@ -449,9 +449,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   collectionTabChipActive: {
     borderColor: 'transparent',
@@ -460,10 +460,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
-    color: '#475569',
+    color: t.text.secondary,
   },
   collectionTabTextActive: {
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
   },
   collectionHeroContent: {
     flex: 1,
@@ -472,28 +472,28 @@ const styles = StyleSheet.create({
   },
   collectionBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#EF4444',
+    backgroundColor: t.accent.primary,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     marginBottom: 6,
   },
   collectionBadgeText: {
-    color: '#FFFFFF',
+    color: t.accent.onAccent,
     fontSize: 10,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   collectionHeroTitle: {
-    color: '#FFFFFF',
+    color: t.hero.ink,
     fontSize: 20,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '800',
     marginBottom: 2,
   },
   collectionHeroSubtitle: {
-    color: '#CBD5E1',
+    color: t.hero.muted,
     fontSize: 12,
     lineHeight: 16,
     marginBottom: 10,
@@ -506,20 +506,20 @@ const styles = StyleSheet.create({
   collectionActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     paddingHorizontal: 13,
     paddingVertical: 6,
     borderRadius: 20,
     gap: 5,
   },
   collectionActionText: {
-    color: '#0F172A',
+    color: t.text.primary,
     fontSize: 12,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
   },
   collectionProductCount: {
-    color: '#E2E8F0',
+    color: t.hero.muted,
     fontSize: 11,
     fontFamily: Typography.fontFamily.medium,
   },
@@ -538,12 +538,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
     marginBottom: 2,
   },
   shelfSubtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.muted,
     lineHeight: 16,
   },
   seeAllBtn: {

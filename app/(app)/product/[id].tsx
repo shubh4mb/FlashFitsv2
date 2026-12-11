@@ -1,18 +1,20 @@
 import { fetchRelatedProducts, productDetailPage } from '@/api/products';
 import { getMerchantOffers, Offer } from '@/api/offers';
 import flashfitsLogo from '@/assets/images/logo/logo.png';
+import Icon from '@/components/common/Icon';
 import Loader from '@/components/common/Loader';
 import MerchantCouponCarousel from '@/components/common/MerchantCouponCarousel';
 import ProductCard from '@/components/common/ProductCard';
-import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
+import { GiftIcon } from '@/components/seasonal/SeasonalArt';
+import { ThemeTokens, Typography } from '@/constants/themes';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useAddress } from '@/context/AddressContext';
 import { useCart } from '@/context/CartContext';
 import { useGender } from '@/context/GenderContext';
 import { useOffers } from '@/context/OffersContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { addToRecentlyViewed } from '@/utils/recentlyViewed';
-import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -70,7 +72,8 @@ const ProductDetailPage = () => {
   const [limitErrorModalVisible, setLimitErrorModalVisible] = useState(false);
   const [limitErrorMessage, setLimitErrorMessage] = useState<string | null>(null);
   const [activeDetailTab, setActiveDetailTab] = useState<'details' | 'features' | 'specs'>('details');
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { userLocation, selectedAddress } = useAddress();
   const showToast = useToast();
   const showAlert = useAlert();
@@ -927,10 +930,10 @@ const ProductDetailPage = () => {
   if (!product) {
     return (
       <View style={styles.errorContainer}>
-        <Ionicons name="alert-circle-outline" size={44} color="#CBD5E1" />
+        <Icon name="alert" size={44} color={tokens.borderStrong} />
         <Text style={styles.errorText}>Product not found</Text>
         <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: BrandColors.primaryDeep }]}
+          style={[styles.backButton, { backgroundColor: tokens.cta.primary }]}
           onPress={handleBack}
           accessibilityRole="button"
           accessibilityLabel="Go back"
@@ -966,7 +969,7 @@ const ProductDetailPage = () => {
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
-          <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
+          <Icon name="back" size={20} color={tokens.text.inverse} />
         </TouchableOpacity>
         <View style={{ flex: 1 }} />
         <View style={{ width: 36 }} />
@@ -1043,7 +1046,7 @@ const ProductDetailPage = () => {
                 key={i}
                 style={[
                   styles.dot,
-                  i === activeIndex && [styles.activeDot, { backgroundColor: '#FFFFFF' }],
+                  i === activeIndex && [styles.activeDot, { backgroundColor: tokens.text.inverse }],
                 ]}
               />
             ))}
@@ -1064,7 +1067,7 @@ const ProductDetailPage = () => {
               <Text style={styles.name}>{product.name}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 8 }}>
                 <View style={styles.ratingBadge}>
-                  <Ionicons name="star" size={10} color="#B45309" />
+                  <Icon name="star" size={10} color={tokens.status.warn} variant="filled" />
                   <Text style={styles.ratingText}>{product.ratings || '4.5'}</Text>
                 </View>
               </View>
@@ -1077,12 +1080,12 @@ const ProductDetailPage = () => {
               accessibilityRole="button"
               accessibilityLabel="Share product"
             >
-              <Ionicons name="share-social-outline" size={15} color="#64748B" />
+              <Icon name="share" size={15} color={tokens.text.secondary} />
             </TouchableOpacity>
           </View>
 
           {/* Price & Status Badges */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: isSeasonal ? 10 : 18, flexWrap: 'wrap', gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
               <Text style={styles.price}>₹{activeVariant.price}</Text>
               {discountPercent > 0 && (
@@ -1097,13 +1100,13 @@ const ProductDetailPage = () => {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 {isMerchantOffline && (
                   <View style={styles.statusPillWarning}>
-                    <Ionicons name="moon" size={10} color="#B45309" style={{ marginRight: 4 }} />
+                    <Icon name="moon" size={10} color={tokens.status.warn} variant="filled" style={{ marginRight: 4 }} />
                     <Text style={styles.statusPillWarningText}>Store offline</Text>
                   </View>
                 )}
                 {product?.isTriable && (
                   <View style={styles.statusPillSuccess}>
-                    <Ionicons name="flash" size={10} color="#059669" style={{ marginRight: 4 }} />
+                    <Icon name="flash" size={10} color={tokens.status.ok} variant="filled" style={{ marginRight: 4 }} />
                     <Text style={styles.statusPillSuccessText}>Try & Buy</Text>
                   </View>
                 )}
@@ -1111,21 +1114,30 @@ const ProductDetailPage = () => {
             )}
           </View>
 
+          {isSeasonal && (
+            <View style={styles.seasonalGiftPill}>
+              <GiftIcon size={14} />
+              <Text style={styles.seasonalGiftText}>
+                Festive gifting ready • Try at home before gifting
+              </Text>
+            </View>
+          )}
+
           {/* Applicable Offers & Coupons */}
           {applicableOffers.length > 0 && (
             <View style={styles.offersSection}>
               <View style={styles.offersSectionHeader}>
                 <View style={styles.offersSectionTitleRow}>
-                  <Ionicons name="pricetag" size={14} color={BrandColors.primaryDeep} />
+                  <Icon name="tag" size={14} color={tokens.brand.dark} variant="filled" />
                   <Text style={styles.offersSectionTitle}>Applicable Offers & Coupons</Text>
                 </View>
-                <View style={[styles.offersCountPill, { backgroundColor: BrandColors.softCyan }]}>
-                  <Text style={[styles.offersCountText, { color: BrandColors.primaryDeep }]}>
+                <View style={[styles.offersCountPill, { backgroundColor: tokens.brand.soft }]}>
+                  <Text style={[styles.offersCountText, { color: tokens.brand.dark }]}>
                     {applicableOffers.length} available
                   </Text>
                 </View>
               </View>
-              <MerchantCouponCarousel offers={applicableOffers} theme={theme} />
+              <MerchantCouponCarousel offers={applicableOffers} />
             </View>
           )}
 
@@ -1134,20 +1146,20 @@ const ProductDetailPage = () => {
             <View style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: '#FEF2F2',
+              backgroundColor: tokens.status.errSoft,
               borderWidth: 1,
-              borderColor: '#FECACA',
+              borderColor: tokens.status.err,
               borderRadius: 12,
               padding: 12,
               marginBottom: 16,
               gap: 10,
             }}>
-              <Ionicons name="alert-circle" size={20} color="#DC2626" />
+              <Icon name="alert" size={20} color={tokens.status.err} variant="filled" />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#991B1B' }}>
+                <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.status.err }}>
                   Store Currently Inactive
                 </Text>
-                <Text style={{ fontSize: 11.5, color: '#B91C1C', marginTop: 2, lineHeight: 16 }}>
+                <Text style={{ fontSize: 11.5, color: tokens.status.err, marginTop: 2, lineHeight: 16 }}>
                   This partner merchant is temporarily not accepting orders. Items cannot be added to your bag.
                 </Text>
               </View>
@@ -1158,20 +1170,20 @@ const ProductDetailPage = () => {
             <View style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: '#F8FAFC',
+              backgroundColor: tokens.bg,
               borderWidth: 1,
-              borderColor: '#E2E8F0',
+              borderColor: tokens.border,
               borderRadius: 12,
               padding: 12,
               marginBottom: 16,
               gap: 10,
             }}>
-              <Ionicons name="information-circle" size={20} color="#64748B" />
+              <Icon name="info" size={20} color={tokens.text.secondary} variant="filled" />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#1E293B' }}>
+                <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.text.primary }}>
                   Currently Out of Stock
                 </Text>
-                <Text style={{ fontSize: 11.5, color: '#64748B', marginTop: 2, lineHeight: 16 }}>
+                <Text style={{ fontSize: 11.5, color: tokens.text.secondary, marginTop: 2, lineHeight: 16 }}>
                   All sizes for this product are currently sold out. Check back later or save to your wishlist.
                 </Text>
               </View>
@@ -1220,7 +1232,7 @@ const ProductDetailPage = () => {
                 )}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color="#64748B" />
+            <Icon name="fwd" size={16} color={tokens.text.secondary} />
           </TouchableOpacity>
 
           {/* Dual Availability Banner - Store available when Warehouse is primary */}
@@ -1242,14 +1254,14 @@ const ProductDetailPage = () => {
               accessibilityLabel={`Also in store at ${product.shopMerchantName || product.merchantId?.shopName || 'Store'}`}
             >
               <View style={styles.dualBannerLeft}>
-                <Ionicons name="storefront-outline" size={14} color="#64748B" />
+                <Icon name="store" size={14} color={tokens.text.secondary} />
                 <Text style={styles.dualBannerText} numberOfLines={1}>
                   Also in store at <Text style={styles.dualBannerBold}>{product.shopMerchantName || product.merchantId?.shopName || 'Store'}</Text>
                 </Text>
               </View>
               <View style={styles.dualBannerAction}>
                 <Text style={styles.dualBannerActionText}>View</Text>
-                <Ionicons name="chevron-forward" size={13} color="#64748B" />
+                <Icon name="fwd" size={13} color={tokens.text.secondary} />
               </View>
             </TouchableOpacity>
           )}
@@ -1276,14 +1288,14 @@ const ProductDetailPage = () => {
               accessibilityLabel="Also available in FlashMart Warehouse"
             >
               <View style={styles.dualBannerLeft}>
-                <Ionicons name="flash-outline" size={14} color="#64748B" />
+                <Icon name="flash" size={14} color={tokens.text.secondary} />
                 <Text style={styles.dualBannerText} numberOfLines={1}>
                   Also available in <Text style={styles.dualBannerBold}>FlashMart Warehouse</Text>
                 </Text>
               </View>
               <View style={styles.dualBannerAction}>
                 <Text style={styles.dualBannerActionText}>View</Text>
-                <Ionicons name="chevron-forward" size={13} color="#64748B" />
+                <Icon name="fwd" size={13} color={tokens.text.secondary} />
               </View>
             </TouchableOpacity>
           )}
@@ -1318,7 +1330,7 @@ const ProductDetailPage = () => {
                       accessibilityState={{ selected: isSelected }}
                       style={[
                         styles.colorChip,
-                        isSelected && { borderColor: BrandColors.primaryDeep, borderWidth: 1.5, backgroundColor: '#FFFFFF' },
+                        isSelected && { borderColor: tokens.brand.dark, borderWidth: 1.5, backgroundColor: tokens.surface },
                       ]}
                     >
                       <View
@@ -1333,7 +1345,7 @@ const ProductDetailPage = () => {
                           },
                         ]}
                       />
-                      <Text style={[styles.chipText, isSelected && { color: BrandColors.primaryDeep, fontFamily: Typography.fontFamily.bold }]}>
+                      <Text style={[styles.chipText, isSelected && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }]}>
                         {formatText(c.name)}
                       </Text>
                     </TouchableOpacity>
@@ -1368,14 +1380,14 @@ const ProductDetailPage = () => {
                   accessibilityState={{ selected: isSelected, disabled: outOfStock }}
                   style={[
                     styles.sizeChip,
-                    isSelected && { backgroundColor: '#EBFDFF', borderColor: '#0E7490', borderWidth: 1.5 },
+                    isSelected && { backgroundColor: tokens.brand.soft, borderColor: tokens.brand.dark, borderWidth: 1.5 },
                     outOfStock && styles.disabledSizeChip,
                   ]}
                 >
                   <Text
                     style={[
                       styles.sizeText,
-                      isSelected && [styles.selectedSizeText, { color: '#0E7490' }],
+                      isSelected && [styles.selectedSizeText, { color: tokens.brand.dark }],
                       outOfStock && styles.disabledSizeText,
                     ]}
                   >
@@ -1391,7 +1403,7 @@ const ProductDetailPage = () => {
           <View style={styles.perksCard}>
             <View style={styles.perksHeader}>
               <View style={styles.perksHeaderLeft}>
-                <Ionicons name="sparkles" size={12} color="#0F172A" />
+                <Icon name="sparkle" size={12} color={tokens.text.primary} variant="filled" />
                 <Text style={styles.perksHeaderTitle}>FLASHFITS PROMISE</Text>
               </View>
               <TouchableOpacity
@@ -1406,7 +1418,7 @@ const ProductDetailPage = () => {
                 accessibilityLabel="How FlashFits Promise works"
               >
                 <Text style={styles.perksHowItWorksText}>How it works</Text>
-                <Ionicons name="chevron-forward" size={11} color="#64748B" />
+                <Icon name="fwd" size={11} color={tokens.text.secondary} />
               </TouchableOpacity>
             </View>
 
@@ -1423,8 +1435,8 @@ const ProductDetailPage = () => {
                   accessibilityRole="button"
                   accessibilityLabel="Try and Buy, try before paying"
                 >
-                  <View style={[styles.perkIconWrap, { backgroundColor: '#F0FDF4' }]}>
-                    <Ionicons name="shirt-outline" size={15} color="#16A34A" />
+                  <View style={[styles.perkIconWrap, { backgroundColor: tokens.status.okSoft }]}>
+                    <Icon name="shirt" size={15} color={tokens.status.ok} />
                   </View>
                   <View style={styles.perkContent}>
                     <Text style={styles.perkTitle}>Try & Buy</Text>
@@ -1442,8 +1454,8 @@ const ProductDetailPage = () => {
                   accessibilityRole="button"
                   accessibilityLabel="30-Minute Delivery, quick to your door"
                 >
-                  <View style={[styles.perkIconWrap, { backgroundColor: '#FEF3C7' }]}>
-                    <Ionicons name="flash-outline" size={15} color="#D97706" />
+                  <View style={[styles.perkIconWrap, { backgroundColor: tokens.status.warnSoft }]}>
+                    <Icon name="flash" size={15} color={tokens.status.warn} />
                   </View>
                   <View style={styles.perkContent}>
                     <Text style={styles.perkTitle}>30-Min Delivery</Text>
@@ -1464,8 +1476,8 @@ const ProductDetailPage = () => {
                   accessibilityRole="button"
                   accessibilityLabel="Instant Return, hand back on spot"
                 >
-                  <View style={[styles.perkIconWrap, { backgroundColor: '#EFF6FF' }]}>
-                    <Ionicons name="refresh-outline" size={15} color="#2563EB" />
+                  <View style={[styles.perkIconWrap, { backgroundColor: tokens.brand.soft }]}>
+                    <Icon name="refresh" size={15} color={tokens.brand.dark} />
                   </View>
                   <View style={styles.perkContent}>
                     <Text style={styles.perkTitle}>Instant Return</Text>
@@ -1483,8 +1495,8 @@ const ProductDetailPage = () => {
                   accessibilityRole="button"
                   accessibilityLabel="Store Price, same price as store"
                 >
-                  <View style={[styles.perkIconWrap, { backgroundColor: '#FAF5FF' }]}>
-                    <Ionicons name="pricetag-outline" size={15} color="#9333EA" />
+                  <View style={[styles.perkIconWrap, { backgroundColor: tokens.accent.soft }]}>
+                    <Icon name="tag" size={15} color={tokens.brand.dark} />
                   </View>
                   <View style={styles.perkContent}>
                     <Text style={styles.perkTitle}>Store Price</Text>
@@ -1504,7 +1516,7 @@ const ProductDetailPage = () => {
               accessibilityRole="button"
               accessibilityLabel="Rider waits while you try, 100% original brand sourcing. View details"
             >
-              <Ionicons name="shield-checkmark" size={12} color="#059669" />
+              <Icon name="shield-checkmark" size={12} color={tokens.status.ok} variant="filled" />
               <Text style={styles.perksFooterText}>
                 Rider waits while you try • 100% Original Brand Sourcing
               </Text>
@@ -1512,7 +1524,7 @@ const ProductDetailPage = () => {
           </View>
 
           <View style={{ marginBottom: 26 }}>
-            <View style={{ flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E2E8F0', marginBottom: 16 }}>
+            <View style={{ flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: tokens.border, marginBottom: 16 }}>
               {[
                 { id: 'details', label: 'Details' },
                 ...(product.features?.length ? [{ id: 'features', label: 'Highlights' }] : []),
@@ -1521,12 +1533,12 @@ const ProductDetailPage = () => {
                 <TouchableOpacity
                   key={tab.id}
                   onPress={() => setActiveDetailTab(tab.id as any)}
-                  style={{ paddingVertical: 10, marginRight: 24, borderBottomWidth: 2, borderBottomColor: activeDetailTab === tab.id ? BrandColors.matteBlack : 'transparent', paddingHorizontal: 2 }}
+                  style={{ paddingVertical: 10, marginRight: 24, borderBottomWidth: 2, borderBottomColor: activeDetailTab === tab.id ? tokens.cta.primary : 'transparent', paddingHorizontal: 2 }}
                   accessibilityRole="tab"
                   accessibilityLabel={tab.label}
                   accessibilityState={{ selected: activeDetailTab === tab.id }}
                 >
-                  <Text style={{ fontSize: 13, fontFamily: activeDetailTab === tab.id ? Typography.fontFamily.semiBold : Typography.fontFamily.medium, color: activeDetailTab === tab.id ? BrandColors.matteBlack : '#64748B' }}>
+                  <Text style={{ fontSize: 13, fontFamily: activeDetailTab === tab.id ? Typography.fontFamily.semiBold : Typography.fontFamily.medium, color: activeDetailTab === tab.id ? tokens.text.primary : tokens.text.secondary }}>
                     {tab.label}
                   </Text>
                 </TouchableOpacity>
@@ -1555,7 +1567,7 @@ const ProductDetailPage = () => {
                       <Text style={{
                         fontSize: 12,
                         fontFamily: Typography.fontFamily.bold,
-                        color: BrandColors.matteBlack,
+                        color: tokens.text.primary,
                         textDecorationLine: 'underline',
                       }}>
                         {isDescExpanded ? 'Read Less' : '... Read More'}
@@ -1569,7 +1581,7 @@ const ProductDetailPage = () => {
                 <View>
                   {product.features?.map((feature: string, index: number) => (
                     <View key={index} style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8, paddingHorizontal: 4 }}>
-                      <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#94A3B8', marginTop: 8, marginRight: 10 }} />
+                      <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: tokens.text.faint, marginTop: 8, marginRight: 10 }} />
                       <Text style={[styles.description, { flex: 1, lineHeight: 20 }]}>{feature}</Text>
                     </View>
                   ))}
@@ -1580,8 +1592,8 @@ const ProductDetailPage = () => {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
                   {product.attributes?.map((attr: any, index: number) => (
                     <View key={index} style={{ width: '50%', marginBottom: 14, paddingRight: 8 }}>
-                      <Text style={{ fontSize: 11, color: '#64748B', fontFamily: Typography.fontFamily.medium, textTransform: 'uppercase', marginBottom: 3, letterSpacing: 0.5 }}>{formatText(attr.attributeId?.name || attr.attribute?.name || attr.name || attr.key || 'Specification')}</Text>
-                      <Text style={{ fontSize: 13, color: '#1E293B', fontFamily: Typography.fontFamily.semiBold }}>{formatText(attr.value)}</Text>
+                      <Text style={{ fontSize: 11, color: tokens.text.secondary, fontFamily: Typography.fontFamily.medium, textTransform: 'uppercase', marginBottom: 3, letterSpacing: 0.5 }}>{formatText(attr.attributeId?.name || attr.attribute?.name || attr.name || attr.key || 'Specification')}</Text>
+                      <Text style={{ fontSize: 13, color: tokens.text.primary, fontFamily: Typography.fontFamily.semiBold }}>{formatText(attr.value)}</Text>
                     </View>
                   ))}
                 </View>
@@ -1623,7 +1635,7 @@ const ProductDetailPage = () => {
             <View style={[styles.relatedHeader, { justifyContent: 'space-between', marginBottom: 14 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text style={[styles.sectionTitle, { marginBottom: 0, marginTop: 0 }]}>You may also like</Text>
-                {loadingRelated && <ActivityIndicator size="small" color={theme.primary} />}
+                {loadingRelated && <ActivityIndicator size="small" color={tokens.brand.dark} />}
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -1637,9 +1649,9 @@ const ProductDetailPage = () => {
                     setShowOnlyNearby(val);
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   }}
-                  trackColor={{ false: '#E2E8F0', true: BrandColors.primary }}
-                  thumbColor="#FFFFFF"
-                  ios_backgroundColor="#E2E8F0"
+                  trackColor={{ false: tokens.border, true: tokens.brand.primary }}
+                  thumbColor={tokens.surface}
+                  ios_backgroundColor={tokens.border}
                   style={{ transform: [{ scale: 0.75 }] }}
                 />
               </View>
@@ -1686,17 +1698,18 @@ const ProductDetailPage = () => {
 
         <Animated.View style={{ transform: [{ scale: wishlistScale }] }}>
           <TouchableOpacity
-            style={[styles.wishlistBtn, isWishlisted && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' }]}
+            style={[styles.wishlistBtn, isWishlisted && { borderColor: tokens.status.err, backgroundColor: tokens.status.errSoft }]}
             onPress={handleWishlistToggle}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
             accessibilityState={{ selected: isWishlisted }}
           >
-            <Ionicons
-              name={isWishlisted ? 'heart' : 'heart-outline'}
+            <Icon
+              name="heart"
               size={21}
-              color={isWishlisted ? '#DC2626' : '#64748B'}
+              color={isWishlisted ? tokens.status.err : tokens.text.secondary}
+              variant={isWishlisted ? 'filled' : 'outline'}
             />
           </TouchableOpacity>
         </Animated.View>
@@ -1708,19 +1721,19 @@ const ProductDetailPage = () => {
           accessibilityRole="button"
           accessibilityLabel={`Open shopping bag${instantCartCount + courierCartCount > 0 ? `, ${instantCartCount + courierCartCount} items` : ''}`}
         >
-          <Ionicons name="bag-handle-outline" size={21} color="#64748B" />
+          <Icon name="bag-handle-outline" size={21} color={tokens.text.secondary} />
 
           {instantCartCount > 0 && (
-            <View style={[styles.cartBadge, styles.cartInstantBadge, { backgroundColor: '#B45309' }]}>
+            <View style={[styles.cartBadge, styles.cartInstantBadge, { backgroundColor: tokens.status.warn }]}>
               <View style={[styles.cartBadgeContent, { paddingLeft: 2 }]}>
                 <Text style={styles.cartBadgeText}>{instantCartCount > 9 ? '9+' : instantCartCount}</Text>
-                <Ionicons name="flash" size={6} color="#fff" style={{ marginLeft: 1 }} />
+                <Icon name="flash" size={6} color={tokens.cta.onPrimary} variant="filled" style={{ marginLeft: 1 }} />
               </View>
             </View>
           )}
 
           {courierCartCount > 0 && (
-            <View style={[styles.cartBadge, styles.cartCourierBadge, { backgroundColor: BrandColors.primaryDeep }]}>
+            <View style={[styles.cartBadge, styles.cartCourierBadge, { backgroundColor: tokens.cta.primary }]}>
               <Text style={styles.cartBadgeText}>{courierCartCount > 9 ? '9+' : courierCartCount}</Text>
             </View>
           )}
@@ -1737,10 +1750,10 @@ const ProductDetailPage = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Decrease quantity in cart"
               >
-                <Ionicons
+                <Icon
                   name={currentInCartQty <= 1 ? 'trash-outline' : 'remove'}
                   size={17}
-                  color={currentInCartQty <= 1 ? '#EF4444' : '#0F172A'}
+                  color={currentInCartQty <= 1 ? '#EF4444' : tokens.text.primary}
                 />
               </TouchableOpacity>
               <Text style={styles.inPageStepQty}>{currentInCartQty}</Text>
@@ -1752,7 +1765,7 @@ const ProductDetailPage = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Increase quantity in cart"
               >
-                <Ionicons name="add" size={18} color="#0F172A" />
+                <Icon name="add" size={18} color={tokens.text.primary} />
               </TouchableOpacity>
             </View>
 
@@ -1764,12 +1777,12 @@ const ProductDetailPage = () => {
               accessibilityLabel="Go to cart"
             >
               <LinearGradient
-                colors={theme.buttonGradient || BrandColors.buttonGradient}
+                colors={[tokens.cta.primary, tokens.brand.dark]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={[StyleSheet.absoluteFill, { borderRadius: 14 }]}
               />
-              <Ionicons name="bag-check-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+              <Icon name="bag-check-outline" size={18} color={tokens.cta.onPrimary} style={{ marginRight: 8 }} />
               <Text style={styles.cartBtnText}>GO TO CART</Text>
             </TouchableOpacity>
           </View>
@@ -1793,39 +1806,39 @@ const ProductDetailPage = () => {
           >
             <LinearGradient
               colors={
-                isEntirelyOutOfStock 
-                  ? ['#64748B', '#475569'] 
-                  : isMaxStockInCart 
-                    ? ['#475569', '#334155'] 
-                    : (theme.buttonGradient || BrandColors.buttonGradient)
+                isEntirelyOutOfStock
+                  ? [tokens.text.secondary, tokens.text.matte]
+                  : isMaxStockInCart
+                    ? [tokens.text.matte, tokens.text.primary]
+                    : [tokens.cta.primary, tokens.brand.dark]
               }
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={[StyleSheet.absoluteFill, { borderRadius: 14 }]}
             />
             {isAdding ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
+              <ActivityIndicator color={tokens.cta.onPrimary} size="small" />
             ) : (
               <>
-                <Ionicons 
+                <Icon
                   name={
-                    isEntirelyOutOfStock 
-                      ? "alert-circle-outline" 
-                      : isMaxStockInCart 
-                        ? "checkmark-circle-outline" 
+                    isEntirelyOutOfStock
+                      ? "alert-circle-outline"
+                      : isMaxStockInCart
+                        ? "checkmark-circle-outline"
                         : "bag-handle-outline"
-                  } 
-                  size={18} 
-                  color="#FFFFFF" 
-                  style={{ marginRight: 8 }} 
+                  }
+                  size={18}
+                  color={tokens.cta.onPrimary}
+                  style={{ marginRight: 8 }}
                 />
                 <Text style={styles.cartBtnText}>
-                  {isStoreInactive 
-                    ? 'STORE INACTIVE' 
-                    : isEntirelyOutOfStock 
-                      ? 'OUT OF STOCK' 
-                      : isMaxStockInCart 
-                        ? (activeVariantStock === 1 ? 'MAX IN BAG (1 LEFT)' : 'MAX QUANTITY IN BAG') 
+                  {isStoreInactive
+                    ? 'STORE INACTIVE'
+                    : isEntirelyOutOfStock
+                      ? 'OUT OF STOCK'
+                      : isMaxStockInCart
+                        ? (activeVariantStock === 1 ? 'MAX IN BAG (1 LEFT)' : 'MAX QUANTITY IN BAG')
                         : 'ADD TO BAG'}
                 </Text>
               </>
@@ -1857,12 +1870,12 @@ const ProductDetailPage = () => {
             {/* Header Row */}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
               <View>
-                <Text style={{ fontSize: 16, fontFamily: Typography.fontFamily.bold, color: '#0F172A' }}>
+                <Text style={{ fontSize: 16, fontFamily: Typography.fontFamily.bold, color: tokens.text.primary }}>
                   {hasAnyTryAndBuy
                     ? (flashmartAvailable && directStoreAvailable ? 'Select Delivery Option' : 'Doorstep Try & Buy')
                     : 'Select Delivery Option'}
                 </Text>
-                <Text style={{ fontSize: 12, color: '#64748B', fontFamily: Typography.fontFamily.medium, marginTop: 2 }}>
+                <Text style={{ fontSize: 12, color: tokens.text.secondary, fontFamily: Typography.fontFamily.medium, marginTop: 2 }}>
                   {hasAnyTryAndBuy
                     ? (flashmartAvailable && directStoreAvailable
                         ? "Choose your preferred Try & Buy option"
@@ -1874,45 +1887,45 @@ const ProductDetailPage = () => {
               </View>
               <TouchableOpacity
                 onPress={() => setDeliveryOptionsModalVisible(false)}
-                style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }}
+                style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: tokens.surfaceAlt, justifyContent: 'center', alignItems: 'center' }}
                 activeOpacity={0.7}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityRole="button"
                 accessibilityLabel="Close delivery options modal"
               >
-                <Ionicons name="close" size={18} color="#64748B" />
+                <Icon name="close" size={18} color={tokens.text.secondary} />
               </TouchableOpacity>
             </View>
 
             {/* Item Summary Pill */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: '#F8FAFC', borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: '#F1F5F9' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: tokens.bg, borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: tokens.border }}>
               <Image
                 source={{ uri: optimizeCloudinaryUrl(activeVariant?.images?.[0]?.url, 'THUMB') }}
-                style={{ width: 38, height: 46, borderRadius: 8, backgroundColor: '#E2E8F0' }}
+                style={{ width: 38, height: 46, borderRadius: 8, backgroundColor: tokens.surfaceAlt }}
                 contentFit="cover"
               />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#0F172A' }} numberOfLines={1}>
+                <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.text.primary }} numberOfLines={1}>
                   {product?.name}
                 </Text>
-                <Text style={{ fontSize: 11, color: selectedSize ? '#64748B' : '#DC2626', fontFamily: Typography.fontFamily.medium, marginTop: 2 }}>
-                  Size: <Text style={{ color: selectedSize ? '#0F172A' : '#DC2626', fontFamily: Typography.fontFamily.bold }}>{selectedSize || 'Not Selected'}</Text>
+                <Text style={{ fontSize: 11, color: selectedSize ? tokens.text.secondary : tokens.status.err, fontFamily: Typography.fontFamily.medium, marginTop: 2 }}>
+                  Size: <Text style={{ color: selectedSize ? tokens.text.primary : tokens.status.err, fontFamily: Typography.fontFamily.bold }}>{selectedSize || 'Not Selected'}</Text>
                   {selectedColor ? ` • Color: ${formatText(selectedColor)}` : ''}
                 </Text>
               </View>
-              <Text style={{ fontSize: 14, fontFamily: Typography.fontFamily.bold, color: BrandColors.primaryDeep }}>
+              <Text style={{ fontSize: 14, fontFamily: Typography.fontFamily.bold, color: tokens.brand.dark }}>
                 ₹{activeVariant?.price}
               </Text>
             </View>
 
             {/* Size Selector inside Pop Up */}
-            <View style={{ marginBottom: 14, backgroundColor: selectedSize ? '#F8FAFC' : '#FEF2F2', padding: 10, borderRadius: 12, borderWidth: 1, borderColor: selectedSize ? '#F1F5F9' : '#FCA5A5' }}>
+            <View style={{ marginBottom: 14, backgroundColor: selectedSize ? tokens.bg : tokens.status.errSoft, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: selectedSize ? tokens.border : tokens.status.err }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.bold, color: selectedSize ? '#0F172A' : '#DC2626' }}>
+                <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.bold, color: selectedSize ? tokens.text.primary : tokens.status.err }}>
                   {selectedSize ? `Size: ${selectedSize}` : '⚠️ Select Size (Required)'}
                 </Text>
                 {!selectedSize && (
-                  <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: '#DC2626' }}>
+                  <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: tokens.status.err }}>
                     Tap a size below
                   </Text>
                 )}
@@ -1940,9 +1953,9 @@ const ProductDetailPage = () => {
                         paddingHorizontal: 14,
                         paddingVertical: 9,
                         borderRadius: 8,
-                        backgroundColor: isSelected ? '#EBFDFF' : outOfStock ? '#F1F5F9' : '#FFFFFF',
+                        backgroundColor: isSelected ? tokens.brand.soft : outOfStock ? tokens.surfaceAlt : tokens.surface,
                         borderWidth: 1.5,
-                        borderColor: isSelected ? '#0E7490' : outOfStock ? '#E2E8F0' : selectedSize ? '#CBD5E1' : '#DC2626',
+                        borderColor: isSelected ? tokens.brand.dark : outOfStock ? tokens.border : selectedSize ? tokens.borderStrong : tokens.status.err,
                         minWidth: 44,
                         minHeight: 40,
                         alignItems: 'center',
@@ -1953,7 +1966,7 @@ const ProductDetailPage = () => {
                         style={{
                           fontSize: 12,
                           fontFamily: Typography.fontFamily.bold,
-                          color: isSelected ? '#0E7490' : outOfStock ? '#64748B' : '#0F172A',
+                          color: isSelected ? tokens.brand.dark : outOfStock ? tokens.text.secondary : tokens.text.primary,
                           textDecorationLine: outOfStock ? 'line-through' : 'none',
                         }}
                       >
@@ -1985,18 +1998,18 @@ const ProductDetailPage = () => {
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Ionicons
+                      <Icon
                         name={selectedFulfillmentMode === 'flashmart' ? "radio-button-on" : "radio-button-off"}
                         size={18}
-                        color={selectedFulfillmentMode === 'flashmart' ? '#047857' : '#64748B'}
+                        color={selectedFulfillmentMode === 'flashmart' ? tokens.status.ok : tokens.text.secondary}
                       />
-                      <Ionicons name="flash" size={16} color="#047857" />
+                      <Icon name="flash" size={16} color={tokens.status.ok} variant="filled" />
                       <Text style={styles.fulfillmentTitle}>
                         FlashMart Hub
                       </Text>
                     </View>
-                    <View style={[styles.fulfillmentBadge, { backgroundColor: '#ECFDF5' }]}>
-                      <Text style={[styles.fulfillmentBadgeText, { color: '#047857' }]}>
+                    <View style={[styles.fulfillmentBadge, { backgroundColor: tokens.status.okSoft }]}>
+                      <Text style={[styles.fulfillmentBadgeText, { color: tokens.status.ok }]}>
                         30 MINS
                       </Text>
                     </View>
@@ -2025,18 +2038,18 @@ const ProductDetailPage = () => {
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, marginRight: 8 }}>
-                      <Ionicons
+                      <Icon
                         name={selectedFulfillmentMode === 'directStore' ? "radio-button-on" : "radio-button-off"}
                         size={18}
-                        color={selectedFulfillmentMode === 'directStore' ? '#B45309' : '#64748B'}
+                        color={selectedFulfillmentMode === 'directStore' ? tokens.status.warn : tokens.text.secondary}
                       />
-                      <Ionicons name="storefront-outline" size={16} color="#B45309" />
+                      <Icon name="store" size={16} color={tokens.status.warn} />
                       <Text style={styles.fulfillmentTitle} numberOfLines={1}>
                         {merchantShopName}
                       </Text>
                     </View>
-                    <View style={[styles.fulfillmentBadge, { backgroundColor: isMerchantOffline ? '#FEE2E2' : '#FEF3C7' }]}>
-                      <Text style={[styles.fulfillmentBadgeText, { color: isMerchantOffline ? '#B91C1C' : '#92400E' }]}>
+                    <View style={[styles.fulfillmentBadge, { backgroundColor: isMerchantOffline ? tokens.status.errSoft : tokens.status.warnSoft }]}>
+                      <Text style={[styles.fulfillmentBadgeText, { color: isMerchantOffline ? tokens.status.err : tokens.status.warn }]}>
                         {isMerchantOffline ? 'STORE OFFLINE' : '30 MINS'}
                       </Text>
                     </View>
@@ -2051,8 +2064,8 @@ const ProductDetailPage = () => {
 
               {/* If neither Try & Buy option is available */}
               {!hasAnyTryAndBuy && (
-                <View style={{ padding: 12, backgroundColor: '#F8FAFC', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
-                  <Text style={{ fontSize: 12, color: '#64748B', fontFamily: Typography.fontFamily.medium }}>
+                <View style={{ padding: 12, backgroundColor: tokens.bg, borderRadius: 10, borderWidth: 1, borderColor: tokens.border }}>
+                  <Text style={{ fontSize: 12, color: tokens.text.secondary, fontFamily: Typography.fontFamily.medium }}>
                     ⚡ Doorstep Try & Buy is currently unavailable for this item in your area. You can order with Pan-India Courier delivery below.
                   </Text>
                 </View>
@@ -2075,16 +2088,16 @@ const ProductDetailPage = () => {
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons
+                    <Icon
                       name={selectedFulfillmentMode === 'courier' ? "radio-button-on" : "radio-button-off"}
                       size={18}
-                      color={selectedFulfillmentMode === 'courier' ? BrandColors.primaryDeep : '#64748B'}
+                      color={selectedFulfillmentMode === 'courier' ? tokens.brand.dark : tokens.text.secondary}
                     />
-                    <Ionicons name="cube-outline" size={16} color="#64748B" />
+                    <Icon name="box" size={16} color={tokens.text.secondary} />
                     <Text style={styles.fulfillmentTitle}>Pan-India Courier</Text>
                   </View>
-                  <View style={[styles.fulfillmentBadge, { backgroundColor: '#F1F5F9' }]}>
-                    <Text style={[styles.fulfillmentBadgeText, { color: '#475569' }]}>2–4 DAYS</Text>
+                  <View style={[styles.fulfillmentBadge, { backgroundColor: tokens.surfaceAlt }]}>
+                    <Text style={[styles.fulfillmentBadgeText, { color: tokens.text.matte }]}>2–4 DAYS</Text>
                   </View>
                 </View>
                 <Text style={[styles.fulfillmentSub, { marginLeft: 26 }]}>
@@ -2124,24 +2137,24 @@ const ProductDetailPage = () => {
               <LinearGradient
                 colors={
                   isMaxStockInCart 
-                    ? ['#475569', '#334155'] 
-                    : (theme.buttonGradient || BrandColors.buttonGradient)
+                    ? [tokens.text.matte, tokens.text.primary] 
+                    : [tokens.cta.primary, tokens.brand.dark]
                 }
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={StyleSheet.absoluteFill}
               />
               {isAdding ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color={tokens.cta.onPrimary} size="small" />
               ) : (
                 <>
-                  <Ionicons 
+                  <Icon 
                     name={isMaxStockInCart ? "checkmark-circle-outline" : "bag-add-outline"} 
                     size={18} 
-                    color="#FFFFFF" 
+                    color={tokens.cta.onPrimary} 
                   />
                   <Text
-                    style={{ color: '#FFFFFF', fontSize: 14, fontFamily: Typography.fontFamily.bold, maxWidth: '85%' }}
+                    style={{ color: tokens.cta.onPrimary, fontSize: 14, fontFamily: Typography.fontFamily.bold, maxWidth: '85%' }}
                     numberOfLines={1}
                     ellipsizeMode="tail"
                   >
@@ -2168,13 +2181,13 @@ const ProductDetailPage = () => {
         animationType="fade"
         onRequestClose={() => setLimitErrorModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-          <View style={{ backgroundColor: '#fff', padding: 24, borderRadius: 20, width: '100%', maxWidth: 340, alignItems: 'center' }}>
-            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#FEF2F2', justifyContent: 'center', alignItems: 'center', marginBottom: 16 }}>
-              <Ionicons name="warning-outline" size={26} color="#EF4444" />
+        <View style={{ flex: 1, backgroundColor: tokens.overlay, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: tokens.surface, padding: 24, borderRadius: 20, width: '100%', maxWidth: 340, alignItems: 'center' }}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: tokens.status.errSoft, justifyContent: 'center', alignItems: 'center', marginBottom: 16 }}>
+              <Icon name="warning-outline" size={26} color={tokens.status.err} />
             </View>
-            <Text style={{ fontSize: 16, fontFamily: Typography.fontFamily.bold, color: '#0F172A', marginBottom: 6, textAlign: 'center' }}>Cart limit reached</Text>
-            <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center', marginBottom: 22, lineHeight: 18 }}>
+            <Text style={{ fontSize: 16, fontFamily: Typography.fontFamily.bold, color: tokens.text.primary, marginBottom: 6, textAlign: 'center' }}>Cart limit reached</Text>
+            <Text style={{ fontSize: 13, color: tokens.text.secondary, textAlign: 'center', marginBottom: 22, lineHeight: 18 }}>
               {limitErrorMessage || "You can only have a maximum of 6 Try & Buy items per merchant. Please checkout your existing cart first to add more."}
             </Text>
             <TouchableOpacity
@@ -2188,12 +2201,12 @@ const ProductDetailPage = () => {
               accessibilityLabel="Go to cart"
             >
               <LinearGradient
-                colors={theme.buttonGradient || BrandColors.buttonGradient}
+                colors={[tokens.cta.primary, tokens.brand.dark]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
-              <Text style={{ color: '#fff', fontSize: 13, fontFamily: Typography.fontFamily.bold }}>Go to cart</Text>
+              <Text style={{ color: tokens.cta.onPrimary, fontSize: 13, fontFamily: Typography.fontFamily.bold }}>Go to cart</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -2220,7 +2233,7 @@ const ProductDetailPage = () => {
             <View style={styles.promiseModalHeader}>
               <View style={styles.promiseModalHeaderLeft}>
                 <View style={styles.promiseIconBadge}>
-                  <Ionicons name="sparkles" size={16} color="#0F172A" />
+                  <Icon name="sparkle" size={16} color={tokens.text.primary} variant="filled" />
                 </View>
                 <View>
                   <Text style={styles.promiseModalTitle}>The FlashFits Experience</Text>
@@ -2234,7 +2247,7 @@ const ProductDetailPage = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Close FlashFits Promise modal"
               >
-                <Ionicons name="close" size={18} color="#64748B" />
+                <Icon name="close" size={18} color={tokens.text.secondary} />
               </TouchableOpacity>
             </View>
 
@@ -2242,8 +2255,8 @@ const ProductDetailPage = () => {
               <View style={styles.promiseList}>
                 {/* 1. Try & Buy */}
                 <View style={styles.promiseRow}>
-                  <View style={[styles.promiseRowIcon, { backgroundColor: '#F0FDF4' }]}>
-                    <Ionicons name="shirt" size={18} color="#16A34A" />
+                  <View style={[styles.promiseRowIcon, { backgroundColor: tokens.status.okSoft }]}>
+                    <Icon name="shirt" size={18} color={tokens.status.ok} variant="filled" />
                   </View>
                   <View style={styles.promiseRowText}>
                     <Text style={styles.promiseRowTitle}>Doorstep Try & Buy</Text>
@@ -2255,8 +2268,8 @@ const ProductDetailPage = () => {
 
                 {/* 2. 30 Min Delivery */}
                 <View style={styles.promiseRow}>
-                  <View style={[styles.promiseRowIcon, { backgroundColor: '#FEF3C7' }]}>
-                    <Ionicons name="flash" size={18} color="#D97706" />
+                  <View style={[styles.promiseRowIcon, { backgroundColor: tokens.status.warnSoft }]}>
+                    <Icon name="flash" size={18} color={tokens.status.warn} variant="filled" />
                   </View>
                   <View style={styles.promiseRowText}>
                     <Text style={styles.promiseRowTitle}>30-Minute Quick Delivery</Text>
@@ -2268,34 +2281,34 @@ const ProductDetailPage = () => {
 
                 {/* 3. Instant Return */}
                 <View style={styles.promiseRow}>
-                  <View style={[styles.promiseRowIcon, { backgroundColor: '#EFF6FF' }]}>
-                    <Ionicons name="refresh" size={18} color="#2563EB" />
+                  <View style={[styles.promiseRowIcon, { backgroundColor: tokens.brand.soft }]}>
+                    <Icon name="refresh" size={18} color={tokens.brand.dark} />
                   </View>
                   <View style={styles.promiseRowText}>
                     <Text style={styles.promiseRowTitle}>Instant Return on Spot</Text>
                     <Text style={styles.promiseRowDesc}>
-                      Doesn't fit or meet expectations? Hand it directly back to the delivery partner with zero questions asked.
+                      Doesn&apos;t fit or meet expectations? Hand it directly back to the delivery partner with zero questions asked.
                     </Text>
                   </View>
                 </View>
 
                 {/* 4. Store Price Guarantee */}
                 <View style={styles.promiseRow}>
-                  <View style={[styles.promiseRowIcon, { backgroundColor: '#FAF5FF' }]}>
-                    <Ionicons name="pricetag" size={18} color="#9333EA" />
+                  <View style={[styles.promiseRowIcon, { backgroundColor: tokens.accent.soft }]}>
+                    <Icon name="tag" size={18} color={tokens.brand.dark} variant="filled" />
                   </View>
                   <View style={styles.promiseRowText}>
                     <Text style={styles.promiseRowTitle}>Same Price as in Store</Text>
                     <Text style={styles.promiseRowDesc}>
-                      Zero hidden markups. You pay the exact official price printed on the store's physical price tag.
+                      Zero hidden markups. You pay the exact official price printed on the store&apos;s physical price tag.
                     </Text>
                   </View>
                 </View>
 
                 {/* 5. Rider Waits While You Try */}
                 <View style={styles.promiseRow}>
-                  <View style={[styles.promiseRowIcon, { backgroundColor: '#FFF7ED' }]}>
-                    <Ionicons name="timer" size={18} color="#EA580C" />
+                  <View style={[styles.promiseRowIcon, { backgroundColor: tokens.status.warnSoft }]}>
+                    <Icon name="clock" size={18} color={tokens.status.warn} variant="filled" />
                   </View>
                   <View style={styles.promiseRowText}>
                     <Text style={styles.promiseRowTitle}>Rider Waits While You Try</Text>
@@ -2307,8 +2320,8 @@ const ProductDetailPage = () => {
 
                 {/* 6. 100% Genuine */}
                 <View style={styles.promiseRow}>
-                  <View style={[styles.promiseRowIcon, { backgroundColor: '#ECFDF5' }]}>
-                    <Ionicons name="shield-checkmark" size={18} color="#059669" />
+                  <View style={[styles.promiseRowIcon, { backgroundColor: tokens.status.okSoft }]}>
+                    <Icon name="shield-checkmark" size={18} color={tokens.status.ok} variant="filled" />
                   </View>
                   <View style={styles.promiseRowText}>
                     <Text style={styles.promiseRowTitle}>100% Authentic Products</Text>
@@ -2322,7 +2335,7 @@ const ProductDetailPage = () => {
 
             <TouchableOpacity
               onPress={() => setShowPromiseModal(false)}
-              style={[styles.promiseGotItBtn, { backgroundColor: BrandColors.primaryDeep }]}
+              style={[styles.promiseGotItBtn, { backgroundColor: tokens.cta.primary }]}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel="Got it, looks great"
@@ -2346,1051 +2359,1070 @@ const ProductDetailPage = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    gap: 10,
-  },
-  loadingText: {
-    fontSize: 12.5,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-    gap: 10,
-  },
-  errorText: {
-    fontSize: 14,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.semiBold,
-  },
-  backButton: {
-    paddingHorizontal: 22,
-    paddingVertical: 11,
-    borderRadius: 12,
-    marginTop: 6,
-  },
-  backButtonText: {
-    color: '#FFFFFF',
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: 13,
-  },
-  feedbackIndicator: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    zIndex: 1000,
-    alignItems: 'center',
-  },
-  feedbackBlur: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 16,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    overflow: 'hidden',
-  },
-  feedbackText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontFamily: Typography.fontFamily.semiBold,
-    flex: 1,
-  },
-  viewCartText: {
-    fontSize: 10.5,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.4,
-  },
-  header: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 100,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  headerContent: {
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-  },
-  headerIcon: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#0F172A',
-    textAlign: 'center',
-    marginHorizontal: 8,
-    letterSpacing: -0.1,
-  },
-  staticHeader: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 110,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-  },
-  staticIcon: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 17,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    overflow: 'hidden',
-  },
-  imageGallery: {
-    height: IMAGE_HEIGHT,
-    backgroundColor: '#F8FAFC',
-    overflow: 'hidden',
-  },
-  mainImage: {
-    width: '100%',
-    height: '100%',
-  },
-  imageCounter: {
-    position: 'absolute',
-    top: 58,
-    right: 14,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 10,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    overflow: 'hidden',
-  },
-  imageCounterText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.medium,
-    letterSpacing: 0.3,
-  },
-  imageBottomShade: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 110,
-  },
-  pagination: {
-    position: 'absolute',
-    bottom: 32,
-    flexDirection: 'row',
-    alignSelf: 'center',
-    gap: 5,
-  },
-  dot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: 'rgba(255,255,255,0.4)',
-  },
-  activeDot: {
-    width: 18,
-    borderRadius: 2.5,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    backgroundColor: '#FFFFFF',
-    marginTop: -28,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -3 },
-        shadowOpacity: 0.03,
-        shadowRadius: 8,
-      },
-    }),
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-  },
-  brand: {
-    fontSize: 10.5,
-    fontFamily: Typography.fontFamily.semiBold,
-    textTransform: 'uppercase',
-    letterSpacing: 1.1,
-    marginBottom: 4,
-  },
-  name: {
-    fontSize: 16.5,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#0F172A',
-    letterSpacing: -0.2,
-    lineHeight: 21,
-  },
-  ratingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 7,
-    backgroundColor: '#F8FAFC',
-    gap: 3,
-    marginTop: 2,
-  },
-  ratingText: {
-    color: '#475569',
-    fontSize: 10.5,
-    fontFamily: Typography.fontFamily.medium,
-  },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    gap: 8,
-  },
-  price: {
-    fontSize: 18,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    letterSpacing: -0.2,
-  },
-  mrp: {
-    fontSize: 12.5,
-    color: '#64748B',
-    textDecorationLine: 'line-through',
-    fontFamily: Typography.fontFamily.regular,
-  },
-  discountBadge: {
-    paddingHorizontal: 2,
-    paddingVertical: 3,
-  },
-  discountText: {
-    fontSize: 12,
-    color: '#047857',
-    fontFamily: Typography.fontFamily.semiBold,
-    letterSpacing: 0.1,
-  },
-  statusPillWarning: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    paddingVertical: 4,
-    paddingHorizontal: 9,
-    borderRadius: 7,
-  },
-  statusPillWarningText: {
-    color: '#B45309',
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.semiBold,
-  },
-  statusPillSuccess: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDF7',
-    paddingVertical: 4,
-    paddingHorizontal: 9,
-    borderRadius: 7,
-  },
-  statusPillSuccessText: {
-    color: '#059669',
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.semiBold,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#F1F5F9',
-    marginBottom: 18,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#0F172A',
-    marginBottom: 9,
-    marginTop: 2,
-    letterSpacing: -0.1,
-  },
-  sectionSubtitle: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#64748B',
-  },
-  selectionRow: {
-    marginBottom: 18,
-  },
-  colorChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 9,
-    backgroundColor: '#F8FAFC',
-    marginRight: 8,
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-  },
-  colorCircle: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.06)',
-  },
-  chipText: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#475569',
-  },
-  sizeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 22,
-  },
-  sizeChip: {
-    width: 42,
-    height: 40,
-    borderRadius: 9,
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-    overflow: 'hidden',
-  },
-  disabledSizeChip: {
-    opacity: 0.55,
-    backgroundColor: '#F1F5F9',
-  },
-  sizeText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#334155',
-  },
-  selectedSizeText: {
-    color: '#FFFFFF',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  disabledSizeText: {
-    color: '#475569',
-  },
-  strikethrough: {
-    position: 'absolute',
-    width: '70%',
-    height: 1,
-    backgroundColor: '#64748B',
-    transform: [{ rotate: '-20deg' }],
-  },
-  // FlashFits Perks / Service Highlights
-  perksCard: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 24,
-    gap: 10,
-  },
-  perksHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-  },
-  perksHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  perksHeaderTitle: {
-    fontSize: 10.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    letterSpacing: 0.6,
-  },
-  perksHowItWorksBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: 2,
-  },
-  perksHowItWorksText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-  },
-  perksGrid: {
-    gap: 8,
-  },
-  perksRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  perkItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#EDF2F7',
-    borderRadius: 12,
-    paddingVertical: 9,
-    paddingHorizontal: 9,
-    gap: 8,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.03,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
-  },
-  perkIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  perkContent: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  perkTitle: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    letterSpacing: -0.2,
-  },
-  perkSub: {
-    fontSize: 9.5,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#64748B',
-    marginTop: 0.5,
-  },
-  perksFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-  },
-  perksFooterText: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#475569',
-    letterSpacing: -0.1,
-  },
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: t.surface,
+    },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: t.surface,
+      gap: 10,
+    },
+    loadingText: {
+      fontSize: 12.5,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    errorContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+      gap: 10,
+    },
+    errorText: {
+      fontSize: 14,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.semiBold,
+    },
+    backButton: {
+      paddingHorizontal: 22,
+      paddingVertical: 11,
+      borderRadius: 12,
+      marginTop: 6,
+    },
+    backButtonText: {
+      color: t.cta.onPrimary,
+      fontFamily: Typography.fontFamily.bold,
+      fontSize: 13,
+    },
+    feedbackIndicator: {
+      position: 'absolute',
+      left: 20,
+      right: 20,
+      zIndex: 1000,
+      alignItems: 'center',
+    },
+    feedbackBlur: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      borderRadius: 16,
+      gap: 10,
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.1)',
+      overflow: 'hidden',
+    },
+    feedbackText: {
+      color: t.text.inverse,
+      fontSize: 12.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      flex: 1,
+    },
+    viewCartText: {
+      fontSize: 10.5,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 0.4,
+    },
+    header: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 100,
+      overflow: 'hidden',
+      backgroundColor: t.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+    },
+    headerContent: {
+      height: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+    },
+    headerIcon: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 18,
+    },
+    headerTitle: {
+      flex: 1,
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+      textAlign: 'center',
+      marginHorizontal: 8,
+      letterSpacing: -0.1,
+    },
+    staticHeader: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 110,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      paddingHorizontal: 14,
+    },
+    staticIcon: {
+      width: 34,
+      height: 34,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 17,
+      backgroundColor: t.overlay,
+      overflow: 'hidden',
+    },
+    imageGallery: {
+      height: IMAGE_HEIGHT,
+      backgroundColor: t.bg,
+      overflow: 'hidden',
+    },
+    mainImage: {
+      width: '100%',
+      height: '100%',
+    },
+    imageCounter: {
+      position: 'absolute',
+      top: 58,
+      right: 14,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 10,
+      backgroundColor: t.overlay,
+      overflow: 'hidden',
+    },
+    imageCounterText: {
+      color: t.text.inverse,
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.medium,
+      letterSpacing: 0.3,
+    },
+    imageBottomShade: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 110,
+    },
+    pagination: {
+      position: 'absolute',
+      bottom: 32,
+      flexDirection: 'row',
+      alignSelf: 'center',
+      gap: 5,
+    },
+    dot: {
+      width: 5,
+      height: 5,
+      borderRadius: 2.5,
+      backgroundColor: 'rgba(255,255,255,0.4)',
+    },
+    activeDot: {
+      width: 18,
+      borderRadius: 2.5,
+    },
+    content: {
+      paddingHorizontal: 20,
+      paddingTop: 22,
+      backgroundColor: t.surface,
+      marginTop: -28,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: -3 },
+          shadowOpacity: 0.03,
+          shadowRadius: 8,
+        },
+      }),
+    },
+    topRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 10,
+    },
+    brand: {
+      fontSize: 10.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      textTransform: 'uppercase',
+      letterSpacing: 1.1,
+      marginBottom: 4,
+    },
+    name: {
+      fontSize: 16.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+      letterSpacing: -0.2,
+      lineHeight: 21,
+    },
+    ratingBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: 7,
+      backgroundColor: t.bg,
+      gap: 3,
+      marginTop: 2,
+    },
+    ratingText: {
+      color: t.text.matte,
+      fontSize: 10.5,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    priceRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 16,
+      gap: 8,
+    },
+    price: {
+      fontSize: 18,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      letterSpacing: -0.2,
+    },
+    mrp: {
+      fontSize: 12.5,
+      color: t.text.secondary,
+      textDecorationLine: 'line-through',
+      fontFamily: Typography.fontFamily.regular,
+    },
+    discountBadge: {
+      paddingHorizontal: 2,
+      paddingVertical: 3,
+    },
+    discountText: {
+      fontSize: 12,
+      color: t.status.ok,
+      fontFamily: Typography.fontFamily.semiBold,
+      letterSpacing: 0.1,
+    },
+    seasonalGiftPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: t.brand.soft,
+      borderWidth: 1,
+      borderColor: t.brand.softLine,
+      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      marginBottom: 16,
+      alignSelf: 'flex-start',
+    },
+    seasonalGiftText: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.brand.dark,
+    },
+    statusPillWarning: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.status.warnSoft,
+      paddingVertical: 4,
+      paddingHorizontal: 9,
+      borderRadius: 7,
+    },
+    statusPillWarningText: {
+      color: t.status.warn,
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.semiBold,
+    },
+    statusPillSuccess: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.status.okSoft,
+      paddingVertical: 4,
+      paddingHorizontal: 9,
+      borderRadius: 7,
+    },
+    statusPillSuccessText: {
+      color: t.status.ok,
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.semiBold,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: t.border,
+      marginBottom: 18,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+      marginBottom: 9,
+      marginTop: 2,
+      letterSpacing: -0.1,
+    },
+    sectionSubtitle: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.secondary,
+    },
+    selectionRow: {
+      marginBottom: 18,
+    },
+    colorChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 9,
+      paddingVertical: 6,
+      borderRadius: 9,
+      backgroundColor: t.bg,
+      marginRight: 8,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    colorCircle: {
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      marginRight: 6,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    chipText: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.matte,
+    },
+    sizeGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginBottom: 22,
+    },
+    sizeChip: {
+      width: 42,
+      height: 40,
+      borderRadius: 9,
+      backgroundColor: t.bg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: t.border,
+      overflow: 'hidden',
+    },
+    disabledSizeChip: {
+      opacity: 0.55,
+      backgroundColor: t.surfaceAlt,
+    },
+    sizeText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.matte,
+    },
+    selectedSizeText: {
+      color: t.cta.onPrimary,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    disabledSizeText: {
+      color: t.text.secondary,
+    },
+    strikethrough: {
+      position: 'absolute',
+      width: '70%',
+      height: 1,
+      backgroundColor: t.text.secondary,
+      transform: [{ rotate: '-20deg' }],
+    },
+    // FlashFits Perks / Service Highlights
+    perksCard: {
+      backgroundColor: t.bg,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 16,
+      padding: 12,
+      marginBottom: 24,
+      gap: 10,
+    },
+    perksHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 2,
+    },
+    perksHeaderLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    perksHeaderTitle: {
+      fontSize: 10.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      letterSpacing: 0.6,
+    },
+    perksHowItWorksBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      paddingVertical: 2,
+    },
+    perksHowItWorksText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.secondary,
+    },
+    perksGrid: {
+      gap: 8,
+    },
+    perksRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    perkItem: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 12,
+      paddingVertical: 9,
+      paddingHorizontal: 9,
+      gap: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.03,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 1,
+        },
+      }),
+    },
+    perkIconWrap: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    perkContent: {
+      flex: 1,
+      justifyContent: 'center',
+    },
+    perkTitle: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      letterSpacing: -0.2,
+    },
+    perkSub: {
+      fontSize: 9.5,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.secondary,
+      marginTop: 0.5,
+    },
+    perksFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 8,
+      paddingVertical: 6,
+      paddingHorizontal: 8,
+    },
+    perksFooterText: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.matte,
+      letterSpacing: -0.1,
+    },
 
-  // Promise Modal
-  promiseModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    justifyContent: 'flex-end',
-  },
-  promiseModalBackdrop: {
-    flex: 1,
-  },
-  promiseModalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 12,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
-  },
-  promiseModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
-    marginBottom: 12,
-  },
-  promiseModalHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  promiseIconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  promiseModalTitle: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    letterSpacing: -0.3,
-  },
-  promiseModalSub: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#64748B',
-  },
-  promiseCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  promiseList: {
-    gap: 14,
-    paddingVertical: 6,
-  },
-  promiseRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  promiseRowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  promiseRowText: {
-    flex: 1,
-  },
-  promiseRowTitle: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginBottom: 2,
-  },
-  promiseRowDesc: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#64748B',
-    lineHeight: 16,
-  },
-  promiseGotItBtn: {
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 16,
-  },
-  promiseGotItText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.1,
-  },
-  description: {
-    fontSize: 12.5,
-    lineHeight: 19,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.regular,
-    letterSpacing: 0.05,
-  },
-  spacer: {
-    height: 110,
-  },
-  bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#F4F6F8',
-  },
-  wishlistBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-  },
-  cartBtn: {
-    flex: 1,
-    height: 50,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    ...Platform.select({
-      ios: {
-        shadowColor: BrandColors.darkCyan,
-        shadowOffset: { width: 0, height: 5 },
-        shadowOpacity: 0.12,
-        shadowRadius: 10,
-      },
-      android: {
-        elevation: 5,
-      },
-    }),
-  },
-  cartBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-  relatedSection: {
-    marginTop: 30,
-    marginBottom: 6,
-  },
-  relatedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
-  },
-  relatedList: {
-    paddingRight: 20,
-    paddingBottom: 10,
-  },
-  relatedCard: {
-    marginRight: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  emptyRelated: {
-    padding: 18,
-    backgroundColor: '#FAFBFC',
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyRelatedText: {
-    fontSize: 12,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-    textAlign: 'center',
-  },
-  floatingToggleContainer: {
-    position: 'absolute',
-    right: 16,
-    zIndex: 1000,
-  },
-  floatingToggleBlur: {
-    borderRadius: 18,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.8)',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    gap: 10,
-  },
-  toggleTextCol: {
-    justifyContent: 'center',
-  },
-  toggleLabel: {
-    fontSize: 10.5,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#0F172A',
-  },
-  toggleSublabel: {
-    fontSize: 9,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-  },
-  inlineShareBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    padding: 22,
-    paddingBottom: Platform.OS === 'ios' ? 38 : 22,
-  },
-  modalHandle: {
-    width: 36,
-    height: 4,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 18,
-  },
-  modalTitle: {
-    fontSize: 15.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginBottom: 18,
-  },
-  deliveryOptionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-    marginBottom: 10,
-    backgroundColor: '#FFFFFF',
-  },
-  deliveryOptionBtnDisabled: {
-    backgroundColor: '#FAFBFC',
-    borderColor: '#F1F5F9',
-  },
-  deliveryOptionIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#DCFCE7',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  deliveryOptionTexts: {
-    flex: 1,
-  },
-  deliveryOptionTitle: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#0F172A',
-    marginBottom: 2,
-  },
-  deliveryOptionSub: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-  },
-  deliveryOptionReason: {
-    fontSize: 10.5,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#DC2626',
-    marginTop: 4,
-  },
-  merchantSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 11,
-    backgroundColor: '#FAFBFC',
-    borderRadius: 14,
-    marginBottom: 18,
-  },
-  offersSection: {
-    marginBottom: 16,
-  },
-  offersSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  offersSectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  offersSectionTitle: {
-    fontSize: 13.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  offersCountPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: 10,
-  },
-  offersCountText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  fulfillmentSection: {
-    marginBottom: 16,
-  },
-  fulfillmentGrid: {
-    gap: 10,
-    marginTop: 8,
-  },
-  fulfillmentCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-  },
-  fulfillmentCardActiveFlashmart: {
-    borderColor: '#10B981',
-    backgroundColor: '#ECFDF5',
-  },
-  fulfillmentCardActiveStore: {
-    borderColor: '#F59E0B',
-    backgroundColor: '#FFFBEB',
-  },
-  fulfillmentCardActiveCourier: {
-    borderColor: '#64748B',
-    backgroundColor: '#F8FAFC',
-  },
-  fulfillmentCardDisabled: {
-    opacity: 0.5,
-    backgroundColor: '#F1F5F9',
-    borderColor: '#E2E8F0',
-  },
-  fulfillmentTitle: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  disabledText: {
-    color: '#94A3B8',
-  },
-  fulfillmentSub: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 4,
-    fontFamily: Typography.fontFamily.medium,
-  },
-  fulfillmentBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  fulfillmentBadgeText: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  merchantLogoContainer: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-    overflow: 'hidden',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  merchantLogo: {
-    width: '70%',
-    height: '70%',
-  },
-  merchantInfo: {
-    flex: 1,
-    marginLeft: 11,
-    justifyContent: 'center',
-  },
-  merchantLabel: {
-    fontSize: 9,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  merchantName: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#0F172A',
-  },
-  merchantPrefix: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-  },
-  merchantHighlight: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#0F172A',
-  },
-  dualBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginTop: -8,
-    marginBottom: 16,
-  },
-  dualBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    flex: 1,
-    marginRight: 8,
-  },
-  dualBannerText: {
-    fontSize: 11.5,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  dualBannerBold: {
-    color: '#1E293B',
-    fontFamily: Typography.fontFamily.semiBold,
-  },
-  dualBannerAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  dualBannerActionText: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#475569',
-  },
-  cartIconBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-    position: 'relative',
-  },
-  cartBadge: {
-    position: 'absolute',
-    minWidth: 17,
-    height: 17,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-  },
-  cartInstantBadge: {
-    top: -3,
-    right: -3,
-    zIndex: 2,
-  },
-  cartCourierBadge: {
-    bottom: -2,
-    right: -3,
-    zIndex: 1,
-  },
-  cartBadgeContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cartBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 7.5,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: -0.1,
-  },
-  inPageStepper: {
-    height: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    paddingHorizontal: 4,
-  },
-  inPageStepBtn: {
-    width: 36,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inPageStepQty: {
-    minWidth: 26,
-    textAlign: 'center',
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-});
+    // Promise Modal
+    promiseModalOverlay: {
+      flex: 1,
+      backgroundColor: t.overlay,
+      justifyContent: 'flex-end',
+    },
+    promiseModalBackdrop: {
+      flex: 1,
+    },
+    promiseModalContent: {
+      backgroundColor: t.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 0.1,
+          shadowRadius: 12,
+        },
+        android: {
+          elevation: 8,
+        },
+      }),
+    },
+    promiseModalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.border,
+      marginBottom: 12,
+    },
+    promiseModalHeaderLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    promiseIconBadge: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: t.bg,
+      borderWidth: 1,
+      borderColor: t.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    promiseModalTitle: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      letterSpacing: -0.3,
+    },
+    promiseModalSub: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.secondary,
+    },
+    promiseCloseBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    promiseList: {
+      gap: 14,
+      paddingVertical: 6,
+    },
+    promiseRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+    },
+    promiseRowIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 2,
+    },
+    promiseRowText: {
+      flex: 1,
+    },
+    promiseRowTitle: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 2,
+    },
+    promiseRowDesc: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.secondary,
+      lineHeight: 16,
+    },
+    promiseGotItBtn: {
+      borderRadius: 14,
+      paddingVertical: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 16,
+    },
+    promiseGotItText: {
+      color: t.cta.onPrimary,
+      fontSize: 13.5,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 0.1,
+    },
+    description: {
+      fontSize: 12.5,
+      lineHeight: 19,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.regular,
+      letterSpacing: 0.05,
+    },
+    spacer: {
+      height: 110,
+    },
+    bottomBar: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      flexDirection: 'row',
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: t.surface,
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+    },
+    wishlistBtn: {
+      width: 50,
+      height: 50,
+      borderRadius: 14,
+      backgroundColor: t.bg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    cartBtn: {
+      flex: 1,
+      height: 50,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+      ...Platform.select({
+        ios: {
+          shadowColor: t.brand.dark,
+          shadowOffset: { width: 0, height: 5 },
+          shadowOpacity: 0.12,
+          shadowRadius: 10,
+        },
+        android: {
+          elevation: 5,
+        },
+      }),
+    },
+    cartBtnText: {
+      color: t.cta.onPrimary,
+      fontSize: 13.5,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 0.5,
+      textTransform: 'uppercase',
+    },
+    relatedSection: {
+      marginTop: 30,
+      marginBottom: 6,
+    },
+    relatedHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginBottom: 12,
+    },
+    relatedList: {
+      paddingRight: 20,
+      paddingBottom: 10,
+    },
+    relatedCard: {
+      marginRight: 12,
+      backgroundColor: t.surface,
+      borderRadius: 14,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.04,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
+    emptyRelated: {
+      padding: 18,
+      backgroundColor: t.bg,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyRelatedText: {
+      fontSize: 12,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+      textAlign: 'center',
+    },
+    floatingToggleContainer: {
+      position: 'absolute',
+      right: 16,
+      zIndex: 1000,
+    },
+    floatingToggleBlur: {
+      borderRadius: 18,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: t.border,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
+        },
+        android: {
+          elevation: 4,
+        },
+      }),
+    },
+    toggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      gap: 10,
+    },
+    toggleTextCol: {
+      justifyContent: 'center',
+    },
+    toggleLabel: {
+      fontSize: 10.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+    },
+    toggleSublabel: {
+      fontSize: 9,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.secondary,
+    },
+    inlineShareBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: t.bg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: t.overlay,
+      justifyContent: 'flex-end',
+    },
+    modalContent: {
+      backgroundColor: t.surface,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      padding: 22,
+      paddingBottom: Platform.OS === 'ios' ? 38 : 22,
+    },
+    modalHandle: {
+      width: 36,
+      height: 4,
+      backgroundColor: t.borderStrong,
+      borderRadius: 2,
+      alignSelf: 'center',
+      marginBottom: 18,
+    },
+    modalTitle: {
+      fontSize: 15.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 18,
+    },
+    deliveryOptionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 14,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: t.border,
+      marginBottom: 10,
+      backgroundColor: t.surface,
+    },
+    deliveryOptionBtnDisabled: {
+      backgroundColor: t.bg,
+      borderColor: t.border,
+    },
+    deliveryOptionIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: t.status.okSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 14,
+    },
+    deliveryOptionTexts: {
+      flex: 1,
+    },
+    deliveryOptionTitle: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+      marginBottom: 2,
+    },
+    deliveryOptionSub: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.secondary,
+    },
+    deliveryOptionReason: {
+      fontSize: 10.5,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.status.err,
+      marginTop: 4,
+    },
+    merchantSection: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 11,
+      backgroundColor: t.bg,
+      borderRadius: 14,
+      marginBottom: 18,
+    },
+    offersSection: {
+      marginBottom: 16,
+    },
+    offersSectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 4,
+    },
+    offersSectionTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    offersSectionTitle: {
+      fontSize: 13.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    offersCountPill: {
+      paddingHorizontal: 8,
+      paddingVertical: 2.5,
+      borderRadius: 10,
+    },
+    offersCountText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    fulfillmentSection: {
+      marginBottom: 16,
+    },
+    fulfillmentGrid: {
+      gap: 10,
+      marginTop: 8,
+    },
+    fulfillmentCard: {
+      backgroundColor: t.bg,
+      borderRadius: 14,
+      padding: 12,
+      borderWidth: 1.5,
+      borderColor: t.border,
+    },
+    fulfillmentCardActiveFlashmart: {
+      borderColor: t.status.ok,
+      backgroundColor: t.status.okSoft,
+    },
+    fulfillmentCardActiveStore: {
+      borderColor: t.status.warn,
+      backgroundColor: t.status.warnSoft,
+    },
+    fulfillmentCardActiveCourier: {
+      borderColor: t.brand.dark,
+      backgroundColor: t.brand.soft,
+    },
+    fulfillmentCardDisabled: {
+      opacity: 0.5,
+      backgroundColor: t.surfaceAlt,
+      borderColor: t.border,
+    },
+    fulfillmentTitle: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    disabledText: {
+      color: t.text.faint,
+    },
+    fulfillmentSub: {
+      fontSize: 11,
+      color: t.text.secondary,
+      marginTop: 4,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    fulfillmentBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    fulfillmentBadgeText: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    merchantLogoContainer: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.border,
+      overflow: 'hidden',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    merchantLogo: {
+      width: '70%',
+      height: '70%',
+    },
+    merchantInfo: {
+      flex: 1,
+      marginLeft: 11,
+      justifyContent: 'center',
+    },
+    merchantLabel: {
+      fontSize: 9,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.secondary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.4,
+    },
+    merchantName: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+    },
+    merchantPrefix: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.secondary,
+    },
+    merchantHighlight: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+    },
+    dualBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: t.bg,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: t.border,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      marginTop: -8,
+      marginBottom: 16,
+    },
+    dualBannerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      flex: 1,
+      marginRight: 8,
+    },
+    dualBannerText: {
+      fontSize: 11.5,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    dualBannerBold: {
+      color: t.text.primary,
+      fontFamily: Typography.fontFamily.semiBold,
+    },
+    dualBannerAction: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+    },
+    dualBannerActionText: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.matte,
+    },
+    cartIconBtn: {
+      width: 50,
+      height: 50,
+      borderRadius: 14,
+      backgroundColor: t.bg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: t.border,
+      position: 'relative',
+    },
+    cartBadge: {
+      position: 'absolute',
+      minWidth: 17,
+      height: 17,
+      borderRadius: 7,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 3,
+      borderWidth: 1.5,
+      borderColor: t.surface,
+    },
+    cartInstantBadge: {
+      top: -3,
+      right: -3,
+      zIndex: 2,
+    },
+    cartCourierBadge: {
+      bottom: -2,
+      right: -3,
+      zIndex: 1,
+    },
+    cartBadgeContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cartBadgeText: {
+      color: t.cta.onPrimary,
+      fontSize: 7.5,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: -0.1,
+    },
+    inPageStepper: {
+      height: 50,
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: t.surfaceAlt,
+      borderWidth: 1.5,
+      borderColor: t.border,
+      borderRadius: 14,
+      paddingHorizontal: 4,
+    },
+    inPageStepBtn: {
+      width: 36,
+      height: 40,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    inPageStepQty: {
+      minWidth: 26,
+      textAlign: "center",
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+  });
 
 export default ProductDetailPage;

@@ -1,4 +1,4 @@
-import { AntDesign, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { AntDesign, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   Animated,
   Dimensions,
-  Easing,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -30,8 +29,10 @@ import {
   resetPasswordWithOtp
 } from "../../api/auth";
 import logo from "../../assets/images/logo/logo.png";
+import Icon from "../common/Icon";
+import { ThemeTokens } from "../../constants/themes";
 import { useAuth } from "../../context/AuthContext";
-import { BrandColors } from "../../constants/theme";
+import { useTheme, useThemedStyles } from "../../context/ThemeContext";
 import { GoogleSignin, statusCodes } from "@react-native-google-signin/google-signin";
 import { GOOGLE_AUTH_CONFIG } from "../../config/auth";
 
@@ -44,8 +45,13 @@ interface PhoneLoginProps {
 export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
   const router = useRouter();
   const { signIn, returnUrl: contextReturnUrl, setReturnUrl } = useAuth();
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const effectiveReturnUrl = returnUrl || contextReturnUrl;
   const insets = useSafeAreaInsets();
+  const ctaGradient: readonly [string, string] = isSeasonal
+    ? [tokens.cta.primary, tokens.cta.secondary]
+    : [tokens.brand.primary, tokens.brand.dark];
 
   const handleExitAuth = () => {
     if (effectiveReturnUrl) {
@@ -430,7 +436,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
     <View style={styles.centerWrapper}>
       {/* Absolute background */}
       <LinearGradient
-        colors={["#FFFFFF", "#F0F9FF", "#E0F2FE"]}
+        colors={[tokens.surface, tokens.bg, tokens.brand.soft]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[StyleSheet.absoluteFillObject, { zIndex: -2 }]}
@@ -463,7 +469,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
               <Text style={styles.topSkipText}>Skip</Text>
-              <Ionicons name="chevron-forward" size={14} color="#64748B" />
+              <Icon name="fwd" size={14} color={tokens.text.muted} />
             </TouchableOpacity>
           </View>
 
@@ -542,12 +548,12 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               {/* Error / Success Message */}
               {errorMessage ? (
                 <Animated.View style={[styles.errorBox, { opacity: errorOpacity }]}>
-                  <AntDesign name="exclamation-circle" size={14} color="#EF4444" />
+                  <AntDesign name="exclamation-circle" size={14} color={tokens.status.err} />
                   <Text style={styles.errorText}>{errorMessage}</Text>
                 </Animated.View>
               ) : successMessage ? (
                 <View style={styles.successBox}>
-                  <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+                  <Icon name="check" variant="filled" size={16} color={tokens.status.ok} />
                   <Text style={styles.successText}>{successMessage}</Text>
                 </View>
               ) : null}
@@ -590,16 +596,16 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                     focusedInput === 'name' && styles.inputBoxFocused,
                   ]}
                 >
-                  <Ionicons
-                    name="person-outline"
+                  <Icon
+                    name="user"
                     size={18}
-                    color={focusedInput === 'name' ? BrandColors.primaryDark : "#64748B"}
+                    color={focusedInput === 'name' ? tokens.brand.dark : tokens.text.muted}
                     style={styles.inputIcon}
                   />
                   <TextInput
                     style={styles.textInput}
                     placeholder="Full Name"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={tokens.text.faint}
                     value={name}
                     onChangeText={setName}
                     onFocus={() => setFocusedInput('name')}
@@ -607,7 +613,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                     editable={!isLoading}
                     autoCapitalize="words"
                     textContentType="name"
-                    selectionColor={BrandColors.primary}
+                    selectionColor={tokens.brand.primary}
                   />
                 </View>
               )}
@@ -618,16 +624,16 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                   focusedInput === 'email' && styles.inputBoxFocused,
                 ]}
               >
-                <Ionicons
-                  name="mail-outline"
+                <Icon
+                  name="mail"
                   size={18}
-                  color={focusedInput === 'email' ? BrandColors.primaryDark : "#64748B"}
+                  color={focusedInput === 'email' ? tokens.brand.dark : tokens.text.muted}
                   style={styles.inputIcon}
                 />
                 <TextInput
                   style={styles.textInput}
                   placeholder="Email Address"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor={tokens.text.faint}
                   value={email}
                   onChangeText={setEmail}
                   onFocus={() => setFocusedInput('email')}
@@ -637,7 +643,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                   keyboardType="email-address"
                   textContentType="emailAddress"
                   autoCorrect={false}
-                  selectionColor={BrandColors.primary}
+                  selectionColor={tokens.brand.primary}
                 />
               </View>
 
@@ -647,16 +653,16 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                   focusedInput === 'password' && styles.inputBoxFocused,
                 ]}
               >
-                <Ionicons
-                  name="lock-closed-outline"
+                <Icon
+                  name="lock"
                   size={18}
-                  color={focusedInput === 'password' ? BrandColors.primaryDark : "#64748B"}
+                  color={focusedInput === 'password' ? tokens.brand.dark : tokens.text.muted}
                   style={styles.inputIcon}
                 />
                 <TextInput
                   style={styles.textInput}
                   placeholder={authMode === 'signin' ? "Password" : "Password (min. 6 characters)"}
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor={tokens.text.faint}
                   value={password}
                   onChangeText={setPassword}
                   onFocus={() => setFocusedInput('password')}
@@ -665,7 +671,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   textContentType={authMode === 'signin' ? "password" : "newPassword"}
-                  selectionColor={BrandColors.primary}
+                  selectionColor={tokens.brand.primary}
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword(!showPassword)}
@@ -675,7 +681,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                   <Ionicons
                     name={showPassword ? "eye-off-outline" : "eye-outline"}
                     size={19}
-                    color={showPassword ? BrandColors.primary : "#64748B"}
+                    color={showPassword ? tokens.brand.primary : tokens.text.muted}
                   />
                 </TouchableOpacity>
               </View>
@@ -701,16 +707,16 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                     focusedInput === 'referral' && styles.inputBoxFocused,
                   ]}
                 >
-                  <Ionicons
-                    name="gift-outline"
+                  <Icon
+                    name="gift"
                     size={18}
-                    color={focusedInput === 'referral' ? BrandColors.primaryDark : "#64748B"}
+                    color={focusedInput === 'referral' ? tokens.brand.dark : tokens.text.muted}
                     style={styles.inputIcon}
                   />
                   <TextInput
                     style={styles.textInput}
                     placeholder="Referral Code (Optional)"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={tokens.text.faint}
                     value={referralCode}
                     onChangeText={setReferralCode}
                     onFocus={() => setFocusedInput('referral')}
@@ -718,7 +724,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                     editable={!isLoading}
                     autoCapitalize="characters"
                     textContentType="none"
-                    selectionColor={BrandColors.primary}
+                    selectionColor={tokens.brand.primary}
                   />
                 </View>
               )}
@@ -739,12 +745,12 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
                     {agreeToTerms && (
-                      <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                      <Icon name="check" size={13} color={tokens.cta.onPrimary} />
                     )}
                   </TouchableOpacity>
                   <View style={styles.agreementTextContainer}>
                     <Text style={styles.agreementText}>
-                      I accept FlashFits'{" "}
+                      I accept FlashFits&apos;{" "}
                       <Text
                         style={styles.agreementLink}
                         onPress={() => setShowTermsModal(true)}
@@ -772,19 +778,19 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                   activeOpacity={0.85}
                 >
                   <LinearGradient
-                    colors={BrandColors.buttonGradient}
+                    colors={ctaGradient}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.mainBtnGradient}
                   >
                     {isLoading ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <ActivityIndicator size="small" color={tokens.cta.onPrimary} />
                     ) : (
                       <>
                         <Text style={styles.mainBtnText}>
                           {authMode === 'signin' ? "Sign In" : "Send Verification Code"}
                         </Text>
-                        <AntDesign name="arrow-right" size={16} color="#FFFFFF" style={{ marginLeft: 6 }} />
+                        <AntDesign name="arrow-right" size={16} color={tokens.cta.onPrimary} style={{ marginLeft: 6 }} />
                       </>
                     )}
                   </LinearGradient>
@@ -793,7 +799,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
 
               {authMode === 'register' && (
                 <Text style={styles.registerOtpNotice}>
-                  We'll send a 6-digit verification code to your email.
+                  We&apos;ll send a 6-digit verification code to your email.
                 </Text>
               )}
 
@@ -803,7 +809,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                 onPress={handleExitAuth}
                 activeOpacity={0.85}
               >
-                <Ionicons name="bag-handle-outline" size={19} color="#475569" />
+                <Icon name="bag" size={19} color={tokens.text.secondary} />
                 <Text style={styles.guestBtnText}>Continue as Guest</Text>
               </TouchableOpacity>
             </View>
@@ -850,20 +856,20 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                   onPress={() => setShowForgotModal(false)}
                   style={styles.modalCloseBtn}
                 >
-                  <Ionicons name="close" size={20} color="#64748B" />
+                  <Icon name="close" size={20} color={tokens.text.muted} />
                 </TouchableOpacity>
               </View>
 
               {forgotError ? (
                 <View style={styles.modalErrorBox}>
-                  <AntDesign name="exclamation-circle" size={14} color="#EF4444" />
+                  <AntDesign name="exclamation-circle" size={14} color={tokens.status.err} />
                   <Text style={styles.modalErrorText}>{forgotError}</Text>
                 </View>
               ) : null}
 
               {forgotMessage ? (
                 <View style={styles.modalSuccessBox}>
-                  <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+                  <Icon name="check" variant="filled" size={16} color={tokens.status.ok} />
                   <Text style={styles.modalSuccessText}>{forgotMessage}</Text>
                 </View>
               ) : null}
@@ -874,11 +880,11 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                     Enter your account email to receive a 6-digit password reset code.
                   </Text>
                   <View style={styles.modalInputBox}>
-                    <Ionicons name="mail-outline" size={18} color="#64748B" style={styles.inputIcon} />
+                    <Icon name="mail" size={18} color={tokens.text.muted} style={styles.inputIcon} />
                     <TextInput
                       style={styles.textInput}
                       placeholder="Email Address"
-                      placeholderTextColor="#94A3B8"
+                      placeholderTextColor={tokens.text.faint}
                       value={forgotEmail}
                       onChangeText={setForgotEmail}
                       autoCapitalize="none"
@@ -892,13 +898,13 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                     activeOpacity={0.85}
                   >
                     <LinearGradient
-                      colors={BrandColors.buttonGradient}
+                      colors={ctaGradient}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.modalActionBtnGradient}
                     >
                       {forgotLoading ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
+                        <ActivityIndicator size="small" color={tokens.cta.onPrimary} />
                       ) : (
                         <Text style={styles.modalActionBtnText}>Send Reset Code</Text>
                       )}
@@ -908,14 +914,14 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               ) : (
                 <>
                   <Text style={styles.modalSubtitle}>
-                    Enter the 6-digit code sent to <Text style={{ fontWeight: '700', color: '#0F172A' }}>{forgotEmail}</Text> and your new password.
+                    Enter the 6-digit code sent to <Text style={{ fontWeight: '700', color: tokens.text.primary }}>{forgotEmail}</Text> and your new password.
                   </Text>
                   <View style={styles.modalInputBox}>
-                    <Ionicons name="key-outline" size={18} color="#64748B" style={styles.inputIcon} />
+                    <Ionicons name="key-outline" size={18} color={tokens.text.muted} style={styles.inputIcon} />
                     <TextInput
                       style={styles.textInput}
                       placeholder="6-Digit Reset Code"
-                      placeholderTextColor="#94A3B8"
+                      placeholderTextColor={tokens.text.faint}
                       value={forgotOtp}
                       onChangeText={setForgotOtp}
                       keyboardType="number-pad"
@@ -923,11 +929,11 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                     />
                   </View>
                   <View style={styles.modalInputBox}>
-                    <Ionicons name="lock-closed-outline" size={18} color="#64748B" style={styles.inputIcon} />
+                    <Icon name="lock" size={18} color={tokens.text.muted} style={styles.inputIcon} />
                     <TextInput
                       style={styles.textInput}
                       placeholder="New Password (min. 6 chars)"
-                      placeholderTextColor="#94A3B8"
+                      placeholderTextColor={tokens.text.faint}
                       value={forgotNewPassword}
                       onChangeText={setForgotNewPassword}
                       secureTextEntry
@@ -941,13 +947,13 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                     activeOpacity={0.85}
                   >
                     <LinearGradient
-                      colors={BrandColors.buttonGradient}
+                      colors={ctaGradient}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.modalActionBtnGradient}
                     >
                       {forgotLoading ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
+                        <ActivityIndicator size="small" color={tokens.cta.onPrimary} />
                       ) : (
                         <Text style={styles.modalActionBtnText}>Update Password</Text>
                       )}
@@ -976,14 +982,14 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                   <View style={styles.termsModalBadgeDot} />
                   <Text style={styles.termsModalBadgeText}>CUSTOMER AGREEMENT</Text>
                 </View>
-                <Text style={styles.termsModalTitle}>Terms & Doorstep Try-on Policy</Text>
+                <Text style={styles.termsModalTitle}>Terms &amp; Doorstep Try-on Policy</Text>
               </View>
               <TouchableOpacity
                 onPress={() => setShowTermsModal(false)}
                 style={styles.modalCloseBtn}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="close" size={22} color="#64748B" />
+                <Icon name="close" size={22} color={tokens.text.muted} />
               </TouchableOpacity>
             </View>
 
@@ -1000,7 +1006,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               {/* Rule Card 1 */}
               <View style={styles.ruleCard}>
                 <View style={styles.ruleIconCircle}>
-                  <Ionicons name="timer-outline" size={20} color={BrandColors.primaryDark} />
+                  <Icon name="clock" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.ruleContent}>
                   <Text style={styles.ruleTitle}>1. Doorstep Fitting Window</Text>
@@ -1013,10 +1019,10 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               {/* Rule Card 2 */}
               <View style={styles.ruleCard}>
                 <View style={styles.ruleIconCircle}>
-                  <Ionicons name="pricetag-outline" size={20} color={BrandColors.primaryDark} />
+                  <Icon name="tag" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.ruleContent}>
-                  <Text style={styles.ruleTitle}>2. Tags & Garment Care</Text>
+                  <Text style={styles.ruleTitle}>2. Tags &amp; Garment Care</Text>
                   <Text style={styles.ruleDesc}>
                     All original brand tags, barcode stickers, and hygiene seals must remain intact. Clothes must be tried on carefully and kept clean—free from perfume, deodorant marks, makeup, tears, or stretching.
                   </Text>
@@ -1026,7 +1032,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               {/* Rule Card 3 */}
               <View style={styles.ruleCard}>
                 <View style={styles.ruleIconCircle}>
-                  <Ionicons name="card-outline" size={20} color={BrandColors.primaryDark} />
+                  <Icon name="card" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.ruleContent}>
                   <Text style={styles.ruleTitle}>3. Pay Only For What You Keep</Text>
@@ -1039,7 +1045,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               {/* Rule Card 4 */}
               <View style={styles.ruleCard}>
                 <View style={styles.ruleIconCircle}>
-                  <Ionicons name="alert-circle-outline" size={20} color={BrandColors.primaryDark} />
+                  <Icon name="info" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.ruleContent}>
                   <Text style={styles.ruleTitle}>4. Damaged or Non-Returned Items</Text>
@@ -1052,7 +1058,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               {/* Rule Card 5: Courier Orders */}
               <View style={styles.ruleCard}>
                 <View style={styles.ruleIconCircle}>
-                  <Ionicons name="cube-outline" size={20} color={BrandColors.primaryDark} />
+                  <Icon name="box" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.ruleContent}>
                   <Text style={styles.ruleTitle}>5. Courier Orders: 3-Day Return Window</Text>
@@ -1065,12 +1071,12 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
               {/* Rule Card 6 */}
               <View style={styles.ruleCard}>
                 <View style={styles.ruleIconCircle}>
-                  <Ionicons name="lock-closed-outline" size={20} color={BrandColors.primaryDark} />
+                  <Icon name="lock" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.ruleContent}>
-                  <Text style={styles.ruleTitle}>6. Privacy & DPDP Act 2023</Text>
+                  <Text style={styles.ruleTitle}>6. Privacy &amp; DPDP Act 2023</Text>
                   <Text style={styles.ruleDesc}>
-                    Your personal information, phone number, and location are protected under India's Digital Personal Data Protection Act (DPDP Act 2023) and used solely for fulfilling orders and tracking delivery.
+                    Your personal information, phone number, and location are protected under India&apos;s Digital Personal Data Protection Act (DPDP Act 2023) and used solely for fulfilling orders and tracking delivery.
                   </Text>
                 </View>
               </View>
@@ -1079,7 +1085,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                 style={styles.fullWebLink}
                 onPress={() => WebBrowser.openBrowserAsync('https://www.theflashfits.com/terms-of-service')}
               >
-                <Ionicons name="open-outline" size={14} color={BrandColors.primaryDark} />
+                <Ionicons name="open-outline" size={14} color={tokens.brand.dark} />
                 <Text style={styles.fullWebLinkText}>Read Full Terms of Service</Text>
               </TouchableOpacity>
 
@@ -1087,7 +1093,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                 style={[styles.fullWebLink, { marginTop: 0 }]}
                 onPress={() => WebBrowser.openBrowserAsync('https://www.theflashfits.com/privacy-policy')}
               >
-                <Ionicons name="shield-checkmark-outline" size={14} color={BrandColors.primaryDark} />
+                <Icon name="shield" size={14} color={tokens.brand.dark} />
                 <Text style={styles.fullWebLinkText}>Read Privacy Policy</Text>
               </TouchableOpacity>
             </ScrollView>
@@ -1104,13 +1110,13 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
                 activeOpacity={0.85}
               >
                 <LinearGradient
-                  colors={BrandColors.buttonGradient}
+                  colors={ctaGradient}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.modalAcceptBtnGradient}
                 >
-                  <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.modalAcceptBtnText}>I Understand & Agree</Text>
+                  <Icon name="check" variant="filled" size={18} color={tokens.cta.onPrimary} style={{ marginRight: 6 }} />
+                  <Text style={styles.modalAcceptBtnText}>I Understand &amp; Agree</Text>
                 </LinearGradient>
               </TouchableOpacity>
             </View>
@@ -1121,7 +1127,7 @@ export default function PhoneLogin({ returnUrl }: PhoneLoginProps = {}) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   centerWrapper: {
     flex: 1,
     alignItems: "center",
@@ -1142,18 +1148,18 @@ const styles = StyleSheet.create({
   topSkipBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(241, 245, 249, 0.9)",
+    backgroundColor: t.surfaceAlt,
     paddingVertical: 7,
     paddingHorizontal: 14,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: t.border,
     gap: 4,
   },
   topSkipText: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#475569",
+    color: t.text.secondary,
     fontFamily: "Manrope-Bold",
   },
 
@@ -1164,17 +1170,17 @@ const styles = StyleSheet.create({
   /* ── CARD ── */
   cardWrapper: { width: "100%", marginBottom: 20 },
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: t.surface,
     borderRadius: 28,
     padding: 24,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: t.border,
   },
 
   /* ── TAB SWITCHER ── */
   tabContainer: {
     flexDirection: "row",
-    backgroundColor: "#F1F5F9",
+    backgroundColor: t.surfaceAlt,
     borderRadius: 16,
     height: 44,
     padding: 3,
@@ -1186,10 +1192,10 @@ const styles = StyleSheet.create({
     top: 3,
     bottom: 3,
     width: "47%",
-    backgroundColor: "#0F172A",
+    backgroundColor: t.cta.primary,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: "rgba(0, 194, 232, 0.4)",
+    borderColor: t.brand.softLine,
   },
   tabButton: {
     flex: 1,
@@ -1200,11 +1206,11 @@ const styles = StyleSheet.create({
   tabText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#64748B",
+    color: t.text.muted,
     fontFamily: "Manrope-SemiBold",
   },
   tabTextActive: {
-    color: "#FFFFFF",
+    color: t.cta.onPrimary,
     fontWeight: "700",
     fontFamily: "Manrope-Bold",
   },
@@ -1214,9 +1220,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "center",
-    backgroundColor: BrandColors.softCyan,
+    backgroundColor: t.brand.soft,
     borderWidth: 1,
-    borderColor: BrandColors.softCyanBorder,
+    borderColor: t.brand.softLine,
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 999,
@@ -1227,12 +1233,12 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: BrandColors.primary,
+    backgroundColor: t.brand.primary,
   },
   brandBadgeText: {
     fontSize: 10,
     fontWeight: "800",
-    color: BrandColors.cyanDeep,
+    color: t.brand.deep,
     letterSpacing: 1.2,
     fontFamily: "Manrope-Bold",
   },
@@ -1240,14 +1246,14 @@ const styles = StyleSheet.create({
   welcomeTitle: {
     fontSize: 22,
     fontWeight: "800",
-    color: "#0F172A",
+    color: t.text.primary,
     textAlign: "center",
     marginBottom: 4,
     fontFamily: "Manrope-Bold",
   },
   welcomeSubtitle: {
     fontSize: 13,
-    color: "#64748B",
+    color: t.text.muted,
     textAlign: "center",
     marginBottom: 16,
     fontFamily: "Manrope-Medium",
@@ -1259,16 +1265,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC",
+    borderColor: t.border,
+    backgroundColor: t.bg,
     borderRadius: 16,
     paddingHorizontal: 14,
     height: 52,
     marginBottom: 12,
   },
   inputBoxFocused: {
-    borderColor: BrandColors.primary,
-    backgroundColor: "#FFFFFF",
+    borderColor: t.brand.primary,
+    backgroundColor: t.surface,
   },
   inputIcon: {
     marginRight: 8,
@@ -1276,7 +1282,7 @@ const styles = StyleSheet.create({
   textInput: {
     flex: 1,
     fontSize: 15,
-    color: "#0F172A",
+    color: t.text.primary,
     fontWeight: "500",
     fontFamily: "Manrope-Medium",
   },
@@ -1292,7 +1298,7 @@ const styles = StyleSheet.create({
   },
   forgotText: {
     fontSize: 13,
-    color: BrandColors.primaryDark,
+    color: t.brand.dark,
     fontWeight: "700",
     fontFamily: "Manrope-SemiBold",
   },
@@ -1305,14 +1311,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: "#FEF2F2",
+    backgroundColor: t.status.errSoft,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#FEE2E2",
+    borderColor: t.status.errSoft,
   },
   errorText: {
     fontSize: 13,
-    color: "#EF4444",
+    color: t.status.err,
     fontWeight: "500",
     fontFamily: "Manrope-Medium",
     flex: 1,
@@ -1324,14 +1330,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: "#ECFDF5",
+    backgroundColor: t.status.okSoft,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#A7F3D0",
+    borderColor: t.status.okSoft,
   },
   successText: {
     fontSize: 13,
-    color: "#059669",
+    color: t.status.ok,
     fontWeight: "600",
     fontFamily: "Manrope-Medium",
     flex: 1,
@@ -1351,12 +1357,12 @@ const styles = StyleSheet.create({
   mainBtnText: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#FFFFFF",
+    color: t.cta.onPrimary,
     fontFamily: "Manrope-Bold",
   },
   registerOtpNotice: {
     fontSize: 12,
-    color: "#64748B",
+    color: t.text.muted,
     textAlign: "center",
     marginTop: 8,
     fontFamily: "Manrope-Medium",
@@ -1371,32 +1377,32 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: t.border,
   },
   dividerText: {
     paddingHorizontal: 12,
     fontSize: 12,
     fontWeight: "600",
-    color: "#94A3B8",
+    color: t.text.faint,
     fontFamily: "Manrope-SemiBold",
   },
 
-  /* ── GOOGLE BUTTON ── */
+  /* ── GOOGLE BUTTON (preserve brand contrast) ── */
   googleBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: t.border,
     borderRadius: 16,
     paddingVertical: 14,
     gap: 10,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: t.surface,
   },
   googleBtnText: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#0F172A",
+    color: t.text.primary,
     fontFamily: "Manrope-Bold",
   },
   guestBtn: {
@@ -1404,29 +1410,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: t.border,
     borderRadius: 16,
     paddingVertical: 14,
     gap: 10,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: t.bg,
     marginTop: 10,
   },
   guestBtnText: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#475569",
+    color: t.text.secondary,
     fontFamily: "Manrope-Bold",
   },
 
   /* ── TERMS ── */
   termsBox: { alignItems: "center", paddingHorizontal: 16 },
-  terms: { fontSize: 12, color: "#64748B", textAlign: "center", lineHeight: 18 },
-  link: { color: BrandColors.primaryDark, fontWeight: "700" },
+  terms: { fontSize: 12, color: t.text.muted, textAlign: "center", lineHeight: 18 },
+  link: { color: t.brand.dark, fontWeight: "700" },
 
   /* ── MODAL STYLES ── */
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.6)",
+    backgroundColor: t.overlay,
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 20,
@@ -1436,7 +1442,7 @@ const styles = StyleSheet.create({
     maxWidth: 400,
   },
   modalCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: t.surface,
     borderRadius: 24,
     padding: 24,
   },
@@ -1449,7 +1455,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#0F172A",
+    color: t.text.primary,
     fontFamily: "Manrope-Bold",
   },
   modalCloseBtn: {
@@ -1457,7 +1463,7 @@ const styles = StyleSheet.create({
   },
   modalSubtitle: {
     fontSize: 14,
-    color: "#64748B",
+    color: t.text.muted,
     marginBottom: 16,
     lineHeight: 20,
   },
@@ -1465,8 +1471,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC",
+    borderColor: t.border,
+    backgroundColor: t.bg,
     borderRadius: 14,
     paddingHorizontal: 14,
     height: 50,
@@ -1483,7 +1489,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   modalActionBtnText: {
-    color: "#FFFFFF",
+    color: t.cta.onPrimary,
     fontSize: 15,
     fontWeight: "700",
     fontFamily: "Manrope-Bold",
@@ -1493,12 +1499,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     padding: 10,
-    backgroundColor: "#FEF2F2",
+    backgroundColor: t.status.errSoft,
     borderRadius: 10,
     marginBottom: 12,
   },
   modalErrorText: {
-    color: "#EF4444",
+    color: t.status.err,
     fontSize: 13,
     flex: 1,
   },
@@ -1507,12 +1513,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     padding: 10,
-    backgroundColor: "#ECFDF5",
+    backgroundColor: t.status.okSoft,
     borderRadius: 10,
     marginBottom: 12,
   },
   modalSuccessText: {
-    color: "#065F46",
+    color: t.status.ok,
     fontSize: 13,
     flex: 1,
   },
@@ -1531,27 +1537,27 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#FFFFFF",
+    borderColor: t.borderStrong,
+    backgroundColor: t.surface,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 2,
   },
   checkboxBoxChecked: {
-    backgroundColor: BrandColors.primaryDark,
-    borderColor: BrandColors.primaryDark,
+    backgroundColor: t.cta.primary,
+    borderColor: t.cta.primary,
   },
   agreementTextContainer: {
     flex: 1,
   },
   agreementText: {
     fontSize: 12,
-    color: "#64748B",
+    color: t.text.muted,
     lineHeight: 18,
     fontFamily: "Manrope-Medium",
   },
   agreementLink: {
-    color: BrandColors.primaryDark,
+    color: t.brand.dark,
     fontWeight: "700",
     fontFamily: "Manrope-Bold",
     textDecorationLine: "underline",
@@ -1560,11 +1566,11 @@ const styles = StyleSheet.create({
   /* ── TERMS MODAL ── */
   termsModalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: t.overlay,
     justifyContent: "flex-end",
   },
   termsModalCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: t.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: 20,
@@ -1579,18 +1585,18 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: t.surfaceAlt,
   },
   termsModalBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: BrandColors.softCyan,
+    backgroundColor: t.brand.soft,
     alignSelf: "flex-start",
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: BrandColors.softCyanBorder,
+    borderColor: t.brand.softLine,
     marginBottom: 6,
     gap: 5,
   },
@@ -1598,19 +1604,19 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: BrandColors.primary,
+    backgroundColor: t.brand.primary,
   },
   termsModalBadgeText: {
     fontSize: 9,
     fontWeight: "800",
-    color: BrandColors.cyanDeep,
+    color: t.brand.deep,
     letterSpacing: 1,
     fontFamily: "Manrope-Bold",
   },
   termsModalTitle: {
     fontSize: 18,
     fontWeight: "800",
-    color: "#0F172A",
+    color: t.text.primary,
     fontFamily: "Manrope-Bold",
   },
   termsModalScroll: {
@@ -1618,16 +1624,16 @@ const styles = StyleSheet.create({
   },
   termsIntro: {
     fontSize: 13,
-    color: "#64748B",
+    color: t.text.muted,
     lineHeight: 19,
     marginBottom: 16,
     fontFamily: "Manrope-Medium",
   },
   ruleCard: {
     flexDirection: "row",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: t.bg,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: t.border,
     borderRadius: 16,
     padding: 12,
     marginBottom: 10,
@@ -1637,9 +1643,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: BrandColors.softCyan,
+    backgroundColor: t.brand.soft,
     borderWidth: 1,
-    borderColor: BrandColors.softCyanBorder,
+    borderColor: t.brand.softLine,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1649,13 +1655,13 @@ const styles = StyleSheet.create({
   ruleTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#0F172A",
+    color: t.text.primary,
     marginBottom: 3,
     fontFamily: "Manrope-Bold",
   },
   ruleDesc: {
     fontSize: 12,
-    color: "#475569",
+    color: t.text.secondary,
     lineHeight: 17,
     fontFamily: "Manrope-Regular",
   },
@@ -1669,7 +1675,7 @@ const styles = StyleSheet.create({
   },
   fullWebLinkText: {
     fontSize: 13,
-    color: BrandColors.primaryDark,
+    color: t.brand.dark,
     fontWeight: "700",
     fontFamily: "Manrope-SemiBold",
     textDecorationLine: "underline",
@@ -1689,7 +1695,7 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
   },
   modalAcceptBtnText: {
-    color: "#FFFFFF",
+    color: t.cta.onPrimary,
     fontSize: 15,
     fontWeight: "700",
     fontFamily: "Manrope-Bold",
