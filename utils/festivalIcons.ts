@@ -16,8 +16,8 @@ export const FESTIVAL_ICON_SCHEDULES: FestivalIconSchedule[] = [
     label: 'Christmas',
     startMonth: 12,
     startDay: 11,
-    endMonth: 12,
-    endDay: 27,
+    endMonth: 1,
+    endDay: 1,
   },
   // Pending canvas approval & asset generation in FF_api_web/docs/design/canvas/festival-icons.html:
   // { iconName: 'NewYear', label: 'New Year', startMonth: 12, startDay: 28, endMonth: 1, endDay: 3 },

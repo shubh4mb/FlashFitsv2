@@ -126,7 +126,7 @@
         [
           {
             "name": "Xmas",
-            "ios": "./assets/images/xmas-icon.png",
+            "ios": "./assets/images/xmas-icon-ios.png",
             "android": {
               "foregroundImage": "./assets/images/xmas-icon.png",
               "backgroundColor": "#00B4EE"
