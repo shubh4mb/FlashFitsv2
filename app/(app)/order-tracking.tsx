@@ -838,14 +838,15 @@ export default function OrderTrackingScreen() {
       return;
     }
     
-    Alert.alert(
-      "Report Rider Unresponsive",
-      "Are you sure you want to report the rider? An admin will review this and may cancel your order if the rider cannot be reached.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Report", 
-          style: "destructive",
+    showAlert({
+      title: 'Report Rider Unresponsive',
+      message: 'Are you sure you want to report the rider? An admin will review this and may cancel your order if the rider cannot be reached.',
+      type: 'warning',
+      buttons: [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Report',
+          style: 'destructive',
           onPress: async () => {
             try {
               if (!orderId) return;
@@ -855,10 +856,10 @@ export default function OrderTrackingScreen() {
             } catch (err: any) {
               showToast({ message: err.response?.data?.message || 'Failed to report rider.', type: 'error' });
             }
-          }
-        }
-      ]
-    );
+          },
+        },
+      ],
+    });
   };
 
   // ── Item Status Predicates ──
@@ -2236,8 +2237,8 @@ export default function OrderTrackingScreen() {
           <Icon name="chevron-back" size={24} color={tokens.text.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Order #{orderId?.slice(-5).toUpperCase()}</Text>
-        <TouchableOpacity onPress={handleHelp} style={styles.backBtn}>
-          <Text style={{ fontSize: 14, fontWeight: '700', color: tokens.brand.dark }}>Help</Text>
+        <TouchableOpacity onPress={handleHelp} style={styles.helpBtn}>
+          <Text style={{ fontSize: 13.5, fontWeight: '700', color: tokens.brand.dark }}>Help</Text>
         </TouchableOpacity>
       </View>
 
@@ -4218,35 +4219,37 @@ export default function OrderTrackingScreen() {
                     <Icon name="chevron-forward" size={18} color={tokens.text.faint} />
                   </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[
-                      styles.helpOptionCard,
-                      order?.riderUnresponsiveReport?.status === 'pending' && { opacity: 0.65 },
-                    ]}
-                    activeOpacity={0.75}
-                    disabled={order?.riderUnresponsiveReport?.status === 'pending'}
-                    onPress={() => {
-                      setHelpModalVisible(false);
-                      handleReportRider();
-                    }}
-                  >
-                    <View style={[styles.helpOptionIcon, { backgroundColor: '#FEF3C7' }]}>
-                      <Icon name="bicycle-outline" size={18} color="#D97706" />
-                    </View>
-                    <View style={styles.helpOptionBody}>
-                      <Text style={styles.helpOptionTitle}>
-                        {order?.riderUnresponsiveReport?.status === 'pending'
-                          ? 'Rider Reported (Under Review)'
-                          : 'Rider is unresponsive'}
-                      </Text>
-                      <Text style={styles.helpOptionSub}>
-                        {order?.riderUnresponsiveReport?.status === 'pending'
-                          ? 'An admin is already reviewing your report'
-                          : 'Notify our support team to check with your rider'}
-                      </Text>
-                    </View>
-                    <Icon name="chevron-forward" size={18} color={tokens.text.faint} />
-                  </TouchableOpacity>
+                  {!isCompleted && (
+                    <TouchableOpacity
+                      style={[
+                        styles.helpOptionCard,
+                        order?.riderUnresponsiveReport?.status === 'pending' && { opacity: 0.65 },
+                      ]}
+                      activeOpacity={0.75}
+                      disabled={order?.riderUnresponsiveReport?.status === 'pending'}
+                      onPress={() => {
+                        setHelpModalVisible(false);
+                        handleReportRider();
+                      }}
+                    >
+                      <View style={[styles.helpOptionIcon, { backgroundColor: '#FEF3C7' }]}>
+                        <Icon name="bicycle-outline" size={18} color="#D97706" />
+                      </View>
+                      <View style={styles.helpOptionBody}>
+                        <Text style={styles.helpOptionTitle}>
+                          {order?.riderUnresponsiveReport?.status === 'pending'
+                            ? 'Rider Reported (Under Review)'
+                            : 'Rider is unresponsive'}
+                        </Text>
+                        <Text style={styles.helpOptionSub}>
+                          {order?.riderUnresponsiveReport?.status === 'pending'
+                            ? 'An admin is already reviewing your report'
+                            : 'Notify our support team to check with your rider'}
+                        </Text>
+                      </View>
+                      <Icon name="chevron-forward" size={18} color={tokens.text.faint} />
+                    </TouchableOpacity>
+                  )}
                 </>
               )}
 
@@ -4543,6 +4546,7 @@ const createStyles = (t: ThemeTokens) => StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: t.border,
   },
   backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt },
+  helpBtn: { paddingHorizontal: 14, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt },
   headerTitle: { fontSize: 16, fontWeight: '800', color: t.text.primary },
   scrollContent: { padding: 16 },
 

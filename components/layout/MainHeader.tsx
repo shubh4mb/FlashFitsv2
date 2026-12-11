@@ -123,6 +123,7 @@ export default function MainHeader({
         maxHeight: categoryStripProgress.value * 96,
         opacity: categoryStripProgress.value,
         marginTop: categoryStripProgress.value * 10,
+        marginHorizontal: -16,
         overflow: 'hidden' as const,
     }));
 
