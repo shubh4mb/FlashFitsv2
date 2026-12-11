@@ -22,17 +22,13 @@ import { useAddress, DEFAULT_FALLBACK_COORDS } from "@/context/AddressContext";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/AlertContext";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Constants from "expo-constants";
+import { getBackendBaseUrl } from "@/config/env";
 
 const screen = Dimensions.get("window");
 
 const QUICK_CITIES = [
     { name: "Kochi", lat: 10.0072, lng: 76.2891 },
 ];
-
-const getBackendBaseUrl = (): string => {
-  return (Constants.expoConfig?.extra?.BACKEND_URL || 'https://api.theflashfits.com').replace(/\/+$/, '');
-};
 
 const buildMapHtml = (backendBaseUrl: string, initialLat: number, initialLng: number): string => `
 <!DOCTYPE html>

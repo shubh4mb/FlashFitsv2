@@ -1,5 +1,5 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
-import Constants from "expo-constants";
+import { getBackendBaseUrl } from '@/config/env';
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { DeviceEventEmitter } from 'react-native';
@@ -13,11 +13,8 @@ interface ApiResponse<T = any> {
   message?: string;
 }
 
-// Extract base URL from Expo Constants
-const getBaseURL = (): string => {
-  const url = Constants.expoConfig?.extra?.BACKEND_URL || 'https://api.theflashfits.com';
-  return `${url}/api/`;
-};
+// Extract base URL from shared env helper
+const getBaseURL = (): string => `${getBackendBaseUrl()}/api/`;
 
 // Create the axios instance
 const api: AxiosInstance = axios.create({

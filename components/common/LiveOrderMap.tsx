@@ -12,12 +12,8 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
+import { getBackendBaseUrl } from '@/config/env';
 import { listenRiderLocation, removeRiderLocationListener } from '@/sockets/order.socket';
-
-const getBackendBaseUrl = (): string => {
-  return (Constants.expoConfig?.extra?.BACKEND_URL || 'https://api.theflashfits.com').replace(/\/+$/, '');
-};
 
 interface LiveOrderMapProps {
   orderId?: string;

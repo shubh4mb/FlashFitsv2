@@ -24,6 +24,9 @@
       "autoIncrement": true,
       "distribution": "internal",
       "channel": "preview",
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://api.theflashfits.com"
+      },
       "android": {
         "buildType": "apk"
       },
@@ -34,6 +37,9 @@
     "production": {
       "autoIncrement": true,
       "channel": "production",
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://api.theflashfits.com"
+      },
       "android": {
         "buildType": "app-bundle"
       },
@@ -43,6 +49,9 @@
       "autoIncrement": true,
       "channel": "production",
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://api.theflashfits.com"
+      },
       "android": {
         "buildType": "apk"
       }
