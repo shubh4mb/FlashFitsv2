@@ -9,21 +9,22 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   ScrollView,
-  Platform,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fetchCollectionDetails } from '@/api/collections';
+import Icon from '@/components/common/Icon';
+import { GarlandLights, HangerTree, Snowcap, Snowflakes } from '@/components/seasonal/SeasonalArt';
 import { useAddress } from '@/context/AddressContext';
 import { useGender } from '@/context/GenderContext';
-import { GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import ProductCard from '@/components/common/ProductCard';
 import Skeleton from '@/components/common/Skeleton';
@@ -39,7 +40,8 @@ export default function CampaignScreen() {
   const insets = useSafeAreaInsets();
   const { selectedGender } = useGender();
   const { userLocation, selectedAddress, tbAvailable } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [campaign, setCampaign] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
@@ -156,10 +158,9 @@ export default function CampaignScreen() {
   };
 
   const campaignTheme = campaign?.theme || {};
-  const primaryColor = campaignTheme.primaryColor || '#CA8A04';
-  const secondaryColor = campaignTheme.secondaryColor || '#15803D';
-  const gradientStart = campaignTheme.bgGradientStart || '#FEFCE8';
-  const gradientEnd = campaignTheme.bgGradientEnd || '#FEF3C7';
+  const primaryColor = campaignTheme.primaryColor || tokens.cta.primary;
+  const gradientStart = campaignTheme.bgGradientStart || (isSeasonal ? tokens.hero.a : tokens.brand.soft);
+  const gradientEnd = campaignTheme.bgGradientEnd || (isSeasonal ? tokens.hero.b : tokens.bg);
   const bannerUrl = campaign?.banner?.imageUrl || campaign?.heroBanner?.imageUrl;
 
   const subCurations = useMemo(() => {
@@ -192,7 +193,7 @@ export default function CampaignScreen() {
         accessibilityRole="button"
         accessibilityLabel="Go back"
       >
-        <Ionicons name="chevron-back" size={24} color="#0F172A" />
+        <Icon name="back" size={24} color={tokens.text.primary} />
       </TouchableOpacity>
 
       <ScrollView
@@ -207,9 +208,15 @@ export default function CampaignScreen() {
       >
         {/* Festive Header / Hero Section */}
         <LinearGradient
-          colors={[gradientStart, gradientEnd, '#FFFFFF']}
+          colors={[gradientStart, gradientEnd, tokens.bg]}
           style={[styles.heroContainer, { paddingTop: insets.top + 48 }]}
         >
+          {isSeasonal && !bannerUrl ? (
+            <>
+              <Snowflakes />
+              <GarlandLights count={9} height={28} />
+            </>
+          ) : null}
           {bannerUrl ? (
             <View style={styles.bannerWrapper}>
               <Image 
@@ -236,31 +243,45 @@ export default function CampaignScreen() {
             </View>
           ) : (
             <View style={styles.plainHeader}>
-              <View style={styles.plainHeaderContent}>
+              <View style={[styles.plainHeaderContent, isSeasonal && { alignItems: 'center' }]}>
+                {isSeasonal ? (
+                  <View style={{ marginBottom: 8 }}>
+                    <HangerTree width={104} />
+                  </View>
+                ) : null}
                 {campaign?.badgeText ? (
                   <View style={[styles.badgePill, { backgroundColor: primaryColor }]}>
                     <Text style={styles.badgeText}>{campaign.badgeText}</Text>
                   </View>
                 ) : null}
-                <Text style={styles.plainTitle}>{campaign?.name || initialTitle || 'Festive Collection'}</Text>
+                <Text style={[styles.plainTitle, isSeasonal && { color: tokens.hero.ink, textAlign: 'center' }]}>
+                  {campaign?.name || initialTitle || (isSeasonal ? 'The Christmas Edit' : 'Festive Collection')}
+                </Text>
                 {campaign?.tagline ? (
-                  <Text style={styles.plainSubtitle}>{campaign.tagline}</Text>
+                  <Text style={[styles.plainSubtitle, isSeasonal && { color: tokens.hero.muted, textAlign: 'center' }]}>
+                    {campaign.tagline}
+                  </Text>
                 ) : null}
               </View>
             </View>
           )}
+          {isSeasonal && !bannerUrl ? (
+            <View style={{ marginTop: 8 }}>
+              <Snowcap height={14} />
+            </View>
+          ) : null}
 
           {/* Countdown & Guarantee Strip */}
           <View style={styles.guaranteeStrip}>
             <View style={styles.guaranteeItem}>
-              <Ionicons name="flash" size={14} color="#D97706" />
+              <Icon name="flash" variant="filled" size={14} color={tokens.status.warn} />
               <Text style={styles.guaranteeText}>
                 {tbAvailable === false ? 'FlashFits Doorstep Delivery Available' : '30-Min Doorstep Try & Buy Available'}
               </Text>
             </View>
             {timeLeft ? (
               <View style={styles.timerBadge}>
-                <Ionicons name="time-outline" size={12} color="#78350F" />
+                <Icon name="clock" size={12} color={tokens.status.warn} />
                 <Text style={styles.timerText}>{timeLeft}</Text>
               </View>
             ) : null}
@@ -271,7 +292,7 @@ export default function CampaignScreen() {
             <View style={styles.couponCard}>
               <View style={styles.couponLeft}>
                 <View style={styles.couponIconCircle}>
-                  <MaterialCommunityIcons name="ticket-percent" size={20} color="#D97706" />
+                  <MaterialCommunityIcons name="ticket-percent" size={20} color={tokens.status.warn} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.couponTitle}>
@@ -280,7 +301,7 @@ export default function CampaignScreen() {
                       : `₹${campaign.attachedOffer.discountValue} OFF`}
                   </Text>
                   <Text style={styles.couponSubtitle}>
-                    Use code <Text style={{ fontWeight: '800', color: '#B45309' }}>{campaign.attachedOffer.couponCode}</Text> at checkout
+                    Use code <Text style={{ fontWeight: '800', color: tokens.status.warn }}>{campaign.attachedOffer.couponCode}</Text> at checkout
                   </Text>
                 </View>
               </View>
@@ -288,7 +309,7 @@ export default function CampaignScreen() {
                 onPress={() => handleCopyCoupon(campaign.attachedOffer.couponCode)}
                 style={[styles.copyBtn, copiedCoupon && styles.copiedBtn]}
               >
-                <Text style={[styles.copyBtnText, copiedCoupon && { color: '#059669' }]}>
+                <Text style={[styles.copyBtnText, copiedCoupon && { color: tokens.status.ok }]}>
                   {copiedCoupon ? 'APPLIED ✓' : 'TAP TO COPY'}
                 </Text>
               </TouchableOpacity>
@@ -316,7 +337,7 @@ export default function CampaignScreen() {
                     <Text
                       style={[
                         styles.subTabText,
-                        isSelected && { color: '#FFFFFF', fontWeight: '800' }
+                        isSelected && { color: tokens.cta.onPrimary, fontWeight: '800' }
                       ]}
                     >
                       {tab.label}
@@ -345,7 +366,7 @@ export default function CampaignScreen() {
                 <Text
                   style={[
                     styles.genderPillText,
-                    isSelected && { color: '#FFFFFF', fontWeight: '800' },
+                    isSelected && { color: tokens.cta.onPrimary, fontWeight: '800' },
                   ]}
                 >
                   {g}
@@ -370,7 +391,7 @@ export default function CampaignScreen() {
               }}
               style={styles.sortButton}
             >
-              <Ionicons name="swap-vertical" size={14} color="#64748B" />
+              <Icon name="sort" size={14} color={tokens.text.muted} />
               <Text style={styles.sortButtonText}>
                 {sortBy === 'relevance' ? 'Featured' : sortBy === 'price_low' ? 'Price: Low' : sortBy === 'price_high' ? 'Price: High' : 'Newest'}
               </Text>
@@ -392,9 +413,9 @@ export default function CampaignScreen() {
             </View>
           ) : products.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="shirt-outline" size={48} color="#CBD5E1" />
+              <Icon name="shirt" size={48} color={tokens.borderStrong} />
               <Text style={styles.emptyTitle}>No fits found for this filter</Text>
-              <Text style={styles.emptySubtitle}>Try switching to "All Fits" or check back shortly</Text>
+              <Text style={styles.emptySubtitle}>Try switching to &ldquo;All Fits&rdquo; or check back shortly</Text>
               <TouchableOpacity
                 onPress={() => handleSubTabChange('all')}
                 style={[styles.resetBtn, { backgroundColor: primaryColor }]}
@@ -438,10 +459,10 @@ export default function CampaignScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: t.bg,
   },
   backBtn: {
     position: 'absolute',
@@ -453,7 +474,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.92)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: t.text.matte,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
     shadowRadius: 4,
@@ -468,7 +489,7 @@ const styles = StyleSheet.create({
     height: 200,
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#000',
+    shadowColor: t.text.matte,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.15,
     shadowRadius: 16,
@@ -495,7 +516,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   badgeText: {
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.5,
@@ -504,13 +525,13 @@ const styles = StyleSheet.create({
   bannerTitle: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: t.hero.ink,
     textTransform: 'uppercase',
     letterSpacing: -0.5,
   },
   bannerSubtitle: {
     fontSize: 12,
-    color: '#FEF3C7',
+    color: t.hero.muted,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -525,13 +546,13 @@ const styles = StyleSheet.create({
   plainTitle: {
     fontSize: 24,
     fontWeight: '900',
-    color: '#0F172A',
+    color: t.text.primary,
     textTransform: 'uppercase',
     letterSpacing: -0.5,
   },
   plainSubtitle: {
     fontSize: 13,
-    color: '#B45309',
+    color: t.status.warn,
     fontWeight: '700',
     marginTop: 3,
   },
@@ -550,13 +571,13 @@ const styles = StyleSheet.create({
   guaranteeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#92400E',
+    color: t.text.secondary,
   },
   timerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: t.status.warnSoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -564,20 +585,20 @@ const styles = StyleSheet.create({
   timerText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#78350F',
+    color: t.status.warn,
   },
   couponCard: {
     marginHorizontal: 16,
     marginTop: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 18,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#FEF3C7',
-    shadowColor: '#CA8A04',
+    borderColor: t.border,
+    shadowColor: t.text.matte,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 10,
@@ -593,33 +614,33 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: t.status.warnSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   couponTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   couponSubtitle: {
     fontSize: 10,
-    color: '#64748B',
+    color: t.text.muted,
     marginTop: 1,
   },
   copyBtn: {
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: t.status.warnSoft,
   },
   copiedBtn: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: t.status.okSoft,
   },
   copyBtnText: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#B45309',
+    color: t.status.warn,
     letterSpacing: 0.5,
   },
   subTabsContainer: {
@@ -631,14 +652,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   subTabText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: t.text.secondary,
   },
   genderToggleRow: {
     flexDirection: 'row',
@@ -651,14 +672,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   genderPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: t.text.secondary,
   },
   resultsBar: {
     flexDirection: 'row',
@@ -670,7 +691,7 @@ const styles = StyleSheet.create({
   resultsCountText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#64748B',
+    color: t.text.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -684,13 +705,13 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
     borderRadius: 10,
   },
   sortButtonText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: t.text.secondary,
   },
   gridContainer: {
     paddingHorizontal: 16,
@@ -718,12 +739,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#334155',
+    color: t.text.secondary,
     marginTop: 12,
   },
   emptySubtitle: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: t.text.faint,
     marginTop: 4,
     textAlign: 'center',
   },
@@ -734,7 +755,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   resetBtnText: {
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
     fontSize: 12,
     fontWeight: '800',
   },

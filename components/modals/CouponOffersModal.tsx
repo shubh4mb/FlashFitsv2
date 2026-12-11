@@ -13,9 +13,11 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
+import { GiftIcon, SnowflakeIcon } from '@/components/seasonal/SeasonalArt';
 import CouponDetailModal from './CouponDetailModal';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -68,10 +70,13 @@ export default function CouponOffersModal({
   onApplyOffer,
   onRemoveOffer,
   onRemoveCoupon,
-  themeColor = '#0F172A',
+  themeColor,
   orderType = 'try_and_buy',
   cartTotal = 0,
 }: CouponOffersModalProps) {
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const effectiveThemeColor = themeColor || tokens.cta.primary;
   const [inputCode, setInputCode] = useState('');
   const [loadingCode, setLoadingCode] = useState(false);
   const [loadingOfferId, setLoadingOfferId] = useState<string | null>(null);
@@ -80,14 +85,37 @@ export default function CouponOffersModal({
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [selectedOfferForDetail, setSelectedOfferForDetail] = useState<OfferItem | null>(null);
 
+  const isManualCoupon = (item: OfferItem) =>
+    Boolean(item.requiresCoupon === true || (item.couponCode && !item.autoApply && item.type !== 'FREE_DELIVERY' && !item.freeDelivery));
+
+  // Hide redundant unapplied pure auto/first-time free-delivery offers when another auto free-delivery offer is active
+  const visibleOffers = useMemo(() => {
+    const activeAutoFreeDelIds = new Set(
+      appliedOffers
+        .filter((o: any) => !isManualCoupon(o) && (o.freeDelivery || o.type === 'FREE_DELIVERY'))
+        .map((o: any) => String(o.offerId || o._id || ''))
+        .filter(Boolean)
+    );
+    if (activeAutoFreeDelIds.size === 0) return offers;
+    return offers.filter((item) => {
+      const isPureAutoFreeDel =
+        !isManualCoupon(item) &&
+        Boolean(item.freeDelivery || item.type === 'FREE_DELIVERY') &&
+        Number(item.discountValue || 0) === 0;
+      if (isPureAutoFreeDel && !activeAutoFreeDelIds.has(String(item._id))) {
+        return false;
+      }
+      return true;
+    });
+  }, [offers, appliedOffers]);
+
   // Separate coupons vs store offers
   const { couponList, offerList } = useMemo(() => {
     const coupons: OfferItem[] = [];
     const deals: OfferItem[] = [];
 
-    offers.forEach((item) => {
-      // If requires coupon code or has a couponCode
-      if (item.requiresCoupon || item.couponCode) {
+    visibleOffers.forEach((item) => {
+      if (isManualCoupon(item)) {
         coupons.push(item);
       } else {
         deals.push(item);
@@ -95,7 +123,7 @@ export default function CouponOffersModal({
     });
 
     return { couponList: coupons, offerList: deals };
-  }, [offers]);
+  }, [visibleOffers]);
 
   const filteredList = useMemo(() => {
     if (selectedTab === 'coupons') return couponList;
@@ -196,21 +224,9 @@ export default function CouponOffersModal({
     if (appliedCouponCode && item.couponCode && item.couponCode.toUpperCase() === appliedCouponCode.toUpperCase()) {
       return true;
     }
-    if (
-      appliedOffers.some(
-        (o: any) => (o._id?.toString() || o.offerId?.toString()) === item._id.toString()
-      )
-    ) {
-      return true;
-    }
-    if (
-      (item.freeDelivery || item.type === 'FREE_DELIVERY') &&
-      !item.requiresCoupon &&
-      hasActiveAutoFreeDelivery
-    ) {
-      return true;
-    }
-    return false;
+    return appliedOffers.some(
+      (o: any) => (o._id?.toString() || o.offerId?.toString()) === item._id.toString()
+    );
   };
 
   return (
@@ -236,7 +252,11 @@ export default function CouponOffersModal({
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <MaterialCommunityIcons name="ticket-percent" size={22} color={themeColor} />
+                {isSeasonal ? (
+                  <GiftIcon size={20} color={effectiveThemeColor} />
+                ) : (
+                  <Icon name="ticket" size={22} color={effectiveThemeColor} />
+                )}
                 <Text style={styles.headerTitle}>Coupons & Offers</Text>
               </View>
               <Text style={styles.headerSubtitle}>
@@ -244,18 +264,18 @@ export default function CouponOffersModal({
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close" size={20} color="#64748B" />
+              <Icon name="close" size={20} color={tokens.text.muted} />
             </TouchableOpacity>
           </View>
 
           {/* Coupon Input Row */}
           <View style={styles.inputContainer}>
             <View style={styles.inputWrapper}>
-              <Ionicons name="pricetag-outline" size={18} color="#94A3B8" />
+              <Icon name="pricetag-outline" size={18} color={tokens.text.faint} />
               <TextInput
                 style={styles.input}
                 placeholder="Enter coupon code"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={tokens.text.faint}
                 value={inputCode}
                 onChangeText={(t) => {
                   setInputCode(t.toUpperCase());
@@ -266,25 +286,25 @@ export default function CouponOffersModal({
               />
               {inputCode.length > 0 && (
                 <TouchableOpacity onPress={() => setInputCode('')} style={{ padding: 4 }}>
-                  <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                  <Icon name="close-circle" size={16} color={tokens.text.faint} />
                 </TouchableOpacity>
               )}
             </View>
             <TouchableOpacity
               style={[
                 styles.applyInputBtn,
-                { backgroundColor: inputCode.trim() ? themeColor : '#E2E8F0' },
+                { backgroundColor: inputCode.trim() ? effectiveThemeColor : tokens.border },
               ]}
               onPress={handleApplyInputCode}
               disabled={!inputCode.trim() || loadingCode}
             >
               {loadingCode ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={tokens.text.inverse} />
               ) : (
                 <Text
                   style={[
                     styles.applyInputBtnText,
-                    { color: inputCode.trim() ? '#fff' : '#94A3B8' },
+                    { color: inputCode.trim() ? tokens.text.inverse : tokens.text.faint },
                   ]}
                 >
                   APPLY
@@ -296,7 +316,7 @@ export default function CouponOffersModal({
           {/* Error message */}
           {errorMessage && (
             <View style={styles.errorBanner}>
-              <Ionicons name="alert-circle" size={16} color="#EF4444" />
+              <Icon name="alert" variant="filled" size={16} color={tokens.status.err} />
               <Text style={styles.errorText}>{errorMessage}</Text>
             </View>
           )}
@@ -304,29 +324,31 @@ export default function CouponOffersModal({
           {/* Filter Tabs */}
           <View style={styles.tabsRow}>
             <TouchableOpacity
-              style={[styles.tabBtn, selectedTab === 'all' && [styles.activeTabBtn, { borderColor: themeColor, backgroundColor: themeColor + '10' }]]}
+              style={[styles.tabBtn, selectedTab === 'all' && [styles.activeTabBtn, { borderColor: effectiveThemeColor, backgroundColor: effectiveThemeColor + '10' }]]}
               onPress={() => setSelectedTab('all')}
             >
-              <Text style={[styles.tabText, selectedTab === 'all' && [styles.activeTabText, { color: themeColor }]]}>
-                All ({offers.length})
+              <Text style={[styles.tabText, selectedTab === 'all' && [styles.activeTabText, { color: effectiveThemeColor }]]}>
+                All ({visibleOffers.length})
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.tabBtn, selectedTab === 'coupons' && [styles.activeTabBtn, { borderColor: themeColor, backgroundColor: themeColor + '10' }]]}
+              style={[styles.tabBtn, selectedTab === 'coupons' && [styles.activeTabBtn, { borderColor: effectiveThemeColor, backgroundColor: effectiveThemeColor + '10' }]]}
               onPress={() => setSelectedTab('coupons')}
             >
-              <Text style={[styles.tabText, selectedTab === 'coupons' && [styles.activeTabText, { color: themeColor }]]}>
-                🎟️ Coupons ({couponList.length})
+              <Icon name="ticket-outline" size={13} color={selectedTab === 'coupons' ? effectiveThemeColor : tokens.text.muted} />
+              <Text style={[styles.tabText, selectedTab === 'coupons' && [styles.activeTabText, { color: effectiveThemeColor }]]}>
+                Coupons ({couponList.length})
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.tabBtn, selectedTab === 'offers' && [styles.activeTabBtn, { borderColor: themeColor, backgroundColor: themeColor + '10' }]]}
+              style={[styles.tabBtn, selectedTab === 'offers' && [styles.activeTabBtn, { borderColor: effectiveThemeColor, backgroundColor: effectiveThemeColor + '10' }]]}
               onPress={() => setSelectedTab('offers')}
             >
-              <Text style={[styles.tabText, selectedTab === 'offers' && [styles.activeTabText, { color: themeColor }]]}>
-                🏷️ Store Offers ({offerList.length})
+              <Icon name="pricetag-outline" size={13} color={selectedTab === 'offers' ? effectiveThemeColor : tokens.text.muted} />
+              <Text style={[styles.tabText, selectedTab === 'offers' && [styles.activeTabText, { color: effectiveThemeColor }]]}>
+                Offers ({offerList.length})
               </Text>
             </TouchableOpacity>
           </View>
@@ -334,7 +356,7 @@ export default function CouponOffersModal({
           {/* Stacking reassurance banner when Free Delivery auto-offer is active */}
           {hasActiveAutoFreeDelivery && (
             <View style={styles.stackingBanner}>
-              <Ionicons name="checkmark-circle" size={16} color="#059669" />
+              <Icon name="checkmark-circle" size={16} color={tokens.status.ok} />
               <Text style={styles.stackingBannerText}>
                 Free Delivery is auto-applied and stays active when you apply a coupon!
               </Text>
@@ -349,7 +371,11 @@ export default function CouponOffersModal({
           >
             {filteredList.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons name="ticket-outline" size={48} color="#CBD5E1" />
+                {isSeasonal ? (
+                  <SnowflakeIcon size={44} color={tokens.borderStrong} />
+                ) : (
+                  <Icon name="ticket-outline" size={48} color={tokens.borderStrong} />
+                )}
                 <Text style={styles.emptyStateTitle}>No offers available in this category</Text>
                 <Text style={styles.emptyStateSub}>You can still enter a valid promo code above.</Text>
               </View>
@@ -358,7 +384,8 @@ export default function CouponOffersModal({
                 const isApplied = isItemApplied(item);
                 const isIneligible = !isApplied && item.eligible === false;
                 const isThisLoading = loadingOfferId === item._id;
-                const isCoupon = !!(item.requiresCoupon || item.couponCode);
+                const isCoupon = isManualCoupon(item);
+                const isFreeDel = Boolean(item.freeDelivery || item.type === 'FREE_DELIVERY');
 
                 const minCartValue = item.conditions?.minCartValue || 0;
                 const minOrderValue = item.conditions?.minOrderValue || 0;
@@ -371,81 +398,60 @@ export default function CouponOffersModal({
                       style={[
                         styles.offerCard,
                         isCoupon ? styles.couponBorder : styles.dealBorder,
-                        isApplied && { borderColor: '#10B981', backgroundColor: '#ECFDF5' },
-                        isIneligible && { opacity: 0.6, backgroundColor: '#F8FAFC' },
+                        isApplied && { borderColor: tokens.status.ok, backgroundColor: tokens.status.okSoft },
+                        isIneligible && { opacity: 0.6, backgroundColor: tokens.surfaceAlt },
                         showTryAndBuyWarning && styles.cardNoBottomRadius,
                       ]}
                     >
                       {/* Left Badge Indicator */}
                       <View style={styles.cardHeaderRow}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <View style={styles.cardBadgeGroup}>
                           <View
                             style={[
                               styles.categoryBadge,
-                              (item.freeDelivery || item.type === 'FREE_DELIVERY')
-                                ? { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }
+                              isFreeDel
+                                ? { backgroundColor: tokens.status.okSoft, borderColor: tokens.status.ok }
                                 : isCoupon
-                                ? { backgroundColor: '#EDE9FE', borderColor: '#DDD6FE' }
-                                : { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' },
+                                ? { backgroundColor: tokens.accent.soft, borderColor: tokens.accent.primary }
+                                : { backgroundColor: tokens.status.warnSoft, borderColor: tokens.status.warn },
                             ]}
                           >
+                            <Icon
+                              name={isFreeDel ? 'bicycle-outline' : isCoupon ? 'ticket-outline' : 'pricetag-outline'}
+                              size={11}
+                              color={isFreeDel ? tokens.status.ok : isCoupon ? tokens.accent.primary : tokens.status.warn}
+                            />
                             <Text
                               style={[
                                 styles.categoryBadgeText,
-                                (item.freeDelivery || item.type === 'FREE_DELIVERY')
-                                  ? { color: '#059669' }
-                                  : isCoupon ? { color: '#6D28D9' } : { color: '#B45309' },
+                                isFreeDel
+                                  ? { color: tokens.status.ok }
+                                  : isCoupon ? { color: tokens.accent.primary } : { color: tokens.status.warn },
                               ]}
                             >
-                              {(item.freeDelivery || item.type === 'FREE_DELIVERY')
-                                ? '🚚 FREE DELIVERY & RETURNS'
-                                : isCoupon ? '🎟️ COUPON CODE' : '🏷️ STORE OFFER'}
+                              {isFreeDel ? 'FREE DELIVERY' : isCoupon ? 'COUPON CODE' : 'STORE OFFER'}
                             </Text>
                           </View>
 
                           {(item.merchantName || item.storeName) ? (
-                            <View
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 3,
-                                backgroundColor: '#FEF3C7',
-                                borderColor: '#FDE68A',
-                                borderWidth: 1,
-                                paddingHorizontal: 6,
-                                paddingVertical: 2,
-                                borderRadius: 4,
-                              }}
-                            >
-                              <Ionicons name="storefront" size={10} color="#B45309" />
-                              <Text style={{ fontSize: 10, fontFamily: Typography.fontFamily.bold, color: '#B45309' }}>
+                            <View style={styles.merchantChip}>
+                              <Icon name="storefront" size={10} color={tokens.status.warn} />
+                              <Text style={styles.merchantChipText} numberOfLines={1}>
                                 {item.merchantName || item.storeName}
                               </Text>
                             </View>
                           ) : item.scope === 'admin' ? (
-                            <View
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 3,
-                                backgroundColor: '#EFF6FF',
-                                borderColor: '#BFDBFE',
-                                borderWidth: 1,
-                                paddingHorizontal: 6,
-                                paddingVertical: 2,
-                                borderRadius: 4,
-                              }}
-                            >
-                              <Ionicons name="shield-checkmark" size={10} color="#1D4ED8" />
-                              <Text style={{ fontSize: 10, fontFamily: Typography.fontFamily.bold, color: '#1D4ED8' }}>
-                                FlashFits Platform
+                            <View style={styles.platformChip}>
+                              <Icon name="shield-checkmark" size={10} color={tokens.brand.dark} />
+                              <Text style={styles.platformChipText}>
+                                FlashFits
                               </Text>
                             </View>
                           ) : null}
 
                           {isApplied && (
                             <View style={styles.appliedPill}>
-                              <Ionicons name="checkmark-circle" size={12} color="#10B981" />
+                              <Icon name="checkmark-circle" size={11} color={tokens.status.ok} />
                               <Text style={styles.appliedPillText}>
                                 {isCoupon ? 'APPLIED' : 'AUTO-APPLIED'}
                               </Text>
@@ -455,9 +461,17 @@ export default function CouponOffersModal({
 
                         {/* Save amount pill */}
                         {!!item.discountAmount ? (
-                          <Text style={styles.savingsTag}>Save ₹{item.discountAmount}</Text>
-                        ) : (item.freeDelivery || item.type === 'FREE_DELIVERY') ? (
-                          <Text style={[styles.savingsTag, { backgroundColor: '#ECFDF5', color: '#059669' }]}>WAIVES ALL FEES</Text>
+                          <View style={styles.savingsPill}>
+                            <Text style={styles.savingsTag} numberOfLines={1}>
+                              Save ₹{item.discountAmount}
+                            </Text>
+                          </View>
+                        ) : isFreeDel ? (
+                          <View style={styles.savingsPill}>
+                            <Text style={styles.savingsTag} numberOfLines={1}>
+                              Free Fees
+                            </Text>
+                          </View>
                         ) : null}
                       </View>
 
@@ -473,7 +487,7 @@ export default function CouponOffersModal({
                         >
                           {isCoupon && item.couponCode ? (
                             <View style={styles.dashedCodeBox}>
-                              <Text style={[styles.codeText, { color: themeColor }]}>
+                              <Text style={[styles.codeText, { color: effectiveThemeColor }]}>
                                 {item.couponCode}
                               </Text>
                             </View>
@@ -492,16 +506,16 @@ export default function CouponOffersModal({
                           )}
 
                           {isIneligible && item.reason ? (
-                            <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.semiBold, color: '#EF4444', marginTop: 3 }}>
+                            <Text style={styles.ineligibleText}>
                               {item.reason}
                             </Text>
                           ) : null}
 
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 4 }}>
-                            <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.bold, color: themeColor }}>
+                            <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.bold, color: effectiveThemeColor }}>
                               View Details & Terms
                             </Text>
-                            <Ionicons name="chevron-forward" size={11} color={themeColor} />
+                            <Icon name="fwd" size={11} color={effectiveThemeColor} />
                           </View>
                         </TouchableOpacity>
 
@@ -510,7 +524,7 @@ export default function CouponOffersModal({
                           {isApplied ? (
                             !isCoupon && (item.autoApply || item.freeDelivery || item.type === 'FREE_DELIVERY' || !onRemoveOffer) ? (
                               <View style={styles.activeAutoBtn}>
-                                <Ionicons name="checkmark-circle" size={14} color="#059669" />
+                                <Icon name="checkmark-circle" size={14} color={tokens.status.ok} />
                                 <Text style={styles.activeAutoBtnText}>Active</Text>
                               </View>
                             ) : (
@@ -520,7 +534,7 @@ export default function CouponOffersModal({
                                 disabled={isThisLoading}
                               >
                                 {isThisLoading ? (
-                                  <ActivityIndicator size="small" color="#EF4444" />
+                                  <ActivityIndicator size="small" color={tokens.status.err} />
                                 ) : (
                                   <Text style={styles.removeBtnText}>Remove</Text>
                                 )}
@@ -530,13 +544,13 @@ export default function CouponOffersModal({
                             <TouchableOpacity
                               style={[
                                 styles.applyCardBtn,
-                                { backgroundColor: isIneligible ? '#CBD5E1' : themeColor },
+                                { backgroundColor: isIneligible ? tokens.borderStrong : effectiveThemeColor },
                               ]}
                               onPress={() => handleApplyItem(item)}
                               disabled={isThisLoading || isIneligible}
                             >
                               {isThisLoading ? (
-                                <ActivityIndicator size="small" color="#fff" />
+                                <ActivityIndicator size="small" color={tokens.text.inverse} />
                               ) : (
                                 <Text style={styles.applyCardBtnText}>
                                   {isIneligible ? 'UNAVAILABLE' : 'APPLY'}
@@ -551,7 +565,7 @@ export default function CouponOffersModal({
                     {/* Try & Buy Warning Banner */}
                     {showTryAndBuyWarning && (
                       <View style={styles.tryNotice}>
-                        <Ionicons name="information-circle" size={14} color="#B45309" />
+                        <Icon name="info" variant="filled" size={14} color={tokens.status.warn} />
                         <Text style={styles.tryNoticeText}>
                           Try & Buy: Must keep items worth at least ₹{threshold} after trial.
                         </Text>
@@ -569,7 +583,7 @@ export default function CouponOffersModal({
       <CouponDetailModal
         visible={detailModalVisible}
         offer={selectedOfferForDetail}
-        theme={{ primary: themeColor }}
+        theme={{ primary: effectiveThemeColor }}
         onClose={() => {
           setDetailModalVisible(false);
           setSelectedOfferForDetail(null);
@@ -590,344 +604,409 @@ export default function CouponOffersModal({
   );
 }
 
-const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  sheetContainer: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    height: SCREEN_HEIGHT * 0.82,
-    maxHeight: SCREEN_HEIGHT * 0.88,
-    paddingTop: 8,
-    paddingHorizontal: 20,
-    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
-  },
-  dragHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: '#CBD5E1',
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 12,
-  },
-  inputWrapper: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 12,
-    height: 46,
-    gap: 8,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    letterSpacing: 0.5,
-  },
-  applyInputBtn: {
-    paddingHorizontal: 18,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    height: 46,
-  },
-  applyInputBtnText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.5,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FCA5A5',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 12,
-  },
-  errorText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#DC2626',
-    flex: 1,
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  tabBtn: {
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  activeTabBtn: {
-    borderWidth: 1,
-  },
-  tabText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#64748B',
-  },
-  activeTabText: {
-    fontFamily: Typography.fontFamily.bold,
-  },
-  listContainer: {
-    flex: 1,
-  },
-  listContent: {
-    paddingBottom: 24,
-    gap: 12,
-  },
-  cardWrapper: {
-    marginBottom: 4,
-  },
-  offerCard: {
-    backgroundColor: '#FAFAFC',
-    borderRadius: 16,
-    padding: 14,
-  },
-  couponBorder: {
-    borderWidth: 1.5,
-    borderColor: '#C7D2FE',
-    borderStyle: 'dashed',
-  },
-  dealBorder: {
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-  },
-  cardNoBottomRadius: {
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    borderBottomWidth: 0,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  categoryBadge: {
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  categoryBadgeText: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.5,
-  },
-  appliedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  appliedPillText: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#16A34A',
-  },
-  savingsTag: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#10B981',
-  },
-  cardMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  cardLeft: {
-    flex: 1,
-  },
-  dashedCodeBox: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderStyle: 'dashed',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    marginBottom: 4,
-  },
-  codeText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 1,
-  },
-  offerTitle: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginBottom: 2,
-  },
-  offerDesc: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#64748B',
-    lineHeight: 16,
-  },
-  thresholdText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#94A3B8',
-    marginTop: 4,
-  },
-  cardRight: {
-    justifyContent: 'center',
-    alignItems: 'flex-end',
-  },
-  applyCardBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    minWidth: 70,
-    alignItems: 'center',
-  },
-  applyCardBtnText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-  },
-  removeBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    minWidth: 70,
-    alignItems: 'center',
-  },
-  removeBtnText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#EF4444',
-  },
-  activeAutoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  activeAutoBtnText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#059669',
-  },
-  stackingBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 12,
-  },
-  stackingBannerText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#065F46',
-    flex: 1,
-  },
-  tryNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FEF3C7',
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#FDE68A',
-    borderStyle: 'dashed',
-    borderTopWidth: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  tryNoticeText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#92400E',
-    flex: 1,
-  },
-  emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-  },
-  emptyStateTitle: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#64748B',
-    marginTop: 10,
-  },
-  emptyStateSub: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#94A3B8',
-    marginTop: 4,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    modalOverlay: {
+      flex: 1,
+      justifyContent: 'flex-end',
+      backgroundColor: t.overlay,
+    },
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    sheetContainer: {
+      backgroundColor: t.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      height: SCREEN_HEIGHT * 0.82,
+      maxHeight: SCREEN_HEIGHT * 0.88,
+      paddingTop: 8,
+      paddingHorizontal: 20,
+      paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    },
+    dragHandle: {
+      width: 40,
+      height: 4,
+      backgroundColor: t.borderStrong,
+      borderRadius: 2,
+      alignSelf: 'center',
+      marginBottom: 12,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      marginBottom: 16,
+    },
+    headerTitle: {
+      fontSize: 18,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    headerSubtitle: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.muted,
+      marginTop: 2,
+    },
+    closeBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: t.surfaceAlt,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    inputContainer: {
+      flexDirection: 'row',
+      gap: 10,
+      marginBottom: 12,
+    },
+    inputWrapper: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.border,
+      paddingHorizontal: 12,
+      height: 46,
+      gap: 8,
+    },
+    input: {
+      flex: 1,
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      letterSpacing: 0.5,
+    },
+    applyInputBtn: {
+      paddingHorizontal: 18,
+      borderRadius: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: 46,
+    },
+    applyInputBtnText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 0.5,
+    },
+    errorBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: t.status.errSoft,
+      borderColor: t.status.err,
+      borderWidth: 1,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      marginBottom: 12,
+    },
+    errorText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.status.err,
+      flex: 1,
+    },
+    tabsRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 14,
+    },
+    tabBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingVertical: 7,
+      paddingHorizontal: 12,
+      borderRadius: 20,
+      backgroundColor: t.surfaceAlt,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    activeTabBtn: {
+      borderWidth: 1,
+    },
+    tabText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.muted,
+    },
+    activeTabText: {
+      fontFamily: Typography.fontFamily.bold,
+    },
+    listContainer: {
+      flex: 1,
+    },
+    listContent: {
+      paddingBottom: 24,
+      gap: 12,
+    },
+    cardWrapper: {
+      marginBottom: 4,
+    },
+    offerCard: {
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 16,
+      padding: 14,
+    },
+    couponBorder: {
+      borderWidth: 1.5,
+      borderColor: t.brand.softLine,
+      borderStyle: 'dashed',
+    },
+    dealBorder: {
+      borderWidth: 1.5,
+      borderColor: t.border,
+    },
+    cardNoBottomRadius: {
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+      borderBottomWidth: 0,
+    },
+    cardHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: 8,
+      marginBottom: 10,
+    },
+    cardBadgeGroup: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 6,
+    },
+    categoryBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      borderWidth: 1,
+      borderRadius: 6,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+    },
+    categoryBadgeText: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 0.4,
+    },
+    merchantChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: t.status.warnSoft,
+      borderColor: t.status.warn,
+      borderWidth: 1,
+      paddingHorizontal: 6,
+      paddingVertical: 2.5,
+      borderRadius: 6,
+      maxWidth: 150,
+    },
+    merchantChipText: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.warn,
+    },
+    platformChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: t.brand.soft,
+      borderColor: t.brand.softLine,
+      borderWidth: 1,
+      paddingHorizontal: 6,
+      paddingVertical: 2.5,
+      borderRadius: 6,
+    },
+    platformChipText: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.brand.dark,
+    },
+    appliedPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: t.status.okSoft,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    appliedPillText: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.ok,
+    },
+    savingsPill: {
+      flexShrink: 0,
+      backgroundColor: t.status.okSoft,
+      borderWidth: 1,
+      borderColor: t.status.ok,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    savingsTag: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.ok,
+    },
+    cardMain: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    cardLeft: {
+      flex: 1,
+      minWidth: 0,
+    },
+    dashedCodeBox: {
+      alignSelf: 'flex-start',
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.borderStrong,
+      borderStyle: 'dashed',
+      borderRadius: 6,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      marginBottom: 4,
+    },
+    codeText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 1,
+    },
+    offerTitle: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 2,
+    },
+    offerDesc: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.muted,
+      lineHeight: 16,
+    },
+    thresholdText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.faint,
+      marginTop: 4,
+    },
+    ineligibleText: {
+      fontSize: 10.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.status.err,
+      marginTop: 3,
+    },
+    cardRight: {
+      justifyContent: 'center',
+      alignItems: 'flex-end',
+    },
+    applyCardBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 10,
+      minWidth: 70,
+      alignItems: 'center',
+    },
+    applyCardBtnText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.inverse,
+    },
+    removeBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+      backgroundColor: t.status.errSoft,
+      borderWidth: 1,
+      borderColor: t.status.err,
+      minWidth: 70,
+      alignItems: 'center',
+    },
+    removeBtnText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.err,
+    },
+    activeAutoBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderRadius: 10,
+      backgroundColor: t.status.okSoft,
+      borderWidth: 1,
+      borderColor: t.status.ok,
+    },
+    activeAutoBtnText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.ok,
+    },
+    stackingBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: t.status.okSoft,
+      borderWidth: 1,
+      borderColor: t.status.ok,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      marginBottom: 12,
+    },
+    stackingBannerText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.status.ok,
+      flex: 1,
+    },
+    tryNotice: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: t.status.warnSoft,
+      borderBottomLeftRadius: 16,
+      borderBottomRightRadius: 16,
+      borderWidth: 1.5,
+      borderColor: t.status.warn,
+      borderStyle: 'dashed',
+      borderTopWidth: 0,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    tryNoticeText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.status.warn,
+      flex: 1,
+    },
+    emptyState: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 40,
+    },
+    emptyStateTitle: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.muted,
+      marginTop: 10,
+    },
+    emptyStateSub: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.faint,
+      marginTop: 4,
+    },
+  });

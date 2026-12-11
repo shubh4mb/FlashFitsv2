@@ -1,4 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '@/components/common/Icon';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Typography } from '../../constants/theme';
@@ -23,9 +25,13 @@ const ViewAllCard: React.FC<ViewAllCardProps> = ({
   subtitle = 'Explore more',
   width = 145,
   height = 268,
-  accentColor = '#0F172A',
+  accentColor,
   containerStyle,
 }) => {
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const resolvedAccent = accentColor ?? tokens.cta.primary;
+
   return (
     <TouchableOpacity
       style={[styles.card, { width, height }, containerStyle]}
@@ -35,7 +41,7 @@ const ViewAllCard: React.FC<ViewAllCardProps> = ({
       accessibilityLabel={title}
     >
       <View style={styles.iconCircle}>
-        <Ionicons name="arrow-forward" size={20} color={accentColor} />
+        <Icon name="arrow" size={20} color={resolvedAccent} />
       </View>
       <Text style={styles.title} numberOfLines={1}>
         {title}
@@ -49,12 +55,12 @@ const ViewAllCard: React.FC<ViewAllCardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   card: {
     borderRadius: 14,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.bg,
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: t.borderStrong,
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
@@ -65,9 +71,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: t.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
@@ -76,13 +82,13 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 11,
     fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
+    color: t.text.muted,
     textAlign: 'center',
     marginTop: 3,
   },

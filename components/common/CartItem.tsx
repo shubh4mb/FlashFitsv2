@@ -9,12 +9,12 @@ import {
   Platform 
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
 import { useCart } from '@/context/CartContext';
 import { useCourierCart } from '@/context/CourierCartContext';
-import { GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
-import { useGender } from '@/context/GenderContext';
 import { useRouter } from 'expo-router';
 import { useToast, useAlert } from '@/context/AlertContext';
 import * as Haptics from 'expo-haptics';
@@ -49,8 +49,8 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
   const updateQuantity = isCourier ? updateCourierQuantity : updateTBQuantity;
   const removeItem = isCourier ? removeCourierItem : removeTBItem;
 
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
   const [sizes, setSizes] = useState<any[]>(item.availableSizes || []);
@@ -380,7 +380,7 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
               accessibilityRole="button"
               accessibilityLabel={`Remove ${item.productId?.name || 'item'} from cart`}
             >
-              <Ionicons name="close" size={20} color="#64748B" />
+              <Icon name="close" size={20} color={tokens.text.muted} />
             </TouchableOpacity>
           </View>
 
@@ -391,13 +391,13 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
 
           {item.isOutOfStock || (item.stockQuantity !== undefined && item.stockQuantity <= 0) ? (
             <Text
-              style={{ color: '#DC2626', fontSize: 11, fontWeight: '700', marginTop: 2 }}
+              style={{ color: tokens.status.err, fontSize: 11, fontWeight: '700', marginTop: 2 }}
               accessibilityLiveRegion="polite"
             >
               ⚠️ Out of stock - please remove
             </Text>
           ) : (item.stockQuantity !== undefined && item.stockQuantity <= 3) ? (
-            <Text style={{ color: '#B45309', fontSize: 11, fontWeight: '600', marginTop: 2 }}>
+            <Text style={{ color: tokens.status.warn, fontSize: 11, fontWeight: '600', marginTop: 2 }}>
               Only {item.stockQuantity} left in stock
             </Text>
           ) : null}
@@ -413,24 +413,24 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
             <View style={styles.qtyContainer}>
               <TouchableOpacity 
                 onPress={handleDecrement}
-                style={[styles.qtyButton, { borderColor: '#E2E8F0' }]}
+                style={[styles.qtyButton, { borderColor: tokens.border }]}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel={item.quantity === 1 ? `Remove ${item.productId?.name || 'item'} from cart` : `Decrease quantity of ${item.productId?.name || 'item'}`}
               >
-                <Ionicons name={item.quantity === 1 ? "trash-outline" : "remove"} size={16} color={item.quantity === 1 ? "#DC2626" : "#1E293B"} />
+                <Icon name={item.quantity === 1 ? 'trash-outline' : 'minus'} size={16} color={item.quantity === 1 ? tokens.status.err : tokens.text.primary} />
               </TouchableOpacity>
               
               <Text style={styles.qtyText} accessibilityLabel={`Quantity ${item.quantity}`}>{item.quantity}</Text>
               
               <TouchableOpacity 
                 onPress={handleIncrement}
-                style={[styles.qtyButton, { borderColor: '#E2E8F0', backgroundColor: '#F8FAFC' }]}
+                style={[styles.qtyButton, { borderColor: tokens.border, backgroundColor: tokens.surfaceAlt }]}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel={`Increase quantity of ${item.productId?.name || 'item'}`}
               >
-                <Ionicons name="add" size={16} color="#1E293B" />
+                <Icon name="plus" size={16} color={tokens.text.primary} />
               </TouchableOpacity>
             </View>
           </View>
@@ -442,11 +442,11 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
         <View style={styles.otherSizesContainer}>
           <View style={styles.otherSizesHeaderRow}>
             <View style={styles.otherSizesTitleWrap}>
-              <Ionicons name="resize-outline" size={13} color="#0284C7" />
+              <Icon name="resize-outline" size={13} color={tokens.brand.dark} />
               <Text style={styles.otherSizesLabel}>Other available sizes:</Text>
             </View>
             <View style={styles.otherSizesTipBadge}>
-              <Ionicons name="sparkles" size={10} color="#0369A1" />
+              <Icon name="sparkle" size={10} color={tokens.brand.dark} />
               <Text style={styles.otherSizesSubHint}>Add multiple sizes to try</Text>
             </View>
           </View>
@@ -481,11 +481,11 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
                   accessibilityState={{ disabled: isAdding || isOut, selected: inCart }}
                 >
                   {isAdding ? (
-                    <ActivityIndicator size={12} color="#0F172A" style={{ marginRight: 4 }} />
+                    <ActivityIndicator size={12} color={tokens.text.primary} style={{ marginRight: 4 }} />
                   ) : inCart ? (
-                    <Ionicons name="checkmark-circle" size={13} color="#16A34A" style={{ marginRight: 3 }} />
+                    <Icon name="checkmark-circle" size={13} color={tokens.status.ok} style={{ marginRight: 3 }} />
                   ) : !isOut ? (
-                    <Ionicons name="add" size={13} color="#0F172A" style={{ marginRight: 1 }} />
+                    <Icon name="plus" size={13} color={tokens.text.primary} style={{ marginRight: 1 }} />
                   ) : null}
 
                   <Text
@@ -522,214 +522,215 @@ const CartItem = ({ item, isCourier = false }: CartItemProps) => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'column',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 0,
-    marginBottom: 8,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  image: {
-    width: 70,
-    height: 86,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-  },
-  details: {
-    flex: 1,
-    marginLeft: 10,
-    justifyContent: 'space-between',
-    paddingVertical: 2,
-    paddingRight: 4,
-  },
-  productTouchable: {
-    flexDirection: 'row',
-    padding: 8,
-  },
-  removeButton: {
-    padding: 2,
-    marginRight: -2,
-    marginTop: -2,
-    zIndex: 10,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  name: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
-    flex: 1,
-    marginRight: 6,
-  },
-  variantInfo: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  variantSizeHighlight: {
-    color: '#0F172A',
-    fontWeight: '700',
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 6,
-  },
-  priceContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  price: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  mrp: {
-    fontSize: 11,
-    color: '#64748B',
-    textDecorationLine: 'line-through',
-  },
-  qtyContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  qtyButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qtyText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1E293B',
-    minWidth: 14,
-    textAlign: 'center',
-  },
-  otherSizesContainer: {
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    backgroundColor: '#F8FAFC',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
-  otherSizesHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  otherSizesTitleWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  otherSizesLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
-    fontFamily: Typography.fontFamily.semiBold,
-  },
-  otherSizesTipBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#E0F2FE',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    gap: 3,
-  },
-  otherSizesSubHint: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    color: '#0369A1',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  sizesScrollView: {
-    flexGrow: 0,
-  },
-  sizesScrollContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingRight: 6,
-  },
-  sizeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  sizeChipAvailable: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#CBD5E1',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  sizeChipInCart: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
-  },
-  sizeChipOutOfStock: {
-    backgroundColor: '#F1F5F9',
-    borderColor: '#E2E8F0',
-    opacity: 0.6,
-  },
-  sizeChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  sizeChipTextAvailable: {
-    color: '#0F172A',
-  },
-  sizeChipTextInCart: {
-    color: '#065F46',
-  },
-  sizeChipTextOutOfStock: {
-    color: '#64748B',
-    textDecorationLine: 'line-through',
-  },
-  sizeChipSubBadgeInCart: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#059669',
-    marginLeft: 3,
-  },
-  sizeChipSubBadgeOut: {
-    fontSize: 9,
-    fontWeight: '600',
-    color: '#94A3B8',
-    marginLeft: 3,
-  },
-  lowStockBadge: {
-    backgroundColor: '#FEF3C7',
-    borderRadius: 4,
-    paddingHorizontal: 3,
-    paddingVertical: 1,
-    marginLeft: 4,
-  },
-  lowStockBadgeText: {
-    fontSize: 8,
-    fontWeight: '700',
-    color: '#D97706',
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      flexDirection: 'column',
+      backgroundColor: t.surface,
+      borderRadius: 14,
+      padding: 0,
+      marginBottom: 8,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    image: {
+      width: 70,
+      height: 86,
+      borderRadius: 10,
+      backgroundColor: t.surfaceAlt,
+    },
+    details: {
+      flex: 1,
+      marginLeft: 10,
+      justifyContent: 'space-between',
+      paddingVertical: 2,
+      paddingRight: 4,
+    },
+    productTouchable: {
+      flexDirection: 'row',
+      padding: 8,
+    },
+    removeButton: {
+      padding: 2,
+      marginRight: -2,
+      marginTop: -2,
+      zIndex: 10,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+    },
+    name: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: t.text.primary,
+      flex: 1,
+      marginRight: 6,
+    },
+    variantInfo: {
+      fontSize: 11,
+      color: t.text.muted,
+      marginTop: 2,
+    },
+    variantSizeHighlight: {
+      color: t.text.primary,
+      fontWeight: '700',
+    },
+    footer: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginTop: 6,
+    },
+    priceContainer: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: 4,
+    },
+    price: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: t.text.primary,
+    },
+    mrp: {
+      fontSize: 11,
+      color: t.text.muted,
+      textDecorationLine: 'line-through',
+    },
+    qtyContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    qtyButton: {
+      width: 30,
+      height: 30,
+      borderRadius: 8,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    qtyText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: t.text.primary,
+      minWidth: 14,
+      textAlign: 'center',
+    },
+    otherSizesContainer: {
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+      backgroundColor: t.surfaceAlt,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+    },
+    otherSizesHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 6,
+    },
+    otherSizesTitleWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    otherSizesLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.semiBold,
+    },
+    otherSizesTipBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.brand.soft,
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      gap: 3,
+    },
+    otherSizesSubHint: {
+      fontSize: 9.5,
+      fontWeight: '700',
+      color: t.brand.dark,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    sizesScrollView: {
+      flexGrow: 0,
+    },
+    sizesScrollContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingRight: 6,
+    },
+    sizeChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: 8,
+      borderWidth: 1,
+    },
+    sizeChipAvailable: {
+      backgroundColor: t.surface,
+      borderColor: t.borderStrong,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 2,
+      elevation: 1,
+    },
+    sizeChipInCart: {
+      backgroundColor: t.status.okSoft,
+      borderColor: t.status.ok,
+    },
+    sizeChipOutOfStock: {
+      backgroundColor: t.surfaceAlt,
+      borderColor: t.border,
+      opacity: 0.6,
+    },
+    sizeChipText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    sizeChipTextAvailable: {
+      color: t.text.primary,
+    },
+    sizeChipTextInCart: {
+      color: t.status.ok,
+    },
+    sizeChipTextOutOfStock: {
+      color: t.text.muted,
+      textDecorationLine: 'line-through',
+    },
+    sizeChipSubBadgeInCart: {
+      fontSize: 10,
+      fontWeight: '600',
+      color: t.status.ok,
+      marginLeft: 3,
+    },
+    sizeChipSubBadgeOut: {
+      fontSize: 9,
+      fontWeight: '600',
+      color: t.text.faint,
+      marginLeft: 3,
+    },
+    lowStockBadge: {
+      backgroundColor: t.status.warnSoft,
+      borderRadius: 4,
+      paddingHorizontal: 3,
+      paddingVertical: 1,
+      marginLeft: 4,
+    },
+    lowStockBadgeText: {
+      fontSize: 8,
+      fontWeight: '700',
+      color: t.status.warn,
+    },
+  });
 
 export default React.memo(CartItem);

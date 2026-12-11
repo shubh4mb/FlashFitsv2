@@ -1,8 +1,9 @@
 import { fetchHomeFeedData } from '@/api/home';
 import BrandFooter from '@/components/common/BrandFooter';
+import Icon from '@/components/common/Icon';
 import PremiumRefreshWrapper from '@/components/common/PremiumRefreshWrapper';
-import Skeleton from '@/components/common/Skeleton';
 import MainHeader from '@/components/layout/MainHeader';
+import { GiftIcon, HangerTree, Snowcap, Snowflakes } from '@/components/seasonal/SeasonalArt';
 import FeaturedCollectionsSection from '@/components/sections/FeaturedCollectionsSection';
 import MerchantLogosSection from '@/components/sections/MerchantLogosSection';
 import WarehousePartnersSection from '@/components/sections/WarehousePartnersSection';
@@ -10,26 +11,21 @@ import OfferBanner from '@/components/sections/OfferBanner';
 import ProductHorizontalSection from '@/components/sections/ProductHorizontalSection';
 import PromotionalCarousel from '@/components/sections/PromotionalCarousel';
 import RecentlyViewedSection from '@/components/sections/RecentlyViewedSection';
-import TryComingSoonSection from '@/components/sections/TryComingSoonSection';
 import KidsComingSoonSection from '@/components/sections/KidsComingSoonSection';
-import TryOfflineSection from '@/components/sections/TryOfflineSection';
 import TryGuaranteeBanner from '@/components/sections/TryGuaranteeBanner';
 import SlimFreeDeliveryBanner from '@/components/common/SlimFreeDeliveryBanner';
-import { Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
 import { useAddress, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
 import { useAuth } from '@/context/AuthContext';
 import { useCampaign } from '@/context/CampaignContext';
 import { useGender } from '@/context/GenderContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { Product } from '@/utils/recentlyViewed';
-import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
-  Dimensions,
-  Image,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -37,22 +33,23 @@ import {
 } from 'react-native';
 
 export default function HomeScreen() {
-  const { signOut, isAuthenticated } = useAuth();
+  const router = useRouter();
+  const { isAuthenticated } = useAuth();
   const { selectedGender, selectedSubGender } = useGender();
   const {
     userLocation,
     selectedAddress,
     tbAvailable,
-    tbOffline,
     openAddressModal,
     requestInitialLocation,
   } = useAddress();
-  const { setCampaignFromCollections } = useCampaign();
+  const { setCampaignFromCollections, activeCampaign } = useCampaign();
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const scrollY = React.useRef(new Animated.Value(0)).current;
   const [headerHeight, setHeaderHeight] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [enablingLocation, setEnablingLocation] = useState(false);
 
   const [trendingProducts, setTrendingProducts] = useState<Product[]>([]);
   const [recommendedProducts, setRecommendedProducts] = useState<Product[]>([]);
@@ -107,21 +104,22 @@ export default function HomeScreen() {
   }, [requestInitialLocation]);
 
 
-  // Derived state for readability
-  const isServiceAvailable = tbAvailable !== false;
+  const handleSeasonalHeroPress = () => {
+    if (activeCampaign?.slug) {
+      router.push(`/campaign/${activeCampaign.slug}` as any);
+      return;
+    }
+    router.push({
+      pathname: '/(app)/search-results',
+      params: { sortBy: 'newest', title: 'Christmas Edit' },
+    } as any);
+  };
 
   const onRefresh = async () => {
     setRefreshing(true);
     setRefreshKey(prev => prev + 1);
     await loadData();
     setRefreshing(false);
-  };
-
-  const handleScrollEndDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset } = event.nativeEvent;
-    if (contentOffset.y < -80 && !refreshing) {
-      onRefresh();
-    }
   };
 
   return (
@@ -149,7 +147,7 @@ export default function HomeScreen() {
               {/* Optional non-blocking delivery address pill if not selected */}
               {!selectedAddress && !userLocation && (
                 <View style={styles.inlinePromptContainer}>
-                  <Ionicons name="location-outline" size={18} color="#0F172A" />
+                  <Icon name="pin" variant="outline" size={18} color={tokens.text.primary} />
                   <View style={{ flex: 1, marginHorizontal: 8 }}>
                     <Text style={styles.inlinePromptTitle}>Location not set</Text>
                     <Text style={styles.inlinePromptSubtitle}>Set delivery address for 30-min Try at Home</Text>
@@ -163,7 +161,7 @@ export default function HomeScreen() {
               {/* Optional non-blocking notice pill if out of service area (only show for unauthenticated / guest users) */}
               {!isAuthenticated && tbAvailable === false && (
                 <View style={styles.serviceNoticeContainer}>
-                  <Ionicons name="information-circle-outline" size={18} color="#0284C7" />
+                  <Icon name="info" variant="outline" size={18} color={tokens.brand.deep} />
                   <View style={{ flex: 1, marginLeft: 8 }}>
                     <Text style={styles.serviceNoticeTitle}>Browsing Catalog</Text>
                     <Text style={styles.serviceNoticeSubtitle}>30-min doorstep try-on is active in select zones. Feel free to browse our full collection!</Text>
@@ -173,6 +171,44 @@ export default function HomeScreen() {
 
               {/* Slim Free Delivery & Referral Banner */}
               <SlimFreeDeliveryBanner style={{ marginTop: 2, marginBottom: 6 }} />
+
+              {/* Seasonal Spruce "Christmas Edit" Hero */}
+              {isSeasonal ? (
+                <TouchableOpacity
+                  activeOpacity={0.92}
+                  onPress={handleSeasonalHeroPress}
+                  style={styles.seasonalHeroWrap}
+                >
+                  <LinearGradient
+                    colors={[tokens.hero.a, tokens.hero.b]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.seasonalHeroCard}
+                  >
+                    <Snowflakes style={styles.seasonalHeroFlakes} />
+                    <View style={styles.seasonalTreePos}>
+                      <HangerTree width={118} />
+                    </View>
+                    <View style={styles.seasonalHeroContent}>
+                      <View style={styles.seasonalTag}>
+                        <GiftIcon size={12} />
+                        <Text style={styles.seasonalTagText}>CHRISTMAS EDIT</Text>
+                      </View>
+                      <Text style={styles.seasonalHeroTitle}>Gifts they can try on first</Text>
+                      <Text style={styles.seasonalHeroSub}>
+                        At the door in 30 minutes. Keep only what fits.
+                      </Text>
+                      <View style={styles.seasonalHeroBtn}>
+                        <Text style={styles.seasonalHeroBtnText}>Shop the edit</Text>
+                        <Icon name="arrow" size={13} color={tokens.text.primary} />
+                      </View>
+                    </View>
+                    <View style={styles.seasonalSnowcapWrap}>
+                      <Snowcap height={14} />
+                    </View>
+                  </LinearGradient>
+                </TouchableOpacity>
+              ) : null}
 
               {/* Promotional Carousel */}
               <PromotionalCarousel />
@@ -198,7 +234,7 @@ export default function HomeScreen() {
 
               {/* New Arrivals */}
               <ProductHorizontalSection
-                title="New Arrivals"
+                title={isSeasonal ? 'Gift-ready new arrivals' : 'New Arrivals'}
                 subtitle="Fresh styles just for you"
                 products={newArrivalsProducts}
                 isLoading={loading}
@@ -240,87 +276,88 @@ export default function HomeScreen() {
     </View>
   );
 }
-const { width } = Dimensions.get('window');
-
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: t.bg,
   },
-  promptContainer: {
-    paddingHorizontal: 28,
-    paddingVertical: 48,
-    alignItems: 'center',
+  seasonalHeroWrap: {
+    marginHorizontal: 16,
+    marginTop: 6,
+    marginBottom: 14,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
+  seasonalHeroCard: {
+    minHeight: 192,
+    padding: 18,
+    paddingBottom: 24,
+    position: 'relative',
+    overflow: 'hidden',
     justifyContent: 'center',
   },
-  promptIconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+  seasonalHeroFlakes: {
+    left: '52%',
   },
-  promptTitle: {
-    fontSize: 20,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginBottom: 8,
-    textAlign: 'center',
+  seasonalTreePos: {
+    position: 'absolute',
+    right: 4,
+    bottom: 4,
+  },
+  seasonalHeroContent: {
+    maxWidth: '64%',
+    gap: 8,
+  },
+  seasonalTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    backgroundColor: t.accent.soft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  seasonalTagText: {
+    fontSize: 10,
+    fontFamily: Typography.fontFamily.extraBold,
+    color: t.accent.primary,
+    letterSpacing: 0.6,
+  },
+  seasonalHeroTitle: {
+    fontSize: 22,
+    lineHeight: 26,
+    fontFamily: Typography.fontFamily.extraBold,
+    color: t.hero.ink,
     letterSpacing: -0.3,
   },
-  promptSubtitle: {
-    fontSize: 13,
+  seasonalHeroSub: {
+    fontSize: 12,
+    lineHeight: 17,
     fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 28,
-    paddingHorizontal: 8,
+    color: t.hero.muted,
   },
-  promptButtonsRow: {
-    width: '100%',
-    gap: 12,
-  },
-  promptPrimaryButton: {
+  seasonalHeroBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0F172A',
-    paddingVertical: 15,
-    borderRadius: 14,
-    width: '100%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: t.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    marginTop: 2,
   },
-  promptPrimaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.2,
+  seasonalHeroBtnText: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.extraBold,
+    color: t.text.primary,
   },
-  promptSecondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    paddingVertical: 14,
-    borderRadius: 14,
-    width: '100%',
-  },
-  promptSecondaryButtonText: {
-    color: '#0F172A',
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.2,
+  seasonalSnowcapWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -1,
   },
   inlinePromptContainer: {
     flexDirection: 'row',
@@ -330,30 +367,30 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   inlinePromptTitle: {
     fontSize: 13,
     fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
+    color: t.text.primary,
   },
   inlinePromptSubtitle: {
     fontSize: 11,
     fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
+    color: t.text.muted,
     marginTop: 1,
   },
   inlinePromptButton: {
-    backgroundColor: '#0F172A',
+    backgroundColor: t.cta.primary,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
   },
   inlinePromptButtonText: {
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
     fontSize: 12,
     fontFamily: Typography.fontFamily.bold,
   },
@@ -365,20 +402,20 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    backgroundColor: '#F0F9FF',
+    backgroundColor: t.brand.soft,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#BAE6FD',
+    borderColor: t.brand.softLine,
   },
   serviceNoticeTitle: {
     fontSize: 13,
     fontFamily: Typography.fontFamily.bold,
-    color: '#0369A1',
+    color: t.brand.deep,
   },
   serviceNoticeSubtitle: {
     fontSize: 11,
     fontFamily: Typography.fontFamily.medium,
-    color: '#0284C7',
+    color: t.brand.dark,
     marginTop: 1,
   },
 });

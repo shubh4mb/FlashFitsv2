@@ -19,13 +19,14 @@ import {
 } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { Image } from 'expo-image';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useGender } from '@/context/GenderContext';
-import { GenderThemes, Typography, BrandColors } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { getOrderById, finalpaymentInitiate, finalPaymentVerify, confirmCodSelection, reportUnresponsiveRider, confirmClothSelection, updateOrderCoupon, cancelOrder } from '@/api/orders';
 import { getMyReviews } from '@/api/reviews';
@@ -149,6 +150,8 @@ const TrialTimer = ({
   duration: number;
   isFreeWaiting?: boolean;
 }) => {
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const effectiveDuration = Math.min(duration || FREE_TRIAL_MINUTES, FREE_TRIAL_MINUTES);
   const [secondsLeft, setSecondsLeft] = useState(effectiveDuration * 60);
   const [overtimeMinutes, setOvertimeMinutes] = useState(0);
@@ -181,14 +184,14 @@ const TrialTimer = ({
   const isUrgent = secondsLeft < 180;
 
   return (
-    <View style={[styles.timerCard, (isUrgent || isOvertime) && { borderColor: '#EF4444' }]}>
+    <View style={[styles.timerCard, (isUrgent || isOvertime) && { borderColor: tokens.status.err }]}>
       <View style={styles.timerHeader}>
-        <Ionicons name="time-outline" size={20} color={isUrgent || isOvertime ? '#EF4444' : '#F59E0B'} />
-        <Text style={[styles.timerLabel, (isUrgent || isOvertime) && { color: '#EF4444' }]}>
+        <Icon name="time-outline" size={20} color={isUrgent || isOvertime ? tokens.status.err : tokens.status.warn} />
+        <Text style={[styles.timerLabel, (isUrgent || isOvertime) && { color: tokens.status.err }]}>
           {isOvertime ? 'Free Trial Window Ended' : 'Free Trial Period Active'}
         </Text>
       </View>
-      <Text style={[styles.timerValue, { fontSize: 22, marginVertical: 4 }, (isUrgent || isOvertime) && { color: '#EF4444' }]}>
+      <Text style={[styles.timerValue, { fontSize: 22, marginVertical: 4 }, (isUrgent || isOvertime) && { color: tokens.status.err }]}>
         {isOvertime
           ? isFreeWaiting
             ? 'Free Waiting Applied'
@@ -201,7 +204,7 @@ const TrialTimer = ({
             styles.timerBarFill,
             {
               width: `${progress * 100}%`,
-              backgroundColor: isUrgent || isOvertime ? '#EF4444' : '#F59E0B',
+              backgroundColor: isUrgent || isOvertime ? tokens.status.err : tokens.status.warn,
             },
           ]}
         />
@@ -248,11 +251,13 @@ const EstimatedBillSection: React.FC<EstimatedBillSectionProps> = ({
   showNotice = true,
   appliedCouponCode = null,
 }) => {
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.estimateCard}>
       <View style={styles.estimateHeader}>
         <View style={styles.estimateTitleContainer}>
-          <Ionicons name="receipt-outline" size={18} color={themeColor} />
+          <Icon name="receipt-outline" size={18} color={themeColor} />
           <Text style={styles.estimateTitle} numberOfLines={1} ellipsizeMode="tail">{title}</Text>
         </View>
         <View style={styles.estimateBadge}>
@@ -276,7 +281,7 @@ const EstimatedBillSection: React.FC<EstimatedBillSectionProps> = ({
             {originalDeliveryCharge > 0 && (
               <Text style={styles.estimateStrikethrough}>₹{originalDeliveryCharge}</Text>
             )}
-            <Text style={[styles.estimateValue, { color: '#16A34A', fontWeight: '800' }]}>FREE</Text>
+            <Text style={[styles.estimateValue, { color: tokens.status.ok, fontWeight: '800' }]}>FREE</Text>
           </View>
         ) : (
           <Text style={styles.estimateValue}>₹{effectiveDeliveryCharge}</Text>
@@ -290,8 +295,8 @@ const EstimatedBillSection: React.FC<EstimatedBillSectionProps> = ({
             Return Fee ({summary.itemsReturned} {summary.itemsReturned === 1 ? 'item' : 'items'})
           </Text>
           {isFreeReturn || summary.effectiveReturnCharge === 0 ? (
-            <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-              <Text style={{ color: '#16A34A', fontSize: 12, fontWeight: '800' }}>FREE</Text>
+            <View style={{ backgroundColor: tokens.status.okSoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+              <Text style={{ color: tokens.status.ok, fontSize: 12, fontWeight: '800' }}>FREE</Text>
             </View>
           ) : (
             <Text style={styles.estimateValue}>₹{summary.effectiveReturnCharge}</Text>
@@ -300,7 +305,7 @@ const EstimatedBillSection: React.FC<EstimatedBillSectionProps> = ({
       ) : (
         <View style={styles.estimateRow}>
           <Text style={styles.estimateLabel}>Return Fee</Text>
-          <Text style={[styles.estimateValue, { color: '#16A34A' }]}>₹0</Text>
+          <Text style={[styles.estimateValue, { color: tokens.status.ok }]}>₹0</Text>
         </View>
       )}
 
@@ -312,7 +317,7 @@ const EstimatedBillSection: React.FC<EstimatedBillSectionProps> = ({
             {overtimeFee > 0 ? 'Extra trial time beyond 10 mins (₹2/min)' : '10 mins trial time included free'}
           </Text>
         </View>
-        <Text style={[styles.estimateValue, overtimeFee > 0 ? { color: '#0F172A', fontWeight: '700' } : { color: '#16A34A', fontWeight: '700' }]}>
+        <Text style={[styles.estimateValue, overtimeFee > 0 ? { color: tokens.text.primary, fontWeight: '700' } : { color: tokens.status.ok, fontWeight: '700' }]}>
           {overtimeFee > 0 ? `₹${overtimeFee}` : 'FREE'}
         </Text>
       </View>
@@ -321,12 +326,12 @@ const EstimatedBillSection: React.FC<EstimatedBillSectionProps> = ({
       {discountAmount > 0 && (
         <View style={styles.estimateRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-            <Ionicons name="pricetag" size={13} color="#16A34A" />
-            <Text style={[styles.estimateLabel, { color: '#16A34A', fontWeight: '700' }]} numberOfLines={1}>
+            <Icon name="pricetag" size={13} color={tokens.status.ok} />
+            <Text style={[styles.estimateLabel, { color: tokens.status.ok, fontWeight: '700' }]} numberOfLines={1}>
               {appliedCouponCode ? `Coupon (${appliedCouponCode}) & Offers` : 'Discounts & Offers'}
             </Text>
           </View>
-          <Text style={[styles.estimateValue, { color: '#16A34A', fontWeight: '800' }]}>- ₹{discountAmount}</Text>
+          <Text style={[styles.estimateValue, { color: tokens.status.ok, fontWeight: '800' }]}>- ₹{discountAmount}</Text>
         </View>
       )}
 
@@ -346,7 +351,7 @@ const EstimatedBillSection: React.FC<EstimatedBillSectionProps> = ({
       {/* Handover Notice */}
       {showNotice && (
         <View style={styles.estimateNoticeBox}>
-          <Ionicons name="time-outline" size={18} color="#2563EB" style={{ marginTop: 1 }} />
+          <Icon name="time-outline" size={18} color={tokens.brand.dark} style={{ marginTop: 1 }} />
           <Text style={styles.estimateNoticeText}>
             Trial period ends when handover is done and your delivery partner verifies the OTP.
           </Text>
@@ -365,8 +370,8 @@ export default function OrderTrackingScreen() {
   const cleanOrderId = useMemo(() => orderId ? String(orderId).replace(/^["']|["']$/g, '').trim() : '', [orderId]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const showAlert = useAlert();
   const showToast = useToast();
   const { requestPushPermissions } = useAuth();
@@ -1646,7 +1651,7 @@ export default function OrderTrackingScreen() {
           name: customerName,
           email: email,
         },
-        theme: { color: '#0F172A' },
+        theme: { color: tokens.cta.primary },
       };
 
       try {
@@ -1702,7 +1707,7 @@ export default function OrderTrackingScreen() {
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={theme.primary} />
+        <ActivityIndicator size="large" color={tokens.cta.primary} />
         <Text style={styles.loadingText}>Loading order…</Text>
       </View>
     );
@@ -1821,12 +1826,12 @@ export default function OrderTrackingScreen() {
   // ── Render Coupons & Offers Section (Used in both Selection stage and Post-try billing) ──
   const renderCouponsAndOffersCard = () => {
     return (
-      <View style={[styles.billingCard, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0', borderWidth: 1, marginBottom: 14, marginTop: 8, padding: 14, borderRadius: 14 }]}>
+      <View style={[styles.billingCard, { backgroundColor: tokens.surfaceAlt, borderColor: tokens.border, borderWidth: 1, marginBottom: 14, marginTop: 8, padding: 14, borderRadius: 14 }]}>
         {/* Section Title */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <MaterialCommunityIcons name="ticket-percent-outline" size={20} color={theme.primary} />
-            <Text style={{ fontSize: 14, fontFamily: Typography.fontFamily.bold, color: '#0F172A' }}>
+            <MaterialCommunityIcons name="ticket-percent-outline" size={20} color={tokens.cta.primary} />
+            <Text style={{ fontSize: 14, fontFamily: Typography.fontFamily.bold, color: tokens.text.primary }}>
               Coupons & Offers
             </Text>
           </View>
@@ -1834,7 +1839,7 @@ export default function OrderTrackingScreen() {
             onPress={() => setOffersModalVisible(true)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
           >
-            <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.bold, color: theme.primary }}>
+            <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.bold, color: tokens.brand.dark }}>
               View All Offers ›
             </Text>
           </TouchableOpacity>
@@ -1844,8 +1849,8 @@ export default function OrderTrackingScreen() {
         {appliedCoupon ? (
           <View
             style={{
-              backgroundColor: '#F0FDF4',
-              borderColor: '#86EFAC',
+              backgroundColor: tokens.status.okSoft,
+              borderColor: tokens.status.ok,
               borderWidth: 1.5,
               borderRadius: 12,
               padding: 12,
@@ -1857,15 +1862,15 @@ export default function OrderTrackingScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1, marginRight: 8 }}>
                 <View
                   style={{
-                    backgroundColor: '#DCFCE7',
+                    backgroundColor: tokens.surface,
                     paddingHorizontal: 8,
                     paddingVertical: 3,
                     borderRadius: 6,
                     borderWidth: 1,
-                    borderColor: '#86EFAC',
+                    borderColor: tokens.status.ok,
                   }}
                 >
-                  <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#15803D', letterSpacing: 0.5 }}>
+                  <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok, letterSpacing: 0.5 }}>
                     {appliedCoupon.code}
                   </Text>
                 </View>
@@ -1879,21 +1884,21 @@ export default function OrderTrackingScreen() {
                     paddingHorizontal: 7,
                     paddingVertical: 3,
                     borderRadius: 6,
-                    backgroundColor: appliedCoupon.scope === 'admin' ? '#EFF6FF' : '#FEF3C7',
+                    backgroundColor: appliedCoupon.scope === 'admin' ? tokens.brand.soft : tokens.status.warnSoft,
                     borderWidth: 1,
-                    borderColor: appliedCoupon.scope === 'admin' ? '#BFDBFE' : '#FDE68A',
+                    borderColor: appliedCoupon.scope === 'admin' ? tokens.brand.softLine : tokens.status.warn,
                   }}
                 >
-                  <Ionicons
+                  <Icon
                     name={appliedCoupon.scope === 'admin' ? "shield-checkmark" : "storefront"}
                     size={11}
-                    color={appliedCoupon.scope === 'admin' ? "#1D4ED8" : "#B45309"}
+                    color={appliedCoupon.scope === 'admin' ? tokens.brand.dark : tokens.status.warn}
                   />
                   <Text
                     style={{
                       fontSize: 10,
                       fontFamily: Typography.fontFamily.bold,
-                      color: appliedCoupon.scope === 'admin' ? "#1D4ED8" : "#B45309",
+                      color: appliedCoupon.scope === 'admin' ? tokens.brand.dark : tokens.status.warn,
                     }}
                   >
                     {appliedCoupon.merchantName || (appliedCoupon.scope === 'admin' ? 'FlashFits Platform' : storeName)}
@@ -1907,12 +1912,12 @@ export default function OrderTrackingScreen() {
                   paddingHorizontal: 10,
                   paddingVertical: 5,
                   borderRadius: 7,
-                  backgroundColor: '#FEF2F2',
+                  backgroundColor: tokens.status.errSoft,
                   borderWidth: 1,
-                  borderColor: '#FECACA',
+                  borderColor: tokens.status.err,
                 }}
               >
-                <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: '#EF4444' }}>
+                <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: tokens.status.err }}>
                   Remove
                 </Text>
               </TouchableOpacity>
@@ -1920,11 +1925,11 @@ export default function OrderTrackingScreen() {
 
             {/* Title & Description */}
             <View style={{ marginBottom: 4 }}>
-              <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#166534' }}>
+              <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                 {appliedCoupon.title && appliedCoupon.title !== appliedCoupon.code ? appliedCoupon.title : 'Coupon Applied!'}
               </Text>
               {appliedCoupon.description ? (
-                <Text style={{ fontSize: 11, color: '#15803D', marginTop: 2 }}>
+                <Text style={{ fontSize: 11, color: tokens.status.ok, marginTop: 2 }}>
                   {appliedCoupon.description}
                 </Text>
               ) : null}
@@ -1933,18 +1938,18 @@ export default function OrderTrackingScreen() {
             {/* Min spend condition banner */}
             {appliedCoupon.minCartValue ? (
               keptSubtotal < appliedCoupon.minCartValue ? (
-                <View style={{ marginTop: 6, backgroundColor: '#FEF3C7', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: '#FDE68A' }}>
-                  <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: '#92400E' }}>
+                <View style={{ marginTop: 6, backgroundColor: tokens.status.warnSoft, padding: 8, borderRadius: 8, borderWidth: 1, borderColor: tokens.status.warn }}>
+                  <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: tokens.status.warn }}>
                     ⚠️ Min. kept spend ₹{appliedCoupon.minCartValue} required
                   </Text>
-                  <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.medium, color: '#B45309', marginTop: 2 }}>
+                  <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.medium, color: tokens.status.warn, marginTop: 2 }}>
                     Keep items worth ₹{appliedCoupon.minCartValue - keptSubtotal} more from {appliedCoupon.merchantName || storeName} to unlock this discount! (Current kept: ₹{keptSubtotal})
                   </Text>
                 </View>
               ) : (
                 <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Ionicons name="checkmark-circle" size={13} color="#16A34A" />
-                  <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.medium, color: '#15803D' }}>
+                  <Icon name="checkmark-circle" size={13} color={tokens.status.ok} />
+                  <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.medium, color: tokens.status.ok }}>
                     Min. spend requirement of ₹{appliedCoupon.minCartValue} met on kept items (₹{keptSubtotal})
                   </Text>
                 </View>
@@ -1953,11 +1958,11 @@ export default function OrderTrackingScreen() {
 
             {/* Delivery Fee Waived */}
             {appliedCoupon.freeDelivery && (
-              <View style={{ marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#DCFCE7', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.medium, color: '#166534' }}>
+              <View style={{ marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: tokens.status.okSoft, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.medium, color: tokens.status.ok }}>
                   Delivery Fee Waived:
                 </Text>
-                <Text style={{ fontSize: 12.5, fontFamily: Typography.fontFamily.bold, color: '#16A34A' }}>
+                <Text style={{ fontSize: 12.5, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                   {originalDeliveryCharge > 0 ? `FREE (Saved ₹${originalDeliveryCharge})` : 'FREE (₹0)'}
                 </Text>
               </View>
@@ -1965,11 +1970,11 @@ export default function OrderTrackingScreen() {
 
             {/* Discount deduction */}
             {(!appliedCoupon.minCartValue || keptSubtotal >= appliedCoupon.minCartValue) && couponDiscount > 0 && (
-              <View style={{ marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#DCFCE7', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.medium, color: '#166534' }}>
+              <View style={{ marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: tokens.status.okSoft, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.medium, color: tokens.status.ok }}>
                   Discount deduction on bill:
                 </Text>
-                <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#16A34A' }}>
+                <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                   - ₹{couponDiscount}
                 </Text>
               </View>
@@ -1985,11 +1990,11 @@ export default function OrderTrackingScreen() {
                 marginTop: 8,
                 paddingTop: 6,
                 borderTopWidth: 1,
-                borderTopColor: '#DCFCE7',
+                borderTopColor: tokens.status.okSoft,
                 gap: 3,
               }}
             >
-              <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: '#15803D' }}>
+              <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                 View Offer Details & Terms ›
               </Text>
             </TouchableOpacity>
@@ -2001,26 +2006,26 @@ export default function OrderTrackingScreen() {
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                backgroundColor: '#FFFFFF',
+                backgroundColor: tokens.surface,
                 borderRadius: 12,
                 borderWidth: 1.5,
-                borderColor: '#E2E8F0',
+                borderColor: tokens.border,
                 paddingHorizontal: 12,
                 paddingVertical: 4,
               }}
             >
-              <MaterialCommunityIcons name="ticket-outline" size={20} color="#64748B" style={{ marginRight: 8 }} />
+              <MaterialCommunityIcons name="ticket-outline" size={20} color={tokens.text.secondary} style={{ marginRight: 8 }} />
               <TextInput
                 style={{
                   flex: 1,
                   fontSize: 13,
                   fontFamily: Typography.fontFamily.bold,
-                  color: '#0F172A',
+                  color: tokens.text.primary,
                   paddingVertical: 8,
                   letterSpacing: 0.5,
                 }}
                 placeholder="Enter coupon code"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={tokens.text.muted}
                 value={couponCodeInput}
                 onChangeText={(text) => setCouponCodeInput(text.toUpperCase())}
                 autoCapitalize="characters"
@@ -2028,7 +2033,7 @@ export default function OrderTrackingScreen() {
               />
               <TouchableOpacity
                 style={{
-                  backgroundColor: couponCodeInput.trim() ? theme.primary : '#E2E8F0',
+                  backgroundColor: couponCodeInput.trim() ? tokens.cta.primary : tokens.border,
                   paddingHorizontal: 14,
                   paddingVertical: 8,
                   borderRadius: 8,
@@ -2037,13 +2042,13 @@ export default function OrderTrackingScreen() {
                 disabled={!couponCodeInput.trim() || applyingCoupon}
               >
                 {applyingCoupon ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color={tokens.cta.onPrimary} />
                 ) : (
                   <Text
                     style={{
                       fontSize: 12,
                       fontFamily: Typography.fontFamily.bold,
-                      color: couponCodeInput.trim() ? '#FFFFFF' : '#94A3B8',
+                      color: couponCodeInput.trim() ? tokens.cta.onPrimary : tokens.text.muted,
                     }}
                   >
                     Apply
@@ -2064,8 +2069,8 @@ export default function OrderTrackingScreen() {
                 paddingVertical: 4,
               }}
             >
-              <MaterialCommunityIcons name="tag-outline" size={14} color={theme.primary} />
-              <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.bold, color: theme.primary }}>
+              <MaterialCommunityIcons name="tag-outline" size={14} color={tokens.brand.dark} />
+              <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.bold, color: tokens.brand.dark }}>
                 Tap to select from available coupons & offers ›
               </Text>
             </TouchableOpacity>
@@ -2093,13 +2098,13 @@ export default function OrderTrackingScreen() {
                 activeOpacity={0.85}
                 onPress={() => handleOpenOfferDetails({ ...appliedItem, merchantName: offerStoreName })}
                 style={{
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: tokens.surface,
                   borderRadius: 12,
                   padding: 12,
                   marginTop: 8,
                   borderWidth: 1.5,
-                  borderColor: thresholdMet ? '#BBF7D0' : '#FDE68A',
-                  shadowColor: '#000',
+                  borderColor: thresholdMet ? tokens.status.ok : tokens.status.warn,
+                  shadowColor: tokens.shadow,
                   shadowOffset: { width: 0, height: 1 },
                   shadowOpacity: 0.04,
                   shadowRadius: 2,
@@ -2118,21 +2123,21 @@ export default function OrderTrackingScreen() {
                         paddingHorizontal: 7,
                         paddingVertical: 2.5,
                         borderRadius: 6,
-                        backgroundColor: appliedItem.scope === 'admin' ? '#EFF6FF' : '#FEF3C7',
+                        backgroundColor: appliedItem.scope === 'admin' ? tokens.brand.soft : tokens.status.warnSoft,
                         borderWidth: 1,
-                        borderColor: appliedItem.scope === 'admin' ? '#BFDBFE' : '#FDE68A',
+                        borderColor: appliedItem.scope === 'admin' ? tokens.brand.softLine : tokens.status.warn,
                       }}
                     >
-                      <Ionicons
+                      <Icon
                         name={appliedItem.scope === 'admin' ? "shield-checkmark" : "storefront"}
                         size={11.5}
-                        color={appliedItem.scope === 'admin' ? "#1D4ED8" : "#B45309"}
+                        color={appliedItem.scope === 'admin' ? tokens.brand.dark : tokens.status.warn}
                       />
                       <Text
                         style={{
                           fontSize: 10.5,
                           fontFamily: Typography.fontFamily.bold,
-                          color: appliedItem.scope === 'admin' ? "#1D4ED8" : "#B45309",
+                          color: appliedItem.scope === 'admin' ? tokens.brand.dark : tokens.status.warn,
                         }}
                       >
                         {offerStoreName}
@@ -2145,12 +2150,12 @@ export default function OrderTrackingScreen() {
                         paddingHorizontal: 5,
                         paddingVertical: 2,
                         borderRadius: 5,
-                        backgroundColor: '#ECFDF5',
+                        backgroundColor: tokens.status.okSoft,
                         borderWidth: 1,
-                        borderColor: '#A7F3D0',
+                        borderColor: tokens.status.ok,
                       }}
                     >
-                      <Text style={{ fontSize: 9.5, fontFamily: Typography.fontFamily.bold, color: '#059669' }}>
+                      <Text style={{ fontSize: 9.5, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                         ⚡ AUTO-APPLIED
                       </Text>
                     </View>
@@ -2161,12 +2166,12 @@ export default function OrderTrackingScreen() {
                           paddingHorizontal: 6,
                           paddingVertical: 2,
                           borderRadius: 5,
-                          backgroundColor: '#F0FDF4',
+                          backgroundColor: tokens.status.okSoft,
                           borderWidth: 1,
-                          borderColor: '#BBF7D0',
+                          borderColor: tokens.status.ok,
                         }}
                       >
-                        <Text style={{ fontSize: 10, fontFamily: Typography.fontFamily.bold, color: '#16A34A' }}>
+                        <Text style={{ fontSize: 10, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                           {discountTag}
                         </Text>
                       </View>
@@ -2174,7 +2179,7 @@ export default function OrderTrackingScreen() {
                   </View>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                    <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: theme.primary }}>
+                    <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: tokens.brand.dark }}>
                       Details ›
                     </Text>
                   </View>
@@ -2183,11 +2188,11 @@ export default function OrderTrackingScreen() {
                 {/* Offer Title & Discount Amount */}
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: 2 }}>
                   <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#0F172A' }}>
+                    <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.text.primary }}>
                       {appliedItem.title || (isFreeDeliveryOffer ? 'Free Delivery by FlashFits' : 'Store promotion')}
                     </Text>
                     {appliedItem.description ? (
-                      <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }} numberOfLines={2}>
+                      <Text style={{ fontSize: 11, color: tokens.text.secondary, marginTop: 2 }} numberOfLines={2}>
                         {appliedItem.description}
                       </Text>
                     ) : null}
@@ -2195,19 +2200,19 @@ export default function OrderTrackingScreen() {
 
                   {thresholdMet && (appliedItem.discountApplied || 0) > 0 ? (
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ fontSize: 13.5, fontFamily: Typography.fontFamily.bold, color: '#16A34A' }}>
+                      <Text style={{ fontSize: 13.5, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                         - ₹{appliedItem.discountApplied}
                       </Text>
-                      <Text style={{ fontSize: 9.5, color: '#16A34A', fontFamily: Typography.fontFamily.medium }}>
+                      <Text style={{ fontSize: 9.5, color: tokens.status.ok, fontFamily: Typography.fontFamily.medium }}>
                         Applied on bill
                       </Text>
                     </View>
                   ) : thresholdMet && isFreeDeliveryOffer ? (
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#16A34A' }}>
+                      <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                         FREE
                       </Text>
-                      <Text style={{ fontSize: 9.5, color: '#16A34A', fontFamily: Typography.fontFamily.medium }}>
+                      <Text style={{ fontSize: 9.5, color: tokens.status.ok, fontFamily: Typography.fontFamily.medium }}>
                         {originalDeliveryCharge > 0 ? `Saved ₹${originalDeliveryCharge}` : 'Active on order'}
                       </Text>
                     </View>
@@ -2221,22 +2226,22 @@ export default function OrderTrackingScreen() {
                       marginTop: 6,
                       paddingTop: 6,
                       borderTopWidth: 1,
-                      borderTopColor: '#F1F5F9',
+                      borderTopColor: tokens.border,
                     }}
                   >
                     {thresholdMet ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Ionicons name="checkmark-circle" size={13} color="#16A34A" />
-                        <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.medium, color: '#15803D' }}>
+                        <Icon name="checkmark-circle" size={13} color={tokens.status.ok} />
+                        <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.medium, color: tokens.status.ok }}>
                           Min. spend of ₹{minSpend} met on kept items (Kept: ₹{keptSubtotal})
                         </Text>
                       </View>
                     ) : (
                       <View>
-                        <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.bold, color: '#B45309' }}>
+                        <Text style={{ fontSize: 10.5, fontFamily: Typography.fontFamily.bold, color: tokens.status.warn }}>
                           ⚠️ Keep items worth ₹{minSpend - keptSubtotal} more from {offerStoreName} to unlock
                         </Text>
-                        <Text style={{ fontSize: 10, color: '#92400E', marginTop: 1 }}>
+                        <Text style={{ fontSize: 10, color: tokens.status.warn, marginTop: 1 }}>
                           Requires kept items worth at least ₹{minSpend} (Current kept: ₹{keptSubtotal})
                         </Text>
                       </View>
@@ -2253,13 +2258,13 @@ export default function OrderTrackingScreen() {
                     marginTop: 6,
                     paddingTop: 5,
                     borderTopWidth: 1,
-                    borderTopColor: '#F8FAFC',
+                    borderTopColor: tokens.surfaceAlt,
                   }}
                 >
-                  <Text style={{ fontSize: 10, color: '#94A3B8' }}>
+                  <Text style={{ fontSize: 10, color: tokens.text.muted }}>
                     Tap card to see full offer terms & conditions
                   </Text>
-                  <Ionicons name="chevron-forward" size={12} color="#94A3B8" />
+                  <Icon name="chevron-forward" size={12} color={tokens.text.muted} />
                 </View>
               </TouchableOpacity>
             );
@@ -2275,11 +2280,11 @@ export default function OrderTrackingScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color="#0F172A" />
+          <Icon name="chevron-back" size={24} color={tokens.text.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Order #{orderId?.slice(-5).toUpperCase()}</Text>
         <TouchableOpacity onPress={handleHelp} style={styles.backBtn}>
-          <Text style={{ fontSize: 14, fontWeight: '700', color: theme.primary }}>Help</Text>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: tokens.brand.dark }}>Help</Text>
         </TouchableOpacity>
       </View>
 
@@ -2287,7 +2292,7 @@ export default function OrderTrackingScreen() {
       {(otp || order?.otp) && !isCompleted && !isCancelled && !isRiderVerified && (
         <View style={styles.fixedOtpBar}>
           <View style={styles.fixedOtpLeft}>
-            <Ionicons name="key-outline" size={18} color="#1D4ED8" />
+            <Icon name="key-outline" size={18} color={tokens.brand.dark} />
             <Text style={styles.fixedOtpLabel}>
               {isTryPhase ? 'Trial Completion OTP' : 'Handover OTP'}
             </Text>
@@ -2303,14 +2308,14 @@ export default function OrderTrackingScreen() {
         contentContainerStyle={styles.scrollContent}
         scrollEnabled={!mapInteracting}
         nestedScrollEnabled={true}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tokens.cta.primary} />}
       >
         {/* ─── Out of Stock / Partial Fulfillment Alert Banner ─── */}
         {!isCancelled && !isCompleted && showOOSBanner && (
           <View style={styles.oosBannerContainer}>
             <View style={styles.oosBannerHeader}>
               <View style={styles.oosIconWrap}>
-                <Ionicons name="alert-circle" size={22} color="#DC2626" />
+                <Icon name="alert-circle" size={22} color={tokens.status.err} />
               </View>
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={styles.oosTitle}>Item Unavailable at Store</Text>
@@ -2326,7 +2331,7 @@ export default function OrderTrackingScreen() {
             {/* Quick Summary Chips */}
             <View style={styles.oosSummaryRow}>
               <View style={styles.oosSummaryChip}>
-                <Ionicons name="shirt-outline" size={13} color="#475569" />
+                <Icon name="shirt-outline" size={13} color={tokens.text.secondary} />
                 <Text style={styles.oosSummaryChipText}>
                   {availableItemsCount} item{availableItemsCount !== 1 ? 's' : ''} in package
                 </Text>
@@ -2358,10 +2363,10 @@ export default function OrderTrackingScreen() {
                   activeOpacity={0.8}
                 >
                   {cancellingOOS ? (
-                    <ActivityIndicator size="small" color="#DC2626" />
+                    <ActivityIndicator size="small" color={tokens.status.err} />
                   ) : (
                     <>
-                      <Ionicons name="close-circle-outline" size={15} color="#DC2626" style={{ marginRight: 4 }} />
+                      <Icon name="close-circle-outline" size={15} color={tokens.status.err} style={{ marginRight: 4 }} />
                       <Text style={styles.oosCancelBtnText}>Cancel Order</Text>
                     </>
                   )}
@@ -2369,7 +2374,7 @@ export default function OrderTrackingScreen() {
               </View>
             ) : (
               <View style={{ marginTop: 8 }}>
-                <Text style={{ fontSize: 11, color: '#64748B' }}>
+                <Text style={{ fontSize: 11, color: tokens.text.secondary }}>
                   Package is with rider • You can return any unwanted items during your 10-min free trial.
                 </Text>
               </View>
@@ -2379,12 +2384,12 @@ export default function OrderTrackingScreen() {
 
         {/* ─── Status Banner (shown during tracking & try phase) ─── */}
         {!isCompleted && !isCancelled && (
-          <View style={[styles.statusBanner, { backgroundColor: theme.primary + '10' }]}>
-            <View style={[styles.statusDot, { backgroundColor: theme.primary }]} />
+          <View style={[styles.statusBanner, { backgroundColor: tokens.brand.soft, borderWidth: 1, borderColor: tokens.brand.softLine }]}>
+            <View style={[styles.statusDot, { backgroundColor: tokens.brand.dark }]} />
             <View style={{ flex: 1 }}>
               {isTracking && (
                 <>
-                  <Text style={[styles.statusLabel, { color: theme.primary }]}>
+                  <Text style={[styles.statusLabel, { color: tokens.brand.dark }]}>
                     {order?.deliveryRiderStatus === 'at_delivery'
                       ? 'ARRIVED'
                       : status === 'placed'
@@ -2407,11 +2412,11 @@ export default function OrderTrackingScreen() {
                 </>
               )}
               {isTryPhase && (
-                <Text style={[styles.statusLabel, { color: theme.primary }]}>TRY YOUR FITS ⚡</Text>
+                <Text style={[styles.statusLabel, { color: tokens.brand.dark }]}>TRY YOUR FITS ⚡</Text>
               )}
             </View>
-            <View style={[styles.tbBadge, { backgroundColor: '#DCFCE7' }]}>
-              <Text style={{ color: '#166534', fontSize: 10, fontWeight: '700' }}>TRY & BUY</Text>
+            <View style={[styles.tbBadge, { backgroundColor: tokens.status.okSoft }]}>
+              <Text style={{ color: tokens.status.ok, fontSize: 10, fontWeight: '700' }}>TRY & BUY</Text>
             </View>
           </View>
         )}
@@ -2443,12 +2448,12 @@ export default function OrderTrackingScreen() {
                   <View style={styles.stepContainer}>
                     <View style={[styles.stepCircle, step.completed ? styles.stepDone : styles.stepPending]}>
                       {step.completed ? (
-                        <Ionicons name="checkmark" size={14} color="#fff" />
+                        <Icon name="checkmark" size={14} color={tokens.cta.onPrimary} />
                       ) : (
-                        <Ionicons name="time-outline" size={14} color="#94A3B8" />
+                        <Icon name="time-outline" size={14} color={tokens.text.muted} />
                       )}
                     </View>
-                    <Text style={[styles.stepLabel, step.completed && { color: '#0F172A', fontWeight: '700' }]}>
+                    <Text style={[styles.stepLabel, step.completed && { color: tokens.text.primary, fontWeight: '700' }]}>
                       {step.label}
                     </Text>
                   </View>
@@ -2465,8 +2470,8 @@ export default function OrderTrackingScreen() {
         {rider && (isTracking || isTryPhase) && (
           <View style={[styles.riderCard, { flexDirection: 'column', gap: 12 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={[styles.riderAvatar, { backgroundColor: theme.primary + '15' }]}>
-                <Text style={[styles.avatarText, { color: theme.primary }]}>{rider.name?.charAt(0) || 'R'}</Text>
+              <View style={[styles.riderAvatar, { backgroundColor: tokens.brand.soft }]}>
+                <Text style={[styles.avatarText, { color: tokens.brand.dark }]}>{rider.name?.charAt(0) || 'R'}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.riderName}>{rider.name}</Text>
@@ -2474,10 +2479,10 @@ export default function OrderTrackingScreen() {
               </View>
               {rider.phone && rider.phone !== 'N/A' && (
                 <TouchableOpacity
-                  style={[styles.callBtn, { backgroundColor: theme.primary }]}
+                  style={[styles.callBtn, { backgroundColor: tokens.cta.primary }]}
                   onPress={() => Linking.openURL(`tel:${rider.phone}`)}
                 >
-                  <Ionicons name="call" size={18} color="#fff" />
+                  <Icon name="call" size={18} color={tokens.cta.onPrimary} />
                 </TouchableOpacity>
               )}
             </View>
@@ -2504,22 +2509,22 @@ export default function OrderTrackingScreen() {
                     const isOos = item.status === 'out_of_stock';
                     if (isOos) {
                       return (
-                        <View key={item._id || idx} style={[styles.itemCard, { opacity: 0.65, backgroundColor: '#F8FAFC' }]}>
+                        <View key={item._id || idx} style={[styles.itemCard, { opacity: 0.65, backgroundColor: tokens.surfaceAlt }]}>
                           <View style={styles.itemRow}>
                             {item.image ? (
                               <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemImage} contentFit="cover" />
                             ) : (
-                              <View style={[styles.itemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
-                                <Ionicons name="shirt-outline" size={24} color="#CBD5E1" />
+                              <View style={[styles.itemImage, { backgroundColor: tokens.surfaceAlt, justifyContent: 'center', alignItems: 'center' }]}>
+                                <Icon name="shirt-outline" size={24} color={tokens.text.muted} />
                               </View>
                             )}
                             <View style={{ flex: 1, marginLeft: 12 }}>
-                              <Text style={[styles.itemName, { textDecorationLine: 'line-through', color: '#94A3B8' }]} numberOfLines={2}>
+                              <Text style={[styles.itemName, { textDecorationLine: 'line-through', color: tokens.text.muted }]} numberOfLines={2}>
                                 {item.name}
                               </Text>
                               <Text style={styles.itemMeta}>Size: {item.size} • Excluded from package</Text>
-                              <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, alignSelf: 'flex-start', marginTop: 4 }}>
-                                <Text style={{ fontSize: 10, fontWeight: '700', color: '#DC2626' }}>
+                              <View style={{ backgroundColor: tokens.status.errSoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, alignSelf: 'flex-start', marginTop: 4 }}>
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: tokens.status.err }}>
                                   OUT OF STOCK ({item.outOfStockReason || 'Store unavailable'})
                                 </Text>
                               </View>
@@ -2535,8 +2540,8 @@ export default function OrderTrackingScreen() {
                           {item.image ? (
                             <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemImage} contentFit="cover" />
                           ) : (
-                            <View style={[styles.itemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
-                              <Ionicons name="shirt-outline" size={24} color="#CBD5E1" />
+                            <View style={[styles.itemImage, { backgroundColor: tokens.surfaceAlt, justifyContent: 'center', alignItems: 'center' }]}>
+                              <Icon name="shirt-outline" size={24} color={tokens.text.muted} />
                             </View>
                           )}
                           <View style={{ flex: 1, marginLeft: 12 }}>
@@ -2547,20 +2552,20 @@ export default function OrderTrackingScreen() {
 
                         <View style={styles.actionRow}>
                           <TouchableOpacity
-                            style={[styles.actionBtn, isItemKept(item) && { backgroundColor: '#DCFCE7', borderColor: '#16A34A' }]}
+                            style={[styles.actionBtn, isItemKept(item) && { backgroundColor: tokens.status.okSoft, borderColor: tokens.status.ok }]}
                             onPress={() => handleItemUpdate(idx, 'keep', null)}
                           >
-                            <Ionicons name={isItemKept(item) ? 'checkmark-circle' : 'checkmark-circle-outline'} size={18} color={isItemKept(item) ? '#16A34A' : '#94A3B8'} />
-                            <Text style={[styles.actionText, isItemKept(item) && { color: '#16A34A', fontWeight: '800' }]}>
+                            <Icon name={isItemKept(item) ? 'checkmark-circle' : 'checkmark-circle-outline'} size={18} color={isItemKept(item) ? tokens.status.ok : tokens.text.muted} />
+                            <Text style={[styles.actionText, isItemKept(item) && { color: tokens.status.ok, fontWeight: '800' }]}>
                               Keep
                             </Text>
                           </TouchableOpacity>
                           <TouchableOpacity
-                            style={[styles.actionBtn, isItemReturned(item) && { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}
+                            style={[styles.actionBtn, isItemReturned(item) && { backgroundColor: tokens.status.errSoft, borderColor: tokens.status.err }]}
                             onPress={() => handleItemUpdate(idx, 'returned', item.returnReason || '')}
                           >
-                            <Ionicons name={isItemReturned(item) ? 'arrow-undo-circle' : 'arrow-undo-circle-outline'} size={18} color={isItemReturned(item) ? '#EF4444' : '#94A3B8'} />
-                            <Text style={[styles.actionText, isItemReturned(item) && { color: '#EF4444', fontWeight: '800' }]}>
+                            <Icon name={isItemReturned(item) ? 'arrow-undo-circle' : 'arrow-undo-circle-outline'} size={18} color={isItemReturned(item) ? tokens.status.err : tokens.text.muted} />
+                            <Text style={[styles.actionText, isItemReturned(item) && { color: tokens.status.err, fontWeight: '800' }]}>
                               Return
                             </Text>
                           </TouchableOpacity>
@@ -2568,9 +2573,9 @@ export default function OrderTrackingScreen() {
 
                         {isItemReturned(item) && (
                           <TextInput
-                            style={[styles.reasonInput, { backgroundColor: '#F1F5F9', borderColor: '#E2E8F0' }]}
+                            style={[styles.reasonInput, { backgroundColor: tokens.surfaceAlt, borderColor: tokens.border }]}
                             placeholder="Feel free to add feedback (Optional)"
-                            placeholderTextColor="#94A3B8"
+                            placeholderTextColor={tokens.text.muted}
                             value={item.returnReason || ''}
                             onChangeText={text => handleItemUpdate(idx, 'returned', text)}
                             multiline
@@ -2592,7 +2597,7 @@ export default function OrderTrackingScreen() {
                     effectiveDeliveryCharge={effectiveDeliveryCharge}
                     overtimeFee={estimatedOvertimePenalty}
                     discountAmount={discountToApply}
-                    themeColor={theme.primary}
+                    themeColor={tokens.brand.dark}
                     title="Estimated Bill"
                     showNotice={true}
                     appliedCouponCode={appliedCoupon?.code || null}
@@ -2602,7 +2607,7 @@ export default function OrderTrackingScreen() {
                   <TouchableOpacity
                     style={[
                       styles.submitBtn,
-                      { backgroundColor: allSelected ? theme.primary : '#CBD5E1', marginTop: 12 },
+                      { backgroundColor: allSelected ? tokens.cta.primary : tokens.borderStrong, marginTop: 12 },
                     ]}
                     onPress={() => {
                       if (!allSelected) {
@@ -2614,10 +2619,10 @@ export default function OrderTrackingScreen() {
                     disabled={!allSelected || confirmingSelection}
                   >
                     {confirmingSelection ? (
-                      <ActivityIndicator color="#fff" />
+                      <ActivityIndicator color={tokens.cta.onPrimary} />
                     ) : (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Ionicons name="checkmark-done-circle" size={20} color="#fff" />
+                        <Icon name="checkmark-done-circle" size={20} color={tokens.cta.onPrimary} />
                         <Text style={styles.submitText}>
                           {allSelected ? "Confirm Selection & Share OTP" : "Select Keep or Return for all items"}
                         </Text>
@@ -2630,14 +2635,14 @@ export default function OrderTrackingScreen() {
 
             {/* STAGE 2: Waiting for Delivery Partner Verification (OTP & Photo) */}
             {!isRiderVerified && hasSubmittedSelection && (
-              <View style={[styles.card, { backgroundColor: '#fff', borderColor: '#E2E8F0', borderWidth: 1, padding: 20 }]}>
+              <View style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.border, borderWidth: 1, padding: 20 }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center' }}>
-                    <Ionicons name="shield-checkmark" size={24} color="#16A34A" />
+                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tokens.status.okSoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="shield-checkmark" size={24} color={tokens.status.ok} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>Selection Recorded</Text>
-                    <Text style={{ fontSize: 12, color: '#64748B' }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: tokens.text.primary }}>Selection Recorded</Text>
+                    <Text style={{ fontSize: 12, color: tokens.text.secondary }}>
                       {keptItems.length} kept • {returnedItems.length} returned{outOfStockItems.length > 0 ? ` • ${outOfStockItems.length} out of stock` : ''}
                     </Text>
                   </View>
@@ -2645,21 +2650,21 @@ export default function OrderTrackingScreen() {
 
                 {/* Big OTP Card */}
                 <View style={{
-                  backgroundColor: '#F8FAFC',
+                  backgroundColor: tokens.surfaceAlt,
                   borderRadius: 14,
                   padding: 16,
                   marginVertical: 10,
                   borderWidth: 1.5,
-                  borderColor: '#E2E8F0',
+                  borderColor: tokens.border,
                   alignItems: 'center',
                 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: 1 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: tokens.text.secondary, textTransform: 'uppercase', letterSpacing: 1 }}>
                     Share Completion OTP with Delivery Partner
                   </Text>
-                  <Text style={{ fontSize: 36, fontWeight: '900', color: theme.primary, letterSpacing: 8, marginVertical: 6 }}>
+                  <Text style={{ fontSize: 36, fontWeight: '900', color: tokens.brand.dark, letterSpacing: 8, marginVertical: 6 }}>
                     {otp || order?.otp || '••••'}
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#64748B', textAlign: 'center' }}>
+                  <Text style={{ fontSize: 11, color: tokens.text.secondary, textAlign: 'center' }}>
                     Your delivery partner will enter this OTP on their app to conclude the trial period.
                   </Text>
                 </View>
@@ -2673,41 +2678,41 @@ export default function OrderTrackingScreen() {
                   effectiveDeliveryCharge={effectiveDeliveryCharge}
                   overtimeFee={estimatedOvertimePenalty}
                   discountAmount={discountToApply}
-                  themeColor={theme.primary}
+                  themeColor={tokens.brand.dark}
                   title="Estimated Bill"
                   showNotice={true}
                   appliedCouponCode={appliedCoupon?.code || null}
                 />
 
                 {/* Live Step Progress Checklist */}
-                <View style={{ gap: 10, marginTop: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9' }}>
+                <View style={{ gap: 10, marginTop: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: tokens.border }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#16A34A' }}>1. Your Selection Confirmed</Text>
+                    <Icon name="checkmark-circle" size={20} color={tokens.status.ok} />
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: tokens.status.ok }}>1. Your Selection Confirmed</Text>
                   </View>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     {order?.trialPhaseEnd ? (
-                      <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
+                      <Icon name="checkmark-circle" size={20} color={tokens.status.ok} />
                     ) : (
-                      <ActivityIndicator size="small" color="#F59E0B" />
+                      <ActivityIndicator size="small" color={tokens.status.warn} />
                     )}
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: order?.trialPhaseEnd ? '#16A34A' : '#D97706' }}>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: order?.trialPhaseEnd ? tokens.status.ok : tokens.status.warn }}>
                       {order?.trialPhaseEnd ? "2. Rider OTP Verified (Trial Ended)" : "2. Awaiting Rider OTP Entry..."}
                     </Text>
                   </View>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="card-outline" size={20} color="#6366F1" />
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: '#4F46E5' }}>
+                    <Icon name="card-outline" size={20} color={tokens.brand.dark} />
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: tokens.brand.dark }}>
                       3. Bill & payment screen unlocks upon OTP verification
                     </Text>
                   </View>
                 </View>
 
-                <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, padding: 12, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Ionicons name="information-circle" size={18} color="#2563EB" />
-                  <Text style={{ flex: 1, fontSize: 12, color: '#1D4ED8', lineHeight: 16 }}>
+                <View style={{ backgroundColor: tokens.brand.soft, borderRadius: 10, padding: 12, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: tokens.brand.softLine }}>
+                  <Icon name="information-circle" size={18} color={tokens.brand.dark} />
+                  <Text style={{ flex: 1, fontSize: 12, color: tokens.brand.dark, lineHeight: 16 }}>
                     Your bill summary, coupon options, and final payment screen will unlock as soon as your delivery partner enters this OTP.
                   </Text>
                 </View>
@@ -2720,9 +2725,9 @@ export default function OrderTrackingScreen() {
                     paddingVertical: 10,
                     paddingHorizontal: 14,
                     borderRadius: 10,
-                    backgroundColor: '#F1F5F9',
+                    backgroundColor: tokens.surfaceAlt,
                     borderWidth: 1,
-                    borderColor: '#CBD5E1',
+                    borderColor: tokens.borderStrong,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -2730,11 +2735,11 @@ export default function OrderTrackingScreen() {
                   }}
                 >
                   {refreshing ? (
-                    <ActivityIndicator size="small" color={theme.primary} />
+                    <ActivityIndicator size="small" color={tokens.brand.dark} />
                   ) : (
-                    <Ionicons name="refresh" size={16} color={theme.primary} />
+                    <Icon name="refresh" size={16} color={tokens.brand.dark} />
                   )}
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: tokens.text.primary }}>
                     Already shared OTP? Tap to sync status
                   </Text>
                 </TouchableOpacity>
@@ -2749,19 +2754,19 @@ export default function OrderTrackingScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 10,
-                  backgroundColor: '#F0FDF4',
+                  backgroundColor: tokens.status.okSoft,
                   padding: 14,
                   borderRadius: 14,
                   borderWidth: 1.5,
-                  borderColor: '#86EFAC',
+                  borderColor: tokens.status.ok,
                   marginBottom: 16,
                 }}>
-                  <Ionicons name="checkmark-circle" size={26} color="#16A34A" />
+                  <Icon name="checkmark-circle" size={26} color={tokens.status.ok} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#15803D' }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: tokens.status.ok }}>
                       Trial Verified! Bill Summary
                     </Text>
-                    <Text style={{ fontSize: 12, color: '#166534', marginTop: 2 }}>
+                    <Text style={{ fontSize: 12, color: tokens.status.ok, marginTop: 2 }}>
                       {order?.trialPhaseDuration !== undefined && order?.trialPhaseDuration !== null
                         ? `Trial duration: ${order.trialPhaseDuration} mins.`
                         : 'Trial verified by delivery partner.'}{' '}
@@ -2769,8 +2774,8 @@ export default function OrderTrackingScreen() {
                     </Text>
                     {order?.photoVerified && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
-                        <Ionicons name="shield-checkmark" size={14} color="#16A34A" />
-                        <Text style={{ fontSize: 11, color: '#15803D', fontWeight: '600' }}>
+                        <Icon name="shield-checkmark" size={14} color={tokens.status.ok} />
+                        <Text style={{ fontSize: 11, color: tokens.status.ok, fontWeight: '600' }}>
                           Return photo evidence recorded
                         </Text>
                       </View>
@@ -2781,13 +2786,13 @@ export default function OrderTrackingScreen() {
                 {/* Items Summary */}
                 <View style={{ marginBottom: 16 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#0F172A' }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: tokens.text.primary }}>
                       Items Breakdown ({items.filter(isItemKept).length} kept, {items.filter(isItemReturned).length} returned)
                     </Text>
                     {Boolean(order?.trialPhaseEnd && hasSubmittedSelection) && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-                        <Ionicons name="lock-closed" size={11} color="#64748B" />
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748B' }}>LOCKED</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: tokens.surfaceAlt, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+                        <Icon name="lock-closed" size={11} color={tokens.text.secondary} />
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: tokens.text.secondary }}>LOCKED</Text>
                       </View>
                     )}
                   </View>
@@ -2795,15 +2800,15 @@ export default function OrderTrackingScreen() {
                     const originalIdx = items.findIndex(i => i._id === item._id);
                     const selectionLocked = Boolean(order?.trialPhaseEnd && hasSubmittedSelection);
                     return (
-                      <View key={item._id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
+                      <View key={item._id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tokens.border }}>
                         <View style={{ flex: 1, marginRight: 10 }}>
-                          <Text style={{ fontSize: 13, fontWeight: '600', color: '#1E293B' }}>{item.name}</Text>
-                          <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                            Size: {item.size} • Status: <Text style={{ fontWeight: '700', color: isItemKept(item) ? '#16A34A' : '#EF4444' }}>{isItemKept(item) ? 'KEPT' : 'RETURNED'}</Text>
+                          <Text style={{ fontSize: 13, fontWeight: '600', color: tokens.text.matte }}>{item.name}</Text>
+                          <Text style={{ fontSize: 11, color: tokens.text.secondary, marginTop: 2 }}>
+                            Size: {item.size} • Status: <Text style={{ fontWeight: '700', color: isItemKept(item) ? tokens.status.ok : tokens.status.err }}>{isItemKept(item) ? 'KEPT' : 'RETURNED'}</Text>
                           </Text>
                         </View>
                         <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: tokens.text.primary }}>
                             {isItemKept(item) ? `₹${item.price * (item.quantity || 1)}` : '₹0'}
                           </Text>
                           {!selectionLocked ? (
@@ -2812,13 +2817,13 @@ export default function OrderTrackingScreen() {
                                 paddingHorizontal: 8,
                                 paddingVertical: 3,
                                 borderRadius: 6,
-                                backgroundColor: isItemKept(item) ? '#FEF2F2' : '#DCFCE7',
+                                backgroundColor: isItemKept(item) ? tokens.status.errSoft : tokens.status.okSoft,
                                 borderWidth: 1,
-                                borderColor: isItemKept(item) ? '#FECACA' : '#BBF7D0',
+                                borderColor: isItemKept(item) ? tokens.status.err : tokens.status.ok,
                               }}
                               onPress={() => handleItemUpdate(originalIdx, isItemKept(item) ? 'returned' : 'keep', isItemKept(item) ? (item.returnReason || '') : null)}
                             >
-                              <Text style={{ fontSize: 10, fontWeight: '700', color: isItemKept(item) ? '#EF4444' : '#16A34A' }}>
+                              <Text style={{ fontSize: 10, fontWeight: '700', color: isItemKept(item) ? tokens.status.err : tokens.status.ok }}>
                                 {isItemKept(item) ? 'Return item' : 'Keep item'}
                               </Text>
                             </TouchableOpacity>
@@ -2828,10 +2833,10 @@ export default function OrderTrackingScreen() {
                                 paddingHorizontal: 8,
                                 paddingVertical: 3,
                                 borderRadius: 6,
-                                backgroundColor: isItemKept(item) ? '#DCFCE7' : '#FEF2F2',
+                                backgroundColor: isItemKept(item) ? tokens.status.okSoft : tokens.status.errSoft,
                               }}
                             >
-                              <Text style={{ fontSize: 10, fontWeight: '700', color: isItemKept(item) ? '#15803D' : '#DC2626' }}>
+                              <Text style={{ fontSize: 10, fontWeight: '700', color: isItemKept(item) ? tokens.status.ok : tokens.status.err }}>
                                 {isItemKept(item) ? 'KEPT' : 'RETURNED'}
                               </Text>
                             </View>
@@ -2841,14 +2846,14 @@ export default function OrderTrackingScreen() {
                     );
                   })}
                   {items.filter(item => item.status === 'out_of_stock').map((item) => (
-                    <View key={item._id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', opacity: 0.6 }}>
+                    <View key={item._id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tokens.border, opacity: 0.6 }}>
                       <View style={{ flex: 1, marginRight: 10 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '600', color: '#94A3B8', textDecorationLine: 'line-through' }}>{item.name}</Text>
-                        <Text style={{ fontSize: 11, color: '#DC2626', marginTop: 2, fontWeight: '600' }}>
+                        <Text style={{ fontSize: 13, fontWeight: '600', color: tokens.text.muted, textDecorationLine: 'line-through' }}>{item.name}</Text>
+                        <Text style={{ fontSize: 11, color: tokens.status.err, marginTop: 2, fontWeight: '600' }}>
                           Size: {item.size} • OUT OF STOCK ({item.outOfStockReason || 'Excluded'})
                         </Text>
                       </View>
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#94A3B8' }}>₹0</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: tokens.text.muted }}>₹0</Text>
                     </View>
                   ))}
                 </View>
@@ -2869,21 +2874,21 @@ export default function OrderTrackingScreen() {
 
                   {/* Active Applied Coupon in Billing Summary */}
                   {appliedCoupon && (couponDiscount > 0 || appliedCoupon.freeDelivery) && (
-                    <View style={[styles.billRow, { backgroundColor: '#F0FDF4', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, marginVertical: 4, borderWidth: 1, borderColor: '#BBF7D0' }]}>
+                    <View style={[styles.billRow, { backgroundColor: tokens.status.okSoft, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, marginVertical: 4, borderWidth: 1, borderColor: tokens.status.ok }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                        <Ionicons name="pricetag" size={15} color="#16A34A" />
+                        <Icon name="pricetag" size={15} color={tokens.status.ok} />
                         <View>
-                          <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#15803D' }}>
+                          <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                             Coupon ({appliedCoupon.code})
                           </Text>
                           {appliedCoupon.freeDelivery && (
-                            <Text style={{ fontSize: 11, color: '#166534', fontFamily: Typography.fontFamily.medium }}>
+                            <Text style={{ fontSize: 11, color: tokens.status.ok, fontFamily: Typography.fontFamily.medium }}>
                               Free Delivery Applied
                             </Text>
                           )}
                         </View>
                       </View>
-                      <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#16A34A' }}>
+                      <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                         {couponDiscount > 0 ? `- ₹${couponDiscount}` : 'FREE DEL'}
                       </Text>
                     </View>
@@ -2892,10 +2897,10 @@ export default function OrderTrackingScreen() {
                   {/* Store Offers Discount (auto-applied promotions) */}
                   {storeOffersDiscount > 0 && (
                     <View style={styles.billRow}>
-                      <Text style={[styles.billLabel, { color: '#10B981', fontFamily: Typography.fontFamily.bold }]}>
+                      <Text style={[styles.billLabel, { color: tokens.status.ok, fontFamily: Typography.fontFamily.bold }]}>
                         Store Offers Discount ({storeName})
                       </Text>
-                      <Text style={[styles.billValue, { color: '#10B981', fontFamily: Typography.fontFamily.bold }]}>
+                      <Text style={[styles.billValue, { color: tokens.status.ok, fontFamily: Typography.fontFamily.bold }]}>
                         - ₹{storeOffersDiscount}
                       </Text>
                     </View>
@@ -2903,8 +2908,8 @@ export default function OrderTrackingScreen() {
 
                   {billingSummary.returnChargeDeduction > 0 && (
                     <View style={styles.billRow}>
-                      <Text style={[styles.billLabel, { color: '#10B981' }]}>Return Charge Saved</Text>
-                      <Text style={[styles.billValue, { color: '#10B981' }]}>- ₹{billingSummary.returnChargeDeduction}</Text>
+                      <Text style={[styles.billLabel, { color: tokens.status.ok }]}>Return Charge Saved</Text>
+                      <Text style={[styles.billValue, { color: tokens.status.ok }]}>- ₹{billingSummary.returnChargeDeduction}</Text>
                     </View>
                   )}
 
@@ -2914,8 +2919,8 @@ export default function OrderTrackingScreen() {
                         Return Charge ({billingSummary.itemsReturned} items)
                       </Text>
                       {isFreeReturn || billingSummary.effectiveReturnCharge === 0 ? (
-                        <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                          <Text style={{ color: '#16A34A', fontSize: 12, fontWeight: '800' }}>FREE</Text>
+                        <View style={{ backgroundColor: tokens.status.okSoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                          <Text style={{ color: tokens.status.ok, fontSize: 12, fontWeight: '800' }}>FREE</Text>
                         </View>
                       ) : (
                         <Text style={styles.billValueSmall}>₹{billingSummary.effectiveReturnCharge}</Text>
@@ -2927,7 +2932,7 @@ export default function OrderTrackingScreen() {
                   {!isFreeWaiting && (order?.finalBilling?.overtimePenalty || order?.overtimePenalty || billingSummary.overtimePenalty) > 0 ? (
                     <View style={styles.billRow}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, marginRight: 8 }}>
-                        <Ionicons name="time-outline" size={15} color="#64748B" />
+                        <Icon name="time-outline" size={15} color={tokens.text.secondary} />
                         <View style={{ flex: 1 }}>
                           <Text style={styles.billLabel} numberOfLines={1}>
                             Rider Waiting Charge
@@ -2939,14 +2944,14 @@ export default function OrderTrackingScreen() {
                           </Text>
                         </View>
                       </View>
-                      <Text style={[styles.billValue, { color: '#0F172A', fontWeight: '700' }]}>
+                      <Text style={[styles.billValue, { color: tokens.text.primary, fontWeight: '700' }]}>
                         ₹{order?.finalBilling?.overtimePenalty || order?.overtimePenalty || billingSummary.overtimePenalty}
                       </Text>
                     </View>
                   ) : (
                     <View style={styles.billRow}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, marginRight: 8 }}>
-                        <Ionicons name="time-outline" size={15} color="#64748B" />
+                        <Icon name="time-outline" size={15} color={tokens.text.secondary} />
                         <View style={{ flex: 1 }}>
                           <Text style={styles.billLabel}>Rider Waiting Charge</Text>
                           <Text style={styles.billLabelSmall}>
@@ -2954,8 +2959,8 @@ export default function OrderTrackingScreen() {
                           </Text>
                         </View>
                       </View>
-                      <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                        <Text style={{ color: '#16A34A', fontSize: 12, fontWeight: '800' }}>FREE</Text>
+                      <View style={{ backgroundColor: tokens.status.okSoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                        <Text style={{ color: tokens.status.ok, fontSize: 12, fontWeight: '800' }}>FREE</Text>
                       </View>
                     </View>
                   )}
@@ -2966,12 +2971,12 @@ export default function OrderTrackingScreen() {
                     {isFreeDelivery ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         {originalDeliveryCharge > 0 && (
-                          <Text style={{ fontSize: 13, color: '#94A3B8', textDecorationLine: 'line-through' }}>
+                          <Text style={{ fontSize: 13, color: tokens.text.muted, textDecorationLine: 'line-through' }}>
                             ₹{originalDeliveryCharge}
                           </Text>
                         )}
-                        <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                          <Text style={{ color: '#16A34A', fontSize: 12, fontWeight: '800' }}>FREE</Text>
+                        <View style={{ backgroundColor: tokens.status.okSoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                          <Text style={{ color: tokens.status.ok, fontSize: 12, fontWeight: '800' }}>FREE</Text>
                         </View>
                       </View>
                     ) : (
@@ -2990,17 +2995,17 @@ export default function OrderTrackingScreen() {
 
                   <View style={styles.billRow}>
                     <Text style={styles.billTotal}>Total Payable</Text>
-                    <Text style={[styles.billTotal, { color: theme.primary }]}>₹{billingSummary.totalPayable}</Text>
+                    <Text style={[styles.billTotal, { color: tokens.brand.dark }]}>₹{billingSummary.totalPayable}</Text>
                   </View>
                 </View>
 
                 {/* 2-WAY HANDSHAKE: Waiting for Rider Payment Confirmation */}
                 {isWaitingForRiderCash ? (
                   <View style={{
-                    backgroundColor: '#F0FDF4',
+                    backgroundColor: tokens.status.okSoft,
                     borderRadius: 16,
                     borderWidth: 1.5,
-                    borderColor: '#86EFAC',
+                    borderColor: tokens.status.ok,
                     padding: 16,
                     marginTop: 14,
                   }}>
@@ -3009,37 +3014,37 @@ export default function OrderTrackingScreen() {
                         width: 48,
                         height: 48,
                         borderRadius: 24,
-                        backgroundColor: '#DCFCE7',
+                        backgroundColor: tokens.surface,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}>
-                        <Ionicons name="cash" size={26} color="#16A34A" />
+                        <Icon name="cash" size={26} color={tokens.status.ok} />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 17, fontFamily: Typography.fontFamily.bold, color: '#15803D' }}>
+                        <Text style={{ fontSize: 17, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                           Pay ₹{billingSummary.totalPayable} to Delivery Partner
                         </Text>
-                        <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.medium, color: '#166534', marginTop: 2 }}>
-                          Hand over cash or scan delivery partner's UPI QR
+                        <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.medium, color: tokens.status.ok, marginTop: 2 }}>
+                          Hand over cash or scan delivery partner&apos;s UPI QR
                         </Text>
                       </View>
                     </View>
 
                     <View style={{
-                      backgroundColor: '#FFFFFF',
+                      backgroundColor: tokens.surface,
                       borderRadius: 12,
                       padding: 14,
                       borderWidth: 1,
-                      borderColor: '#BBF7D0',
+                      borderColor: tokens.status.ok,
                       marginBottom: 14,
                     }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                        <ActivityIndicator size="small" color="#16A34A" />
-                        <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#15803D' }}>
+                        <ActivityIndicator size="small" color={tokens.status.ok} />
+                        <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.status.ok }}>
                           Waiting for Delivery Partner to Confirm...
                         </Text>
                       </View>
-                      <Text style={{ fontSize: 12, color: '#4B5563', lineHeight: 18 }}>
+                      <Text style={{ fontSize: 12, color: tokens.text.secondary, lineHeight: 18 }}>
                         Please hand over ₹{billingSummary.totalPayable} to {rider?.name || 'your delivery partner'}. Once they confirm payment on their device, your order will complete automatically.
                       </Text>
 
@@ -3052,14 +3057,14 @@ export default function OrderTrackingScreen() {
                             marginTop: 10,
                             paddingVertical: 6,
                             paddingHorizontal: 10,
-                            backgroundColor: '#F3F4F6',
+                            backgroundColor: tokens.surfaceAlt,
                             borderRadius: 8,
                             alignSelf: 'flex-start',
                           }}
                           onPress={() => Linking.openURL(`tel:${rider.phone}`)}
                         >
-                          <Ionicons name="call" size={13} color="#374151" />
-                          <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.bold, color: '#374151' }}>
+                          <Icon name="call" size={13} color={tokens.text.matte} />
+                          <Text style={{ fontSize: 12, fontFamily: Typography.fontFamily.bold, color: tokens.text.matte }}>
                             Call {rider.name || 'Rider'}: {rider.phone}
                           </Text>
                         </TouchableOpacity>
@@ -3075,10 +3080,10 @@ export default function OrderTrackingScreen() {
                           justifyContent: 'center',
                           gap: 6,
                           paddingVertical: 12,
-                          backgroundColor: '#FFFFFF',
+                          backgroundColor: tokens.surface,
                           borderRadius: 10,
                           borderWidth: 1.5,
-                          borderColor: '#93C5FD',
+                          borderColor: tokens.brand.softLine,
                         }}
                         onPress={() => {
                           userSwitchedToOnlineRef.current = true;
@@ -3091,8 +3096,8 @@ export default function OrderTrackingScreen() {
                         }}
                         activeOpacity={0.8}
                       >
-                        <Ionicons name="card-outline" size={16} color="#2563EB" />
-                        <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#2563EB' }}>
+                        <Icon name="card-outline" size={16} color={tokens.brand.dark} />
+                        <Text style={{ fontSize: 13, fontFamily: Typography.fontFamily.bold, color: tokens.brand.dark }}>
                           Change to Pay Online via Razorpay
                         </Text>
                       </TouchableOpacity>
@@ -3104,7 +3109,7 @@ export default function OrderTrackingScreen() {
                     {isAllReturned && billingSummary.totalPayable > 0 && (
                       <View style={styles.paymentOptionContainer}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                          <Ionicons name="cash" size={20} color="#16A34A" />
+                          <Icon name="cash" size={20} color={tokens.status.ok} />
                           <Text style={styles.paymentOptionHeader}>
                             Pay Directly to Delivery Partner
                           </Text>
@@ -3117,8 +3122,8 @@ export default function OrderTrackingScreen() {
 
                     {!isAllReturned && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 14 }}>
-                        <Ionicons name="shield-checkmark" size={14} color="#16A34A" />
-                        <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '500' }}>
+                        <Icon name="shield-checkmark" size={14} color={tokens.status.ok} />
+                        <Text style={{ fontSize: 12, color: tokens.text.secondary, fontWeight: '500' }}>
                           Secured by Razorpay • UPI, Cards, NetBanking
                         </Text>
                       </View>
@@ -3136,22 +3141,22 @@ export default function OrderTrackingScreen() {
             {/* 1. Celebratory Hero Card */}
             <View style={styles.premiumHeroCard}>
               <View style={styles.heroHaloOuter}>
-                <View style={[styles.heroHaloInner, { backgroundColor: isAllReturned ? '#F1F5F9' : '#DCFCE7' }]}>
-                  <Ionicons
+                <View style={[styles.heroHaloInner, { backgroundColor: isAllReturned ? tokens.surfaceAlt : tokens.status.okSoft }]}>
+                  <Icon
                     name={isAllReturned ? 'sparkles' : 'checkmark-done-circle'}
                     size={38}
-                    color={isAllReturned ? '#0F172A' : '#16A34A'}
+                    color={isAllReturned ? tokens.text.primary : tokens.status.ok}
                   />
                 </View>
               </View>
 
-              <View style={[styles.heroPill, { backgroundColor: isAllReturned ? '#F1F5F9' : '#DCFCE7' }]}>
-                <Ionicons
+              <View style={[styles.heroPill, { backgroundColor: isAllReturned ? tokens.surfaceAlt : tokens.status.okSoft }]}>
+                <Icon
                   name={isAllReturned ? 'cube-outline' : 'flash'}
                   size={12}
-                  color={isAllReturned ? '#475569' : '#16A34A'}
+                  color={isAllReturned ? tokens.text.secondary : tokens.status.ok}
                 />
-                <Text style={[styles.heroPillText, { color: isAllReturned ? '#475569' : '#166534' }]}>
+                <Text style={[styles.heroPillText, { color: isAllReturned ? tokens.text.secondary : tokens.status.ok }]}>
                   {isAllReturned ? 'RETURN COMPLETED & SETTLED' : 'TRY & BUY COMPLETED'}
                 </Text>
               </View>
@@ -3172,12 +3177,12 @@ export default function OrderTrackingScreen() {
 
               <View style={styles.heroOrderMetaRow}>
                 <View style={styles.metaChip}>
-                  <Ionicons name="receipt-outline" size={13} color="#64748B" />
+                  <Icon name="receipt-outline" size={13} color={tokens.text.secondary} />
                   <Text style={styles.metaChipText}>Order #{orderId?.slice(-5).toUpperCase()}</Text>
                 </View>
                 <View style={styles.metaDot} />
                 <View style={styles.metaChip}>
-                  <Ionicons name="time-outline" size={13} color="#64748B" />
+                  <Icon name="time-outline" size={13} color={tokens.text.secondary} />
                   <Text style={styles.metaChipText}>
                     {order?.trialPhaseDuration !== undefined && order?.trialPhaseDuration !== null
                       ? `${order.trialPhaseDuration}m trial`
@@ -3186,29 +3191,29 @@ export default function OrderTrackingScreen() {
                 </View>
                 <View style={styles.metaDot} />
                 <View style={styles.metaChip}>
-                  <Ionicons name="shield-checkmark" size={13} color="#16A34A" />
-                  <Text style={[styles.metaChipText, { color: '#16A34A', fontWeight: '700' }]}>Verified</Text>
+                  <Icon name="shield-checkmark" size={13} color={tokens.status.ok} />
+                  <Text style={[styles.metaChipText, { color: tokens.status.ok, fontWeight: '700' }]}>Verified</Text>
                 </View>
               </View>
             </View>
 
             {/* 2. Visual Outcome Highlights (Kept vs Returned) */}
             <View style={styles.statsStripRow}>
-              <View style={[styles.statBox, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
+              <View style={[styles.statBox, { backgroundColor: tokens.status.okSoft, borderColor: tokens.status.ok }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Ionicons name="shirt" size={16} color="#16A34A" />
-                  <Text style={[styles.statBoxLabel, { color: '#166534' }]}>Kept Items</Text>
+                  <Icon name="shirt" size={16} color={tokens.status.ok} />
+                  <Text style={[styles.statBoxLabel, { color: tokens.status.ok }]}>Kept Items</Text>
                 </View>
-                <Text style={[styles.statBoxValue, { color: '#15803D' }]}>{keptItems.length}</Text>
+                <Text style={[styles.statBoxValue, { color: tokens.status.ok }]}>{keptItems.length}</Text>
                 <Text style={styles.statBoxSub}>₹{keptSubtotal} in wardrobe</Text>
               </View>
 
-              <View style={[styles.statBox, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+              <View style={[styles.statBox, { backgroundColor: tokens.surfaceAlt, borderColor: tokens.border }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Ionicons name="arrow-undo" size={16} color="#64748B" />
-                  <Text style={[styles.statBoxLabel, { color: '#475569' }]}>Returned</Text>
+                  <Icon name="arrow-undo" size={16} color={tokens.text.secondary} />
+                  <Text style={[styles.statBoxLabel, { color: tokens.text.secondary }]}>Returned</Text>
                 </View>
-                <Text style={[styles.statBoxValue, { color: '#0F172A' }]}>{returnedItems.length}</Text>
+                <Text style={[styles.statBoxValue, { color: tokens.text.primary }]}>{returnedItems.length}</Text>
                 <Text style={styles.statBoxSub}>Handed to rider</Text>
               </View>
             </View>
@@ -3216,14 +3221,14 @@ export default function OrderTrackingScreen() {
             {/* 3. SHOWSTOPPER: Rate Your Experience Card */}
             {reviews.length === 0 ? (
               <LinearGradient
-                colors={['#FFFFFF', '#F8FAFC']}
+                colors={[tokens.surface, tokens.surfaceAlt]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.rateExperienceCard}
               >
                 <View style={styles.rateBadgeRow}>
                   <View style={styles.rateBadge}>
-                    <Ionicons name="sparkles" size={13} color="#0891B2" />
+                    <Icon name="sparkles" size={13} color={tokens.brand.dark} />
                     <Text style={styles.rateBadgeText}>YOUR FEEDBACK MATTERS</Text>
                   </View>
                 </View>
@@ -3249,10 +3254,10 @@ export default function OrderTrackingScreen() {
                       }}
                       style={styles.starTouchable}
                     >
-                      <Ionicons
+                      <Icon
                         name={selectedStarRating >= star ? 'star' : 'star-outline'}
                         size={36}
-                        color={selectedStarRating >= star ? '#F59E0B' : '#CBD5E1'}
+                        color={selectedStarRating >= star ? tokens.status.warn : tokens.borderStrong}
                       />
                     </TouchableOpacity>
                   ))}
@@ -3268,7 +3273,7 @@ export default function OrderTrackingScreen() {
                       router.push({ pathname: '/rate-order', params: { orderId: order?._id, initialRating: '5' } } as any);
                     }}
                   >
-                    <Ionicons name="flash" size={12} color="#0891B2" />
+                    <Icon name="flash" size={12} color={tokens.brand.dark} />
                     <Text style={styles.rateQuickChipText}>30-Min Delivery</Text>
                   </TouchableOpacity>
 
@@ -3279,7 +3284,7 @@ export default function OrderTrackingScreen() {
                       router.push({ pathname: '/rate-order', params: { orderId: order?._id, initialRating: '5' } } as any);
                     }}
                   >
-                    <Ionicons name="shirt" size={12} color="#0891B2" />
+                    <Icon name="shirt" size={12} color={tokens.brand.dark} />
                     <Text style={styles.rateQuickChipText}>Fit & Quality</Text>
                   </TouchableOpacity>
 
@@ -3290,7 +3295,7 @@ export default function OrderTrackingScreen() {
                       router.push({ pathname: '/rate-order', params: { orderId: order?._id, initialRating: '5' } } as any);
                     }}
                   >
-                    <Ionicons name="bicycle" size={12} color="#0891B2" />
+                    <Icon name="bicycle" size={12} color={tokens.brand.dark} />
                     <Text style={styles.rateQuickChipText}>Rider Service</Text>
                   </TouchableOpacity>
                 </View>
@@ -3308,10 +3313,10 @@ export default function OrderTrackingScreen() {
                   activeOpacity={0.88}
                 >
                   <View style={styles.rateCtaIconWrap}>
-                    <Ionicons name="star" size={14} color="#2ED3E6" />
+                    <Icon name="star" size={14} color={tokens.cta.onPrimary} />
                   </View>
                   <Text style={styles.rateCtaBtnText}>Rate Your Experience</Text>
-                  <Ionicons name="arrow-forward" size={16} color="#2ED3E6" />
+                  <Icon name="arrow-forward" size={16} color={tokens.cta.onPrimary} />
                 </TouchableOpacity>
               </LinearGradient>
             ) : (
@@ -3320,7 +3325,7 @@ export default function OrderTrackingScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View style={styles.verifiedCheckBadge}>
-                      <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
+                      <Icon name="checkmark-circle" size={20} color={tokens.status.ok} />
                     </View>
                     <View>
                       <Text style={styles.reviewedTitle}>Thank You for Your Review!</Text>
@@ -3341,11 +3346,11 @@ export default function OrderTrackingScreen() {
                       <Text style={styles.reviewTargetType}>{rev.targetType}</Text>
                       <View style={{ flexDirection: 'row', gap: 2 }}>
                         {[1, 2, 3, 4, 5].map((star) => (
-                          <Ionicons
+                          <Icon
                             key={star}
                             name={star <= rev.rating ? "star" : "star-outline"}
                             size={14}
-                            color="#F59E0B"
+                            color={tokens.status.warn}
                           />
                         ))}
                       </View>
@@ -3361,7 +3366,7 @@ export default function OrderTrackingScreen() {
             <View style={styles.premiumSectionCard}>
               <View style={styles.cardHeaderWithCount}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Ionicons name="bag-handle-outline" size={18} color="#0F172A" />
+                  <Icon name="bag-handle-outline" size={18} color={tokens.text.primary} />
                   <Text style={styles.premiumCardTitle}>Items Breakdown</Text>
                 </View>
                 <View style={styles.countBadge}>
@@ -3379,16 +3384,16 @@ export default function OrderTrackingScreen() {
                         <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemLuxuryImage} contentFit="cover" />
                       ) : (
                         <View style={[styles.itemLuxuryImage, styles.placeholderImage]}>
-                          <Ionicons name="shirt-outline" size={20} color="#94A3B8" />
+                          <Icon name="shirt-outline" size={20} color={tokens.text.muted} />
                         </View>
                       )}
                       <View style={{ flex: 1, marginHorizontal: 12 }}>
-                        <Text style={[styles.itemLuxuryName, isOos && { textDecorationLine: 'line-through', color: '#94A3B8' }]} numberOfLines={1}>{item.name}</Text>
+                        <Text style={[styles.itemLuxuryName, isOos && { textDecorationLine: 'line-through', color: tokens.text.muted }]} numberOfLines={1}>{item.name}</Text>
                         <Text style={styles.itemLuxuryMeta}>
                           Size: {item.size} • Qty: {item.quantity || 1}
                         </Text>
                         {isOos ? (
-                          <Text style={[styles.itemLuxuryReason, { color: '#DC2626' }]} numberOfLines={1}>
+                          <Text style={[styles.itemLuxuryReason, { color: tokens.status.err }]} numberOfLines={1}>
                             Out of stock: {item.outOfStockReason || 'Excluded by store'}
                           </Text>
                         ) : item.returnReason ? (
@@ -3404,19 +3409,19 @@ export default function OrderTrackingScreen() {
                         <View style={[
                           styles.luxuryStatusPill,
                           isOos
-                            ? { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }
+                            ? { backgroundColor: tokens.status.errSoft, borderColor: tokens.status.err }
                             : kept
                             ? styles.keptPill
                             : styles.returnedPill
                         ]}>
-                          <Ionicons
+                          <Icon
                             name={isOos ? 'alert-circle' : kept ? 'checkmark' : 'arrow-undo'}
                             size={11}
-                            color={isOos ? '#DC2626' : kept ? '#15803D' : '#64748B'}
+                            color={isOos ? tokens.status.err : kept ? tokens.status.ok : tokens.text.secondary}
                           />
                           <Text style={[
                             styles.luxuryStatusText,
-                            isOos ? { color: '#DC2626' } : kept ? styles.keptText : styles.returnedText
+                            isOos ? { color: tokens.status.err } : kept ? styles.keptText : styles.returnedText
                           ]}>
                             {isOos ? 'OUT OF STOCK' : kept ? 'KEPT' : 'RETURNED'}
                           </Text>
@@ -3432,21 +3437,21 @@ export default function OrderTrackingScreen() {
             <View style={styles.receiptCard}>
               <View style={styles.receiptHeader}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Ionicons name="receipt-outline" size={18} color="#0F172A" />
+                  <Icon name="receipt-outline" size={18} color={tokens.text.primary} />
                   <Text style={styles.receiptTitle}>Payment Summary</Text>
                 </View>
                 <View style={[
                   styles.paymentMethodPill,
                   isCodPayment ? styles.codPill : styles.onlinePill
                 ]}>
-                  <Ionicons
+                  <Icon
                     name={isCodPayment ? 'cash-outline' : 'card-outline'}
                     size={12}
-                    color={isCodPayment ? '#16A34A' : '#2563EB'}
+                    color={isCodPayment ? tokens.status.ok : tokens.brand.dark}
                   />
                   <Text style={[
                     styles.paymentMethodPillText,
-                    { color: isCodPayment ? '#16A34A' : '#2563EB' }
+                    { color: isCodPayment ? tokens.status.ok : tokens.brand.dark }
                   ]}>
                     {totalPaid === 0 ? '₹0 DUE' : isCodPayment ? 'PAID TO RIDER' : 'PAID ONLINE'}
                   </Text>
@@ -3462,7 +3467,7 @@ export default function OrderTrackingScreen() {
 
               <View style={styles.receiptRow}>
                 <Text style={styles.receiptLabel}>Delivery Fee</Text>
-                <Text style={[styles.receiptValue, (order?.finalBilling?.deliveryCharge === 0 || isFreeDelivery) && { color: '#16A34A', fontWeight: '800' }]}>
+                <Text style={[styles.receiptValue, (order?.finalBilling?.deliveryCharge === 0 || isFreeDelivery) && { color: tokens.status.ok, fontWeight: '800' }]}>
                   {(order?.finalBilling?.deliveryCharge === 0 || isFreeDelivery) ? 'FREE' : `₹${originalDeliveryCharge || order?.deliveryCharge || 0}`}
                 </Text>
               </View>
@@ -3470,7 +3475,7 @@ export default function OrderTrackingScreen() {
               {returnedItems.length > 0 && (
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptLabel}>Return Fee ({returnedItems.length} items)</Text>
-                  <Text style={[styles.receiptValue, (order?.finalBilling?.returnCharge === 0 || isFreeReturn) && { color: '#16A34A', fontWeight: '800' }]}>
+                  <Text style={[styles.receiptValue, (order?.finalBilling?.returnCharge === 0 || isFreeReturn) && { color: tokens.status.ok, fontWeight: '800' }]}>
                     {(order?.finalBilling?.returnCharge === 0 || isFreeReturn) ? 'FREE' : `₹${order?.finalBilling?.returnCharge ?? order?.returnCharge ?? 0}`}
                   </Text>
                 </View>
@@ -3486,7 +3491,7 @@ export default function OrderTrackingScreen() {
               ) : (
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptLabel}>Rider Waiting Charge</Text>
-                  <Text style={[styles.receiptValue, { color: '#16A34A', fontWeight: '800' }]}>FREE</Text>
+                  <Text style={[styles.receiptValue, { color: tokens.status.ok, fontWeight: '800' }]}>FREE</Text>
                 </View>
               )}
 
@@ -3499,8 +3504,8 @@ export default function OrderTrackingScreen() {
 
               {(order?.finalBilling?.discount || 0) > 0 && (
                 <View style={styles.receiptRow}>
-                  <Text style={[styles.receiptLabel, { color: '#16A34A', fontWeight: '700' }]}>Discounts & Offers</Text>
-                  <Text style={[styles.receiptValue, { color: '#16A34A', fontWeight: '800' }]}>
+                  <Text style={[styles.receiptLabel, { color: tokens.status.ok, fontWeight: '700' }]}>Discounts & Offers</Text>
+                  <Text style={[styles.receiptValue, { color: tokens.status.ok, fontWeight: '800' }]}>
                     - ₹{order?.finalBilling?.discount}
                   </Text>
                 </View>
@@ -3515,7 +3520,7 @@ export default function OrderTrackingScreen() {
                     {isCodPayment ? 'Collected by delivery partner' : 'Verified via Razorpay'}
                   </Text>
                 </View>
-                <Text style={[styles.receiptTotalValue, { color: theme.primary }]}>
+                <Text style={[styles.receiptTotalValue, { color: tokens.brand.dark }]}>
                   ₹{totalPaid}
                 </Text>
               </View>
@@ -3523,23 +3528,23 @@ export default function OrderTrackingScreen() {
 
             {/* 5b. Refund Processed Card (For completed orders with refund) */}
             {(isRefunded || ((order as any)?.refundAmount || 0) > 0) && (
-              <View style={[styles.cancelledSectionCard, { borderColor: '#BBF7D0', backgroundColor: '#F0FDF4' }]}>
+              <View style={[styles.cancelledSectionCard, { borderColor: tokens.status.ok, backgroundColor: tokens.status.okSoft }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="wallet-outline" size={18} color="#15803D" />
-                    <Text style={[styles.premiumCardTitle, { color: '#15803D' }]}>Refund Issued</Text>
+                    <Icon name="wallet-outline" size={18} color={tokens.status.ok} />
+                    <Text style={[styles.premiumCardTitle, { color: tokens.status.ok }]}>Refund Issued</Text>
                   </View>
-                  <View style={[styles.paymentMethodPill, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0', borderWidth: 1 }]}>
-                    <Ionicons name="checkmark-circle" size={12} color="#16A34A" />
-                    <Text style={[styles.paymentMethodPillText, { color: '#16A34A' }]}>REFUNDED</Text>
+                  <View style={[styles.paymentMethodPill, { backgroundColor: tokens.surface, borderColor: tokens.status.ok, borderWidth: 1 }]}>
+                    <Icon name="checkmark-circle" size={12} color={tokens.status.ok} />
+                    <Text style={[styles.paymentMethodPillText, { color: tokens.status.ok }]}>REFUNDED</Text>
                   </View>
                 </View>
 
-                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#DCFCE7' }}>
-                  <Text style={{ fontSize: 16, fontWeight: '800', color: '#15803D', marginBottom: 4 }}>
+                <View style={{ backgroundColor: tokens.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: tokens.status.okSoft }}>
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: tokens.status.ok, marginBottom: 4 }}>
                     ₹{(order as any)?.refundAmount || refundAmount} Refunded Successfully
                   </Text>
-                  <Text style={{ fontSize: 12, color: '#475569', lineHeight: 18 }}>
+                  <Text style={{ fontSize: 12, color: tokens.text.secondary, lineHeight: 18 }}>
                     {(order as any)?.refundDetails?.reason || 'A refund was processed for this order (damaged/returned items or dispute resolution).'}
                   </Text>
                 </View>
@@ -3580,8 +3585,8 @@ export default function OrderTrackingScreen() {
             {/* 6. Delivery Partner Appreciation Card */}
             {rider && (
               <View style={styles.riderThankCard}>
-                <View style={[styles.riderThankAvatar, { backgroundColor: theme.primary + '18' }]}>
-                  <Ionicons name="bicycle" size={20} color={theme.primary} />
+                <View style={[styles.riderThankAvatar, { backgroundColor: tokens.brand.soft }]}>
+                  <Icon name="bicycle" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.riderThankName}>{rider.name}</Text>
@@ -3594,7 +3599,7 @@ export default function OrderTrackingScreen() {
                     router.push({ pathname: '/rate-order', params: { orderId: order?._id, initialRating: '5' } } as any);
                   }}
                 >
-                  <Ionicons name="star" size={13} color="#F59E0B" />
+                  <Icon name="star" size={13} color={tokens.status.warn} />
                   <Text style={styles.riderRateChipText}>Rate Rider</Text>
                 </TouchableOpacity>
               </View>
@@ -3603,11 +3608,11 @@ export default function OrderTrackingScreen() {
             {/* 7. Post-Purchase Actions */}
             <View style={styles.completedActions}>
               <TouchableOpacity
-                style={[styles.primaryActionBtn, { backgroundColor: theme.primary }]}
+                style={[styles.primaryActionBtn, { backgroundColor: tokens.cta.primary }]}
                 onPress={() => router.replace('/(app)/(tabs)' as any)}
                 activeOpacity={0.88}
               >
-                <Ionicons name="bag-handle" size={18} color="#FFFFFF" />
+                <Icon name="bag-handle" size={18} color={tokens.cta.onPrimary} />
                 <Text style={styles.primaryActionText}>Continue Shopping</Text>
               </TouchableOpacity>
 
@@ -3616,7 +3621,7 @@ export default function OrderTrackingScreen() {
                 onPress={() => router.replace('/orders' as any)}
                 activeOpacity={0.8}
               >
-                <Ionicons name="list" size={18} color="#0F172A" />
+                <Icon name="list" size={18} color={tokens.text.primary} />
                 <Text style={styles.secondaryActionText}>View All Orders</Text>
               </TouchableOpacity>
 
@@ -3625,7 +3630,7 @@ export default function OrderTrackingScreen() {
                 onPress={handleHelp}
                 activeOpacity={0.7}
               >
-                <Ionicons name="help-circle-outline" size={16} color="#64748B" />
+                <Icon name="help-circle-outline" size={16} color={tokens.text.secondary} />
                 <Text style={styles.helpLinkText}>Need help with this order? Contact Support</Text>
               </TouchableOpacity>
             </View>
@@ -3639,12 +3644,12 @@ export default function OrderTrackingScreen() {
             <View style={styles.cancelledHeroCard}>
               <View style={styles.cancelledHeroHaloOuter}>
                 <View style={styles.cancelledHeroHaloInner}>
-                  <Ionicons name="close" size={32} color="#EF4444" />
+                  <Icon name="close" size={32} color={tokens.status.err} />
                 </View>
               </View>
 
               <View style={styles.cancelledHeroPill}>
-                <Ionicons name="alert-circle" size={12} color="#DC2626" />
+                <Icon name="alert-circle" size={12} color={tokens.status.err} />
                 <Text style={styles.cancelledHeroPillText}>
                   {status === 'rejected' ? 'ORDER DECLINED' : 'ORDER CANCELLED'}
                 </Text>
@@ -3662,7 +3667,7 @@ export default function OrderTrackingScreen() {
 
               <View style={styles.cancelledReasonBox}>
                 <View style={styles.cancelledReasonHeader}>
-                  <Ionicons name="information-circle" size={14} color="#E11D48" />
+                  <Icon name="information-circle" size={14} color={tokens.status.err} />
                   <Text style={styles.cancelledReasonLabel}>Reason for Cancellation</Text>
                 </View>
                 <Text style={styles.cancelledReasonText}>{cancellationReason}</Text>
@@ -3676,40 +3681,40 @@ export default function OrderTrackingScreen() {
             <View style={styles.cancelledSectionCard}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Ionicons name="wallet-outline" size={18} color="#0F172A" />
+                  <Icon name="wallet-outline" size={18} color={tokens.text.primary} />
                   <Text style={styles.premiumCardTitle}>Payment & Refund</Text>
                 </View>
                 <View style={[
                   styles.paymentMethodPill,
                   isRefunded
-                    ? { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0', borderWidth: 1 }
+                    ? { backgroundColor: tokens.status.okSoft, borderColor: tokens.status.ok, borderWidth: 1 }
                     : isUpfrontPaid
-                      ? { backgroundColor: '#FEF3C7', borderColor: '#FDE68A', borderWidth: 1 }
-                      : { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE', borderWidth: 1 }
+                      ? { backgroundColor: tokens.status.warnSoft, borderColor: tokens.status.warn, borderWidth: 1 }
+                      : { backgroundColor: tokens.brand.soft, borderColor: tokens.brand.softLine, borderWidth: 1 }
                 ]}>
-                  <Ionicons
+                  <Icon
                     name={isRefunded ? 'checkmark-circle' : isUpfrontPaid ? 'time' : 'shield-checkmark'}
                     size={12}
-                    color={isRefunded ? '#16A34A' : isUpfrontPaid ? '#D97706' : '#2563EB'}
+                    color={isRefunded ? tokens.status.ok : isUpfrontPaid ? tokens.status.warn : tokens.brand.dark}
                   />
                   <Text style={[
                     styles.paymentMethodPillText,
-                    { color: isRefunded ? '#16A34A' : isUpfrontPaid ? '#D97706' : '#2563EB' }
+                    { color: isRefunded ? tokens.status.ok : isUpfrontPaid ? tokens.status.warn : tokens.brand.dark }
                   ]}>
                     {isRefunded ? 'REFUNDED' : isUpfrontPaid ? 'IN PROGRESS' : '₹0 CHARGED'}
                   </Text>
                 </View>
               </View>
 
-              <View style={{ backgroundColor: '#F8FAFC', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#F1F5F9' }}>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A', marginBottom: 4 }}>
+              <View style={{ backgroundColor: tokens.surfaceAlt, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: tokens.border }}>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: tokens.text.primary, marginBottom: 4 }}>
                   {isRefunded
                     ? `₹${refundAmount} Refunded to Wallet`
                     : isUpfrontPaid
                       ? `₹${refundAmount} Refund Processing`
                       : 'No Payment Deducted'}
                 </Text>
-                <Text style={{ fontSize: 12, color: '#64748B', lineHeight: 18 }}>
+                <Text style={{ fontSize: 12, color: tokens.text.secondary, lineHeight: 18 }}>
                   {isRefunded
                     ? 'The full amount was credited back to your FlashFits Wallet. You can use it immediately on any upcoming order.'
                     : isUpfrontPaid
@@ -3733,14 +3738,14 @@ export default function OrderTrackingScreen() {
                 </View>
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptLabel}>Final Amount Charged</Text>
-                  <Text style={[styles.receiptValue, { color: isRefunded || !isUpfrontPaid ? '#16A34A' : '#EF4444', fontWeight: '800' }]}>
+                  <Text style={[styles.receiptValue, { color: isRefunded || !isUpfrontPaid ? tokens.status.ok : tokens.status.err, fontWeight: '800' }]}>
                     {isRefunded ? '₹0 (Refunded)' : isUpfrontPaid ? `₹${refundAmount} (Refunding)` : '₹0'}
                   </Text>
                 </View>
                 {Boolean((order as any)?.refundDetails?.referenceNumber) && (
                   <View style={styles.receiptRow}>
                     <Text style={styles.receiptLabel}>Refund UTR / Ref</Text>
-                    <Text style={[styles.receiptValue, { color: '#16A34A', fontWeight: '800', fontFamily: 'monospace' }]}>
+                    <Text style={[styles.receiptValue, { color: tokens.status.ok, fontWeight: '800', fontFamily: 'monospace' }]}>
                       {(order as any).refundDetails.referenceNumber}
                     </Text>
                   </View>
@@ -3765,7 +3770,7 @@ export default function OrderTrackingScreen() {
             {/* 3. Milestones Timeline */}
             <View style={styles.cancelledSectionCard}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-                <Ionicons name="git-commit-outline" size={18} color="#0F172A" />
+                <Icon name="git-commit-outline" size={18} color={tokens.text.primary} />
                 <Text style={styles.premiumCardTitle}>Order Timeline</Text>
               </View>
 
@@ -3773,8 +3778,8 @@ export default function OrderTrackingScreen() {
                 {/* Placed */}
                 <View style={styles.timelineRow}>
                   <View style={styles.timelineColLeft}>
-                    <View style={[styles.timelineNode, { backgroundColor: '#16A34A' }]}>
-                      <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                    <View style={[styles.timelineNode, { backgroundColor: tokens.status.ok }]}>
+                      <Icon name="checkmark" size={12} color={tokens.cta.onPrimary} />
                     </View>
                     <View style={styles.timelineLine} />
                   </View>
@@ -3790,13 +3795,13 @@ export default function OrderTrackingScreen() {
                 {/* Cancelled */}
                 <View style={styles.timelineRow}>
                   <View style={styles.timelineColLeft}>
-                    <View style={[styles.timelineNode, { backgroundColor: '#EF4444' }]}>
-                      <Ionicons name="close" size={12} color="#FFFFFF" />
+                    <View style={[styles.timelineNode, { backgroundColor: tokens.status.err }]}>
+                      <Icon name="close" size={12} color={tokens.cta.onPrimary} />
                     </View>
                     <View style={styles.timelineLine} />
                   </View>
                   <View style={styles.timelineColRight}>
-                    <Text style={[styles.timelineTitle, { color: '#EF4444' }]}>
+                    <Text style={[styles.timelineTitle, { color: tokens.status.err }]}>
                       {status === 'rejected' ? 'Declined by Store' : 'Order Cancelled'}
                     </Text>
                     <Text style={styles.timelineSub}>{cancellationReason}</Text>
@@ -3809,11 +3814,11 @@ export default function OrderTrackingScreen() {
                 {/* Settlement */}
                 <View style={styles.timelineRow}>
                   <View style={styles.timelineColLeft}>
-                    <View style={[styles.timelineNode, { backgroundColor: isRefunded ? '#16A34A' : isUpfrontPaid ? '#D97706' : '#2563EB' }]}>
-                      <Ionicons
+                    <View style={[styles.timelineNode, { backgroundColor: isRefunded ? tokens.status.ok : isUpfrontPaid ? tokens.status.warn : tokens.brand.dark }]}>
+                      <Icon
                         name={isRefunded ? 'checkmark-done' : isUpfrontPaid ? 'time-outline' : 'shield-checkmark-outline'}
                         size={12}
-                        color="#FFFFFF"
+                        color={tokens.cta.onPrimary}
                       />
                     </View>
                   </View>
@@ -3838,7 +3843,7 @@ export default function OrderTrackingScreen() {
               <View style={styles.cancelledSectionCard}>
                 <View style={styles.cardHeaderWithCount}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="bag-handle-outline" size={18} color="#0F172A" />
+                    <Icon name="bag-handle-outline" size={18} color={tokens.text.primary} />
                     <Text style={styles.premiumCardTitle}>Items in this Order</Text>
                   </View>
                   <View style={styles.countBadge}>
@@ -3872,7 +3877,7 @@ export default function OrderTrackingScreen() {
                           <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemLuxuryImage} contentFit="cover" />
                         ) : (
                           <View style={[styles.itemLuxuryImage, styles.placeholderImage]}>
-                            <Ionicons name="shirt-outline" size={20} color="#94A3B8" />
+                            <Icon name="shirt-outline" size={20} color={tokens.text.muted} />
                           </View>
                         )}
                         <View style={{ flex: 1, marginHorizontal: 12 }}>
@@ -3889,8 +3894,8 @@ export default function OrderTrackingScreen() {
                             <Text style={styles.cancelledTagText}>Cancelled</Text>
                           </View>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                            <Text style={{ fontSize: 11, color: theme.primary, fontWeight: '700' }}>View</Text>
-                            <Ionicons name="chevron-forward" size={12} color={theme.primary} />
+                            <Text style={{ fontSize: 11, color: tokens.brand.dark, fontWeight: '700' }}>View</Text>
+                            <Icon name="chevron-forward" size={12} color={tokens.brand.dark} />
                           </View>
                         </View>
                       </TouchableOpacity>
@@ -3903,14 +3908,14 @@ export default function OrderTrackingScreen() {
             {/* 5. Store & Delivery Location */}
             <View style={styles.cancelledSectionCard}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                <Ionicons name="location-outline" size={18} color="#0F172A" />
+                <Icon name="location-outline" size={18} color={tokens.text.primary} />
                 <Text style={styles.premiumCardTitle}>Delivery & Store Info</Text>
               </View>
 
               {order?.merchantDetails?.name && (
                 <View style={styles.cancelledStoreRow}>
                   <View style={styles.cancelledStoreIcon}>
-                    <Ionicons name="storefront-outline" size={16} color={theme.primary} />
+                    <Icon name="storefront-outline" size={16} color={tokens.brand.dark} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.cancelledStoreName}>{order.merchantDetails.name}</Text>
@@ -3924,23 +3929,23 @@ export default function OrderTrackingScreen() {
                       }}
                       style={styles.visitStoreBtn}
                     >
-                      <Text style={[styles.visitStoreText, { color: theme.primary }]}>Visit Store</Text>
+                      <Text style={[styles.visitStoreText, { color: tokens.brand.dark }]}>Visit Store</Text>
                     </TouchableOpacity>
                   )}
                 </View>
               )}
 
               {order?.deliveryLocation && (
-                <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#F1F5F9' }}>
-                  <Text style={{ fontSize: 11, color: '#94A3B8', fontWeight: '700', letterSpacing: 0.5, marginBottom: 4 }}>
+                <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: tokens.border }}>
+                  <Text style={{ fontSize: 11, color: tokens.text.muted, fontWeight: '700', letterSpacing: 0.5, marginBottom: 4 }}>
                     DESTINATION ADDRESS
                   </Text>
                   {order?.deliveryLocation?.contactName ? (
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginBottom: 2 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: tokens.text.primary, marginBottom: 2 }}>
                       {order.deliveryLocation.contactName} • {order.deliveryLocation.contactNumber || ''}
                     </Text>
                   ) : null}
-                  <Text style={{ fontSize: 13, color: '#475569', lineHeight: 18 }}>
+                  <Text style={{ fontSize: 13, color: tokens.text.secondary, lineHeight: 18 }}>
                     {[
                       order.deliveryLocation.addressLine1,
                       order.deliveryLocation.addressLine2,
@@ -3955,25 +3960,25 @@ export default function OrderTrackingScreen() {
             {/* 6. Live Actions */}
             <View style={styles.cancelledActions}>
               <TouchableOpacity
-                style={[styles.primaryActionBtn, { backgroundColor: theme.primary }]}
+                style={[styles.primaryActionBtn, { backgroundColor: tokens.cta.primary }]}
                 onPress={() => router.replace('/(app)/(tabs)' as any)}
                 activeOpacity={0.88}
               >
-                <Ionicons name="bag-handle" size={18} color="#FFFFFF" />
+                <Icon name="bag-handle" size={18} color={tokens.cta.onPrimary} />
                 <Text style={styles.primaryActionText}>Explore Other Fits</Text>
               </TouchableOpacity>
 
               {order?.merchantId && (
                 <TouchableOpacity
-                  style={[styles.secondaryActionBtn, { borderColor: theme.primary }]}
+                  style={[styles.secondaryActionBtn, { borderColor: tokens.brand.dark }]}
                   onPress={() => {
                     const mid = typeof order.merchantId === 'string' ? order.merchantId : order.merchantId?._id;
                     if (mid) router.push(`/(app)/merchant/${mid}` as any);
                   }}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="storefront-outline" size={18} color={theme.primary} />
-                  <Text style={[styles.secondaryActionText, { color: theme.primary }]}>
+                  <Icon name="storefront-outline" size={18} color={tokens.brand.dark} />
+                  <Text style={[styles.secondaryActionText, { color: tokens.brand.dark }]}>
                     Browse More from {order?.merchantDetails?.name || 'Store'}
                   </Text>
                 </TouchableOpacity>
@@ -3984,7 +3989,7 @@ export default function OrderTrackingScreen() {
                 onPress={() => router.replace('/orders' as any)}
                 activeOpacity={0.8}
               >
-                <Ionicons name="list" size={18} color="#0F172A" />
+                <Icon name="list" size={18} color={tokens.text.primary} />
                 <Text style={styles.secondaryActionText}>View All Orders</Text>
               </TouchableOpacity>
 
@@ -3993,7 +3998,7 @@ export default function OrderTrackingScreen() {
                 onPress={handleHelp}
                 activeOpacity={0.7}
               >
-                <Ionicons name="help-circle-outline" size={16} color="#64748B" />
+                <Icon name="help-circle-outline" size={16} color={tokens.text.secondary} />
                 <Text style={styles.helpLinkText}>Need help with this cancellation? Contact Support</Text>
               </TouchableOpacity>
             </View>
@@ -4006,10 +4011,10 @@ export default function OrderTrackingScreen() {
           <>
             <TouchableOpacity style={styles.packageToggle} onPress={() => setPackageOpen(!packageOpen)}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Ionicons name="cube-outline" size={20} color="#475569" />
+                <Icon name="cube-outline" size={20} color={tokens.text.secondary} />
                 <Text style={styles.packageToggleText}>View Package ({items.length} items)</Text>
               </View>
-              <Ionicons name={packageOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#94A3B8" />
+              <Icon name={packageOpen ? 'chevron-up' : 'chevron-down'} size={18} color={tokens.text.muted} />
             </TouchableOpacity>
             {packageOpen && (
               <View style={styles.packageList}>
@@ -4020,12 +4025,12 @@ export default function OrderTrackingScreen() {
                       {item.image ? (
                         <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.packageImage} contentFit="cover" />
                       ) : (
-                        <View style={[styles.packageImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
-                          <Ionicons name="shirt-outline" size={16} color="#CBD5E1" />
+                        <View style={[styles.packageImage, { backgroundColor: tokens.surfaceAlt, justifyContent: 'center', alignItems: 'center' }]}>
+                          <Icon name="shirt-outline" size={16} color={tokens.text.muted} />
                         </View>
                       )}
                       <View style={{ flex: 1, marginLeft: 10 }}>
-                        <Text style={[styles.packageName, isOos && { textDecorationLine: 'line-through', color: '#94A3B8' }]} numberOfLines={1}>{item.name}</Text>
+                        <Text style={[styles.packageName, isOos && { textDecorationLine: 'line-through', color: tokens.text.muted }]} numberOfLines={1}>{item.name}</Text>
                         <Text style={styles.packageMeta}>₹{item.price} • Size: {item.size} • Qty: {item.quantity}</Text>
                         {isOos && (
                           <View style={styles.packageOosBadge}>
@@ -4081,8 +4086,8 @@ export default function OrderTrackingScreen() {
         {/* Try & Buy Info Banner */}
         {isTracking && (
           <View style={styles.tryBuyBanner}>
-            <View style={[styles.tryBuyIcon, { backgroundColor: theme.primary + '15' }]}>
-              <Ionicons name="checkmark-circle" size={20} color={theme.primary} />
+            <View style={[styles.tryBuyIcon, { backgroundColor: tokens.surface }]}>
+              <Icon name="checkmark-circle" size={20} color={tokens.status.ok} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.tryBuyTitle}>Try & Buy Available</Text>
@@ -4109,16 +4114,16 @@ export default function OrderTrackingScreen() {
             activeOpacity={0.85}
           >
             <LinearGradient
-              colors={(theme as any)?.buttonGradient || BrandColors.buttonGradient || ['#00C2E8', '#0088B8']}
+              colors={[tokens.cta.primary, tokens.brand.dark]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.stickyPayBtn}
             >
               {submitting ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <ActivityIndicator color={tokens.cta.onPrimary} size="small" />
               ) : (
                 <View style={styles.stickyPayBtnContent}>
-                  <Ionicons
+                  <Icon
                     name={
                       billingSummary.totalPayable === 0
                         ? 'checkmark-circle'
@@ -4127,7 +4132,7 @@ export default function OrderTrackingScreen() {
                           : 'card'
                     }
                     size={20}
-                    color="#fff"
+                    color={tokens.cta.onPrimary}
                   />
                   <Text style={styles.stickyPayBtnText}>
                     {billingSummary.totalPayable === 0
@@ -4142,10 +4147,10 @@ export default function OrderTrackingScreen() {
           </TouchableOpacity>
 
           <View style={styles.stickyPayTrustRow}>
-            <Ionicons
+            <Icon
               name={isAllReturned ? 'cash-outline' : 'shield-checkmark'}
               size={13}
-              color={isAllReturned ? '#64748B' : '#16A34A'}
+              color={isAllReturned ? tokens.text.secondary : tokens.status.ok}
             />
             <Text style={styles.stickyPayTrustText}>
               {isAllReturned
@@ -4165,7 +4170,7 @@ export default function OrderTrackingScreen() {
         onApplyCoupon={handleApplyCouponCode}
         onApplyOffer={handleApplyOffer}
         onRemoveCoupon={handleRemoveCoupon}
-        themeColor={theme.primary}
+        themeColor={tokens.cta.primary}
         orderType="try_and_buy"
         cartTotal={keptSubtotal}
       />
@@ -4173,7 +4178,6 @@ export default function OrderTrackingScreen() {
       <CouponDetailModal
         visible={detailModalVisible}
         offer={selectedOfferForDetails}
-        theme={theme}
         onClose={() => {
           setDetailModalVisible(false);
           setSelectedOfferForDetails(null);
@@ -4218,7 +4222,7 @@ export default function OrderTrackingScreen() {
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 style={styles.confirmCloseBtn}
               >
-                <Ionicons name="close" size={20} color="#64748B" />
+                <Icon name="close" size={20} color={tokens.text.secondary} />
               </TouchableOpacity>
             </View>
 
@@ -4231,7 +4235,7 @@ export default function OrderTrackingScreen() {
               {/* Out of Stock Alert Banner */}
               {outOfStockItems.length > 0 && (
                 <View style={styles.confirmOosBanner}>
-                  <Ionicons name="alert-circle" size={18} color="#DC2626" />
+                  <Icon name="alert-circle" size={18} color={tokens.status.err} />
                   <Text style={styles.confirmOosBannerText}>
                     {outOfStockItems.length} {outOfStockItems.length === 1 ? 'item was' : 'items were'} out of stock at the store and excluded from delivery & bill.
                   </Text>
@@ -4242,13 +4246,13 @@ export default function OrderTrackingScreen() {
               <View style={styles.confirmSection}>
                 <View style={styles.confirmSectionHeader}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Ionicons name="checkmark-circle" size={18} color="#16A34A" />
-                    <Text style={[styles.confirmSectionTitle, { color: '#16A34A' }]}>
+                    <Icon name="checkmark-circle" size={18} color={tokens.status.ok} />
+                    <Text style={[styles.confirmSectionTitle, { color: tokens.status.ok }]}>
                       Keeping ({keptItems.length})
                     </Text>
                   </View>
                   {keptItems.length > 0 && (
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#16A34A' }}>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: tokens.status.ok }}>
                       ₹{keptSubtotal}
                     </Text>
                   )}
@@ -4262,8 +4266,8 @@ export default function OrderTrackingScreen() {
                       {item.image ? (
                         <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.confirmItemImage} contentFit="cover" />
                       ) : (
-                        <View style={[styles.confirmItemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
-                          <Ionicons name="shirt-outline" size={18} color="#94A3B8" />
+                        <View style={[styles.confirmItemImage, { backgroundColor: tokens.surfaceAlt, justifyContent: 'center', alignItems: 'center' }]}>
+                          <Icon name="shirt-outline" size={18} color={tokens.text.muted} />
                         </View>
                       )}
                       <View style={{ flex: 1, marginLeft: 10 }}>
@@ -4274,8 +4278,8 @@ export default function OrderTrackingScreen() {
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 2 }}>
                         <Text style={styles.confirmItemPrice}>₹{item.price * (item.quantity || 1)}</Text>
-                        <View style={[styles.confirmBadge, { backgroundColor: '#DCFCE7' }]}>
-                          <Text style={[styles.confirmBadgeText, { color: '#16A34A' }]}>KEEP</Text>
+                        <View style={[styles.confirmBadge, { backgroundColor: tokens.status.okSoft }]}>
+                          <Text style={[styles.confirmBadgeText, { color: tokens.status.ok }]}>KEEP</Text>
                         </View>
                       </View>
                     </View>
@@ -4287,12 +4291,12 @@ export default function OrderTrackingScreen() {
               <View style={[styles.confirmSection, { marginTop: 12 }]}>
                 <View style={styles.confirmSectionHeader}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Ionicons name="arrow-undo-circle" size={18} color="#EF4444" />
-                    <Text style={[styles.confirmSectionTitle, { color: '#EF4444' }]}>
+                    <Icon name="arrow-undo-circle" size={18} color={tokens.status.err} />
+                    <Text style={[styles.confirmSectionTitle, { color: tokens.status.err }]}>
                       Returning ({returnedItems.length})
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748B' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: tokens.text.secondary }}>
                     Handover to partner
                   </Text>
                 </View>
@@ -4305,8 +4309,8 @@ export default function OrderTrackingScreen() {
                       {item.image ? (
                         <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.confirmItemImage} contentFit="cover" />
                       ) : (
-                        <View style={[styles.confirmItemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
-                          <Ionicons name="shirt-outline" size={18} color="#94A3B8" />
+                        <View style={[styles.confirmItemImage, { backgroundColor: tokens.surfaceAlt, justifyContent: 'center', alignItems: 'center' }]}>
+                          <Icon name="shirt-outline" size={18} color={tokens.text.muted} />
                         </View>
                       )}
                       <View style={{ flex: 1, marginLeft: 10 }}>
@@ -4321,11 +4325,11 @@ export default function OrderTrackingScreen() {
                         ) : null}
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                        <Text style={[styles.confirmItemPrice, { color: '#94A3B8', textDecorationLine: 'line-through' }]}>
+                        <Text style={[styles.confirmItemPrice, { color: tokens.text.muted, textDecorationLine: 'line-through' }]}>
                           ₹{item.price * (item.quantity || 1)}
                         </Text>
-                        <View style={[styles.confirmBadge, { backgroundColor: '#FEF2F2' }]}>
-                          <Text style={[styles.confirmBadgeText, { color: '#EF4444' }]}>RETURN</Text>
+                        <View style={[styles.confirmBadge, { backgroundColor: tokens.status.errSoft }]}>
+                          <Text style={[styles.confirmBadgeText, { color: tokens.status.err }]}>RETURN</Text>
                         </View>
                       </View>
                     </View>
@@ -4335,11 +4339,11 @@ export default function OrderTrackingScreen() {
 
               {/* Out of Stock Section */}
               {outOfStockItems.length > 0 && (
-                <View style={[styles.confirmSection, { marginTop: 12, borderColor: '#FECACA', backgroundColor: '#FFF5F5' }]}>
-                  <View style={[styles.confirmSectionHeader, { borderBottomColor: '#FEE2E2' }]}>
+                <View style={[styles.confirmSection, { marginTop: 12, borderColor: tokens.status.err, backgroundColor: tokens.status.errSoft }]}>
+                  <View style={[styles.confirmSectionHeader, { borderBottomColor: tokens.border }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Ionicons name="close-circle" size={18} color="#DC2626" />
-                      <Text style={[styles.confirmSectionTitle, { color: '#DC2626' }]}>
+                      <Icon name="close-circle" size={18} color={tokens.status.err} />
+                      <Text style={[styles.confirmSectionTitle, { color: tokens.status.err }]}>
                         Out of Stock ({outOfStockItems.length})
                       </Text>
                     </View>
@@ -4348,39 +4352,39 @@ export default function OrderTrackingScreen() {
                     </View>
                   </View>
 
-                  <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 8, marginTop: -2 }}>
+                  <Text style={{ fontSize: 11, color: tokens.text.secondary, marginBottom: 8, marginTop: -2 }}>
                     Excluded by store • Not delivered in package
                   </Text>
 
                   {outOfStockItems.map(item => (
-                    <View key={item._id} style={[styles.confirmItemRow, { borderBottomWidth: 1, borderBottomColor: '#FEE2E2', paddingBottom: 8 }]}>
+                    <View key={item._id} style={[styles.confirmItemRow, { borderBottomWidth: 1, borderBottomColor: tokens.border, paddingBottom: 8 }]}>
                       {item.image ? (
                         <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.confirmItemImage} contentFit="cover" />
                       ) : (
-                        <View style={[styles.confirmItemImage, { backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' }]}>
-                          <Ionicons name="shirt-outline" size={18} color="#94A3B8" />
+                        <View style={[styles.confirmItemImage, { backgroundColor: tokens.surfaceAlt, justifyContent: 'center', alignItems: 'center' }]}>
+                          <Icon name="shirt-outline" size={18} color={tokens.text.muted} />
                         </View>
                       )}
                       <View style={{ flex: 1, marginLeft: 10 }}>
-                        <Text style={[styles.confirmItemName, { textDecorationLine: 'line-through', color: '#64748B' }]} numberOfLines={1}>
+                        <Text style={[styles.confirmItemName, { textDecorationLine: 'line-through', color: tokens.text.secondary }]} numberOfLines={1}>
                           {item.name}
                         </Text>
                         <Text style={styles.confirmItemMeta}>
                           Size: {item.size} • Qty: {item.quantity || 1}
                         </Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                          <Ionicons name="information-circle-outline" size={12} color="#DC2626" />
-                          <Text style={{ fontSize: 10.5, color: '#DC2626', fontWeight: '600' }} numberOfLines={1}>
+                          <Icon name="information-circle-outline" size={12} color={tokens.status.err} />
+                          <Text style={{ fontSize: 10.5, color: tokens.status.err, fontWeight: '600' }} numberOfLines={1}>
                             {item.outOfStockReason ? `Reason: ${item.outOfStockReason}` : 'Unavailable at merchant store'}
                           </Text>
                         </View>
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                        <Text style={[styles.confirmItemPrice, { color: '#94A3B8', textDecorationLine: 'line-through' }]}>
+                        <Text style={[styles.confirmItemPrice, { color: tokens.text.muted, textDecorationLine: 'line-through' }]}>
                           ₹{item.price * (item.quantity || 1)}
                         </Text>
-                        <View style={[styles.confirmBadge, { backgroundColor: '#FEE2E2' }]}>
-                          <Text style={[styles.confirmBadgeText, { color: '#DC2626' }]}>OUT OF STOCK</Text>
+                        <View style={[styles.confirmBadge, { backgroundColor: tokens.status.errSoft }]}>
+                          <Text style={[styles.confirmBadgeText, { color: tokens.status.err }]}>OUT OF STOCK</Text>
                         </View>
                       </View>
                     </View>
@@ -4397,7 +4401,7 @@ export default function OrderTrackingScreen() {
                 effectiveDeliveryCharge={effectiveDeliveryCharge}
                 overtimeFee={estimatedOvertimePenalty}
                 discountAmount={discountToApply}
-                themeColor={theme.primary}
+                themeColor={tokens.brand.dark}
                 title="Estimated Bill"
                 showNotice={false}
                 appliedCouponCode={appliedCoupon?.code || null}
@@ -4405,7 +4409,7 @@ export default function OrderTrackingScreen() {
 
               {/* Warning Notice Banner */}
               <View style={styles.confirmWarningBox}>
-                <Ionicons name="alert-circle" size={22} color="#D97706" style={{ marginTop: 1 }} />
+                <Icon name="alert-circle" size={22} color={tokens.status.warn} style={{ marginTop: 1 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.confirmWarningTitle}>Selection cannot be changed</Text>
                   <Text style={styles.confirmWarningDesc}>
@@ -4426,15 +4430,15 @@ export default function OrderTrackingScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.confirmProceedBtn, { backgroundColor: theme.primary }]}
+                style={[styles.confirmProceedBtn, { backgroundColor: tokens.cta.primary }]}
                 onPress={handleConfirmSelectionOnly}
                 disabled={confirmingSelection}
               >
                 {confirmingSelection ? (
-                  <ActivityIndicator color="#fff" size="small" />
+                  <ActivityIndicator color={tokens.cta.onPrimary} size="small" />
                 ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Ionicons name="checkmark-done" size={18} color="#fff" />
+                    <Icon name="checkmark-done" size={18} color={tokens.cta.onPrimary} />
                     <Text style={styles.confirmProceedText}>Confirm & Proceed</Text>
                   </View>
                 )}
@@ -4447,27 +4451,27 @@ export default function OrderTrackingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' },
-  loadingText: { marginTop: 12, fontSize: 14, color: '#64748B' },
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: t.bg },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: t.surface },
+  loadingText: { marginTop: 12, fontSize: 14, color: t.text.secondary },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingBottom: 12, backgroundColor: '#fff',
-    borderBottomWidth: 1, borderBottomColor: '#F1F5F9',
+    paddingHorizontal: 16, paddingBottom: 12, backgroundColor: t.surface,
+    borderBottomWidth: 1, borderBottomColor: t.border,
   },
-  backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F5F9' },
-  headerTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt },
+  headerTitle: { fontSize: 16, fontWeight: '800', color: t.text.primary },
   scrollContent: { padding: 16 },
 
   // Out of stock alert banner
   oosBannerContainer: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: t.status.errSoft,
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: t.status.err,
   },
   oosBannerHeader: {
     flexDirection: 'row',
@@ -4477,18 +4481,18 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: t.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   oosTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#991B1B',
+    color: t.status.err,
   },
   oosSubtitle: {
     fontSize: 12,
-    color: '#7F1D1D',
+    color: t.text.matte,
     marginTop: 2,
     lineHeight: 17,
   },
@@ -4503,17 +4507,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#fff',
+    backgroundColor: t.surface,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: t.border,
   },
   oosSummaryChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#991B1B',
+    color: t.status.err,
   },
   oosActionsRow: {
     flexDirection: 'row',
@@ -4523,7 +4527,7 @@ const styles = StyleSheet.create({
   },
   oosDismissBtn: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: t.cta.primary,
     paddingVertical: 9,
     borderRadius: 8,
     alignItems: 'center',
@@ -4532,15 +4536,15 @@ const styles = StyleSheet.create({
   oosDismissBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#fff',
+    color: t.cta.onPrimary,
   },
   oosCancelBtn: {
     paddingVertical: 9,
     paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#DC2626',
-    backgroundColor: '#fff',
+    borderColor: t.status.err,
+    backgroundColor: t.surface,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -4548,10 +4552,10 @@ const styles = StyleSheet.create({
   oosCancelBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DC2626',
+    color: t.status.err,
   },
   packageOosBadge: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: t.status.errSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -4561,7 +4565,7 @@ const styles = StyleSheet.create({
   packageOosBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#DC2626',
+    color: t.status.err,
   },
 
   // Status
@@ -4570,34 +4574,34 @@ const styles = StyleSheet.create({
   },
   statusDot: { width: 10, height: 10, borderRadius: 5 },
   statusLabel: { fontSize: 14, fontWeight: '800' },
-  eta: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  eta: { fontSize: 12, color: t.text.secondary, marginTop: 2 },
   tbBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
 
   // Steps
   stepsCard: {
-    backgroundColor: '#fff', borderRadius: 20, padding: 20, marginBottom: 16,
-    borderWidth: 1, borderColor: '#F1F5F9',
+    backgroundColor: t.surface, borderRadius: 20, padding: 20, marginBottom: 16,
+    borderWidth: 1, borderColor: t.border,
   },
   stepsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 16 },
   stepContainer: { alignItems: 'center', gap: 6 },
   stepCircle: {
     width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
   },
-  stepDone: { backgroundColor: '#10B981' },
-  stepPending: { backgroundColor: '#F1F5F9' },
-  stepLabel: { fontSize: 11, color: '#94A3B8', fontWeight: '600' },
-  stepLine: { width: 40, height: 3, backgroundColor: '#F1F5F9', marginHorizontal: 4, borderRadius: 2 },
-  lineActive: { backgroundColor: '#10B981' },
+  stepDone: { backgroundColor: t.status.okBright },
+  stepPending: { backgroundColor: t.surfaceAlt },
+  stepLabel: { fontSize: 11, color: t.text.muted, fontWeight: '600' },
+  stepLine: { width: 40, height: 3, backgroundColor: t.surfaceAlt, marginHorizontal: 4, borderRadius: 2 },
+  lineActive: { backgroundColor: t.status.okBright },
 
   // Rider
   riderCard: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 16,
-    padding: 16, marginBottom: 16, gap: 12, borderWidth: 1, borderColor: '#F1F5F9',
+    flexDirection: 'row', alignItems: 'center', backgroundColor: t.surface, borderRadius: 16,
+    padding: 16, marginBottom: 16, gap: 12, borderWidth: 1, borderColor: t.border,
   },
   riderAvatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 18, fontWeight: '800' },
-  riderName: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
-  riderRole: { fontSize: 12, color: '#64748B' },
+  riderName: { fontSize: 15, fontWeight: '700', color: t.text.primary },
+  riderRole: { fontSize: 12, color: t.text.secondary },
   callBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 
   // OTP
@@ -4605,9 +4609,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: t.brand.soft,
     borderBottomWidth: 1,
-    borderBottomColor: '#BFDBFE',
+    borderBottomColor: t.brand.softLine,
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -4619,10 +4623,10 @@ const styles = StyleSheet.create({
   fixedOtpLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1E3A8A',
+    color: t.brand.dark,
   },
   fixedOtpPill: {
-    backgroundColor: '#1D4ED8',
+    backgroundColor: t.cta.primary,
     paddingHorizontal: 16,
     paddingVertical: 6,
     borderRadius: 10,
@@ -4630,79 +4634,79 @@ const styles = StyleSheet.create({
   fixedOtpValue: {
     fontSize: 19,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
     letterSpacing: 4,
   },
   otpCard: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#EFF6FF', borderRadius: 12,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: t.brand.soft, borderRadius: 12,
     padding: 14, marginBottom: 16, gap: 10,
   },
-  otpText: { fontSize: 15, color: '#1E40AF', fontWeight: '600' },
+  otpText: { fontSize: 15, color: t.brand.dark, fontWeight: '600' },
 
   // Timer
   timerCard: {
-    backgroundColor: '#fff', borderRadius: 16, padding: 20, marginBottom: 16,
-    borderWidth: 1.5, borderColor: '#FEF3C7',
+    backgroundColor: t.surface, borderRadius: 16, padding: 20, marginBottom: 16,
+    borderWidth: 1.5, borderColor: t.status.warnSoft,
   },
   timerHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  timerLabel: { fontSize: 14, fontWeight: '700', color: '#92400E' },
-  timerValue: { fontSize: 36, fontWeight: '900', color: '#F59E0B', textAlign: 'center', letterSpacing: 4, marginBottom: 12 },
-  timerBar: { height: 6, backgroundColor: '#F1F5F9', borderRadius: 3, overflow: 'hidden', marginBottom: 8 },
+  timerLabel: { fontSize: 14, fontWeight: '700', color: t.status.warn },
+  timerValue: { fontSize: 36, fontWeight: '900', color: t.status.warn, textAlign: 'center', letterSpacing: 4, marginBottom: 12 },
+  timerBar: { height: 6, backgroundColor: t.surfaceAlt, borderRadius: 3, overflow: 'hidden', marginBottom: 8 },
   timerBarFill: { height: '100%', borderRadius: 3 },
-  timerHint: { fontSize: 12, color: '#64748B', textAlign: 'center' },
+  timerHint: { fontSize: 12, color: t.text.secondary, textAlign: 'center' },
 
   // Cards
   card: {
-    backgroundColor: '#fff', borderRadius: 20, padding: 20, marginBottom: 16,
-    borderWidth: 1, borderColor: '#F1F5F9',
+    backgroundColor: t.surface, borderRadius: 20, padding: 20, marginBottom: 16,
+    borderWidth: 1, borderColor: t.border,
   },
-  cardTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginBottom: 4 },
-  cardSubtitle: { fontSize: 12, color: '#64748B', marginBottom: 16 },
+  cardTitle: { fontSize: 16, fontWeight: '800', color: t.text.primary, marginBottom: 4 },
+  cardSubtitle: { fontSize: 12, color: t.text.secondary, marginBottom: 16 },
 
   // Items
-  itemCard: { marginBottom: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: '#F8FAFC' },
+  itemCard: { marginBottom: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: t.surfaceAlt },
   itemRow: { flexDirection: 'row', alignItems: 'center' },
   itemImage: { width: 56, height: 70, borderRadius: 12 },
-  itemName: { fontSize: 14, fontWeight: '600', color: '#0F172A' },
-  itemMeta: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  itemName: { fontSize: 14, fontWeight: '600', color: t.text.primary },
+  itemMeta: { fontSize: 12, color: t.text.secondary, marginTop: 2 },
   actionRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   actionBtn: {
     flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center',
-    borderWidth: 1.5, borderColor: '#E2E8F0', flexDirection: 'row', justifyContent: 'center', gap: 6,
+    borderWidth: 1.5, borderColor: t.border, flexDirection: 'row', justifyContent: 'center', gap: 6,
   },
-  actionText: { fontSize: 13, fontWeight: '600', color: '#475569' },
+  actionText: { fontSize: 13, fontWeight: '600', color: t.text.secondary },
   reasonInput: {
-    marginTop: 8, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10,
-    padding: 10, fontSize: 13, color: '#0F172A', minHeight: 40, backgroundColor: '#FAFAFA',
+    marginTop: 8, borderWidth: 1, borderColor: t.border, borderRadius: 10,
+    padding: 10, fontSize: 13, color: t.text.primary, minHeight: 40, backgroundColor: t.surfaceAlt,
   },
 
   // Billing
-  billingCard: { backgroundColor: '#F8FAFC', borderRadius: 16, padding: 16, marginTop: 8 },
-  billingTitle: { fontSize: 14, fontWeight: '800', color: '#0F172A', marginBottom: 12 },
+  billingCard: { backgroundColor: t.surfaceAlt, borderRadius: 16, padding: 16, marginTop: 8 },
+  billingTitle: { fontSize: 14, fontWeight: '800', color: t.text.primary, marginBottom: 12 },
   billRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  billLabel: { fontSize: 13, color: '#64748B' },
-  billValue: { fontSize: 13, fontWeight: '600', color: '#0F172A' },
-  billLabelSmall: { fontSize: 11, color: '#94A3B8' },
-  billValueSmall: { fontSize: 11, fontWeight: '600', color: '#64748B' },
-  billDivider: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 8 },
-  billTotal: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
+  billLabel: { fontSize: 13, color: t.text.secondary },
+  billValue: { fontSize: 13, fontWeight: '600', color: t.text.primary },
+  billLabelSmall: { fontSize: 11, color: t.text.muted },
+  billValueSmall: { fontSize: 11, fontWeight: '600', color: t.text.secondary },
+  billDivider: { height: 1, backgroundColor: t.border, marginVertical: 8 },
+  billTotal: { fontSize: 15, fontWeight: '800', color: t.text.primary },
 
   // Submit
   submitBtn: {
     paddingVertical: 16, borderRadius: 16, alignItems: 'center', marginTop: 12,
   },
-  submitText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  submitText: { color: t.cta.onPrimary, fontSize: 15, fontWeight: '800' },
   stickyPayBar: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: t.border,
     paddingTop: 12,
     paddingHorizontal: 16,
-    shadowColor: '#0F172A',
+    shadowColor: t.shadow,
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.08,
     shadowRadius: 10,
@@ -4711,7 +4715,7 @@ const styles = StyleSheet.create({
   },
   stickyPayBtnTouchable: {
     borderRadius: 16,
-    shadowColor: '#0088B8',
+    shadowColor: t.cta.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.28,
     shadowRadius: 8,
@@ -4732,7 +4736,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   stickyPayBtnText: {
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
     fontSize: 15,
     fontWeight: '800',
     fontFamily: Typography.fontFamily.bold,
@@ -4747,7 +4751,7 @@ const styles = StyleSheet.create({
   },
   stickyPayTrustText: {
     fontSize: 11.5,
-    color: '#64748B',
+    color: t.text.secondary,
     fontFamily: Typography.fontFamily.medium,
   },
   outlineBtn: {
@@ -4762,14 +4766,14 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   premiumHeroCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 24,
     padding: 24,
     alignItems: 'center',
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
+    borderColor: t.border,
+    shadowColor: t.shadow,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.04,
     shadowRadius: 12,
@@ -4779,7 +4783,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    backgroundColor: t.status.okSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
@@ -4808,14 +4812,14 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#0F172A',
+    color: t.text.primary,
     textAlign: 'center',
     marginBottom: 6,
     letterSpacing: -0.3,
   },
   heroSubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: t.text.secondary,
     textAlign: 'center',
     lineHeight: 19,
     marginBottom: 18,
@@ -4824,12 +4828,12 @@ const styles = StyleSheet.create({
   heroOrderMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surfaceAlt,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   metaChip: {
     flexDirection: 'row',
@@ -4838,14 +4842,14 @@ const styles = StyleSheet.create({
   },
   metaChipText: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.secondary,
     fontWeight: '600',
   },
   metaDot: {
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: t.borderStrong,
     marginHorizontal: 10,
   },
   statsStripRow: {
@@ -4872,19 +4876,19 @@ const styles = StyleSheet.create({
   },
   statBoxSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.secondary,
     fontWeight: '500',
   },
 
-  // Showstopper Rate Experience Card (FlashFits Luxury Whitish Theme)
+  // Showstopper Rate Experience Card
   rateExperienceCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 24,
     padding: 22,
     marginBottom: 16,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
+    borderColor: t.border,
+    shadowColor: t.shadow,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 14,
@@ -4898,29 +4902,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#EBFDFF',
+    backgroundColor: t.brand.soft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#BCEEFA',
+    borderColor: t.brand.softLine,
   },
   rateBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#0891B2',
+    color: t.brand.dark,
     letterSpacing: 0.8,
   },
   rateCardTitle: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#121212',
+    color: t.text.primary,
     marginBottom: 6,
     letterSpacing: -0.3,
   },
   rateCardSubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: t.text.secondary,
     lineHeight: 18,
     marginBottom: 16,
   },
@@ -4930,10 +4934,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingVertical: 12,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surfaceAlt,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
     marginBottom: 8,
   },
   starTouchable: {
@@ -4941,7 +4945,7 @@ const styles = StyleSheet.create({
   },
   rateTapHint: {
     fontSize: 11,
-    color: '#0891B2',
+    color: t.brand.dark,
     textAlign: 'center',
     fontWeight: '700',
     marginBottom: 14,
@@ -4958,13 +4962,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     paddingVertical: 9,
     paddingHorizontal: 6,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
+    borderColor: t.border,
+    shadowColor: t.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
     shadowRadius: 2,
@@ -4973,17 +4977,17 @@ const styles = StyleSheet.create({
   rateQuickChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#1E293B',
+    color: t.text.matte,
   },
   rateCtaBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#121212',
+    backgroundColor: t.cta.primary,
     paddingVertical: 15,
     borderRadius: 16,
     gap: 8,
-    shadowColor: '#121212',
+    shadowColor: t.cta.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.18,
     shadowRadius: 8,
@@ -4993,26 +4997,26 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: 'rgba(46, 211, 230, 0.15)',
+    backgroundColor: t.brand.electric + '25',
     alignItems: 'center',
     justifyContent: 'center',
   },
   rateCtaBtnText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
     letterSpacing: 0.3,
   },
 
   // Reviewed Showcase Card
   reviewedCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 22,
     padding: 18,
     marginBottom: 16,
     borderWidth: 1.5,
-    borderColor: '#BBF7D0',
-    shadowColor: '#000',
+    borderColor: t.status.ok,
+    shadowColor: t.shadow,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -5022,66 +5026,66 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: t.status.okSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   reviewedTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   reviewedSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 1,
   },
   updateRatingBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
   },
   updateRatingText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: t.text.secondary,
   },
   reviewItemCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surfaceAlt,
     borderRadius: 12,
     padding: 12,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   reviewTargetType: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
     textTransform: 'capitalize',
   },
   reviewItemTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#1E293B',
+    color: t.text.matte,
     marginTop: 4,
   },
   reviewItemComment: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 2,
     lineHeight: 16,
   },
 
   // Luxury Items Showcase
   premiumSectionCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 22,
     padding: 18,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: t.border,
   },
   cardHeaderWithCount: {
     flexDirection: 'row',
@@ -5090,15 +5094,15 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: t.border,
   },
   premiumCardTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   countBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -5106,14 +5110,14 @@ const styles = StyleSheet.create({
   countBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: t.text.secondary,
   },
   itemLuxuryRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
+    borderBottomColor: t.surfaceAlt,
   },
   itemLuxuryImage: {
     width: 52,
@@ -5121,33 +5125,33 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   placeholderImage: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
   itemLuxuryName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   itemLuxuryMeta: {
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 2,
   },
   itemLuxuryReason: {
     fontSize: 10,
-    color: '#64748B',
+    color: t.text.secondary,
     fontStyle: 'italic',
     marginTop: 2,
   },
   itemLuxuryPrice: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   itemPriceStrike: {
-    color: '#94A3B8',
+    color: t.text.muted,
     textDecorationLine: 'line-through',
   },
   luxuryStatusPill: {
@@ -5159,10 +5163,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   keptPill: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: t.status.okSoft,
   },
   returnedPill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
   },
   luxuryStatusText: {
     fontSize: 10,
@@ -5170,20 +5174,20 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   keptText: {
-    color: '#15803D',
+    color: t.status.ok,
   },
   returnedText: {
-    color: '#64748B',
+    color: t.text.secondary,
   },
 
   // Receipt Card
   receiptCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 22,
     padding: 18,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   receiptHeader: {
     flexDirection: 'row',
@@ -5194,7 +5198,7 @@ const styles = StyleSheet.create({
   receiptTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   paymentMethodPill: {
     flexDirection: 'row',
@@ -5210,18 +5214,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   codPill: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: t.status.okSoft,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: t.status.ok,
   },
   onlinePill: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: t.brand.soft,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: t.brand.softLine,
   },
   receiptDividerSolid: {
     height: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.border,
     marginVertical: 10,
   },
   receiptRow: {
@@ -5232,12 +5236,12 @@ const styles = StyleSheet.create({
   },
   receiptLabel: {
     fontSize: 13,
-    color: '#64748B',
+    color: t.text.secondary,
   },
   receiptValue: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   receiptTotalRow: {
     flexDirection: 'row',
@@ -5248,11 +5252,11 @@ const styles = StyleSheet.create({
   receiptTotalLabel: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   receiptTotalHint: {
     fontSize: 10,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 1,
   },
   receiptTotalValue: {
@@ -5264,12 +5268,12 @@ const styles = StyleSheet.create({
   riderThankCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 18,
     padding: 14,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: t.border,
     gap: 12,
   },
   riderThankAvatar: {
@@ -5282,28 +5286,28 @@ const styles = StyleSheet.create({
   riderThankName: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   riderThankSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 1,
   },
   riderRateChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: t.status.warnSoft,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: t.status.warn,
   },
   riderRateChipText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: t.status.warn,
   },
 
   // Post-Purchase Actions
@@ -5318,7 +5322,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 16,
     gap: 8,
-    shadowColor: '#000',
+    shadowColor: t.shadow,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
@@ -5327,7 +5331,7 @@ const styles = StyleSheet.create({
   primaryActionText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
   },
   secondaryActionBtn: {
     flexDirection: 'row',
@@ -5335,15 +5339,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 15,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
     gap: 8,
   },
   secondaryActionText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   helpLinkBtn: {
     flexDirection: 'row',
@@ -5354,61 +5358,61 @@ const styles = StyleSheet.create({
   },
   helpLinkText: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.secondary,
     fontWeight: '600',
   },
 
   // Waiting
   waitingCard: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF7ED', borderRadius: 12,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: t.status.warnSoft, borderRadius: 12,
     padding: 14, marginBottom: 16, gap: 10,
   },
-  waitingText: { fontSize: 13, color: '#92400E', fontWeight: '600' },
+  waitingText: { fontSize: 13, color: t.status.warn, fontWeight: '600' },
 
   // Package
   packageToggle: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 4,
-    borderWidth: 1, borderColor: '#F1F5F9',
+    backgroundColor: t.surface, borderRadius: 16, padding: 16, marginBottom: 4,
+    borderWidth: 1, borderColor: t.border,
   },
-  packageToggleText: { fontSize: 14, fontWeight: '600', color: '#475569' },
+  packageToggleText: { fontSize: 14, fontWeight: '600', color: t.text.secondary },
   packageList: {
-    backgroundColor: '#fff', borderRadius: 16, padding: 12, marginBottom: 16,
-    borderWidth: 1, borderColor: '#F1F5F9',
+    backgroundColor: t.surface, borderRadius: 16, padding: 12, marginBottom: 16,
+    borderWidth: 1, borderColor: t.border,
   },
   packageItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   packageImage: { width: 40, height: 50, borderRadius: 8 },
-  packageName: { fontSize: 13, fontWeight: '600', color: '#0F172A' },
-  packageMeta: { fontSize: 11, color: '#64748B', marginTop: 2 },
+  packageName: { fontSize: 13, fontWeight: '600', color: t.text.primary },
+  packageMeta: { fontSize: 11, color: t.text.secondary, marginTop: 2 },
 
   // Detail
   detailRow: {
     flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8,
-    borderBottomWidth: 1, borderBottomColor: '#F8FAFC',
+    borderBottomWidth: 1, borderBottomColor: t.surfaceAlt,
   },
-  detailLabel: { fontSize: 13, color: '#64748B' },
-  detailValue: { fontSize: 13, fontWeight: '600', color: '#0F172A', maxWidth: '60%', textAlign: 'right' },
+  detailLabel: { fontSize: 13, color: t.text.secondary },
+  detailValue: { fontSize: 13, fontWeight: '600', color: t.text.primary, maxWidth: '60%', textAlign: 'right' },
 
   // Try & Buy Banner
   tryBuyBanner: {
-    flexDirection: 'row', alignItems: 'flex-start', backgroundColor: '#F0FDF4', borderRadius: 16,
-    padding: 16, marginBottom: 16, gap: 12, borderWidth: 1, borderColor: '#DCFCE7',
+    flexDirection: 'row', alignItems: 'flex-start', backgroundColor: t.status.okSoft, borderRadius: 16,
+    padding: 16, marginBottom: 16, gap: 12, borderWidth: 1, borderColor: t.status.ok,
   },
   tryBuyIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  tryBuyTitle: { fontSize: 14, fontWeight: '800', color: '#166534', marginBottom: 4 },
-  tryBuyDesc: { fontSize: 12, color: '#15803D', lineHeight: 18 },
+  tryBuyTitle: { fontSize: 14, fontWeight: '800', color: t.status.ok, marginBottom: 4 },
+  tryBuyDesc: { fontSize: 12, color: t.status.ok, lineHeight: 18 },
 
   // Confirmation Modal
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: t.overlay,
   },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
   },
   confirmSheetContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingTop: 10,
@@ -5419,7 +5423,7 @@ const styles = StyleSheet.create({
   confirmDragHandle: {
     width: 40,
     height: 4,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: t.borderStrong,
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 12,
@@ -5433,24 +5437,24 @@ const styles = StyleSheet.create({
   confirmModalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   confirmModalSubtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 2,
   },
   confirmCloseBtn: {
     padding: 6,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
   },
   confirmSection: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surfaceAlt,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   confirmSectionHeader: {
     flexDirection: 'row',
@@ -5459,7 +5463,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: t.border,
   },
   confirmSectionTitle: {
     fontSize: 13,
@@ -5469,7 +5473,7 @@ const styles = StyleSheet.create({
   },
   confirmEmptyText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: t.text.muted,
     fontStyle: 'italic',
     paddingVertical: 6,
     textAlign: 'center',
@@ -5487,23 +5491,23 @@ const styles = StyleSheet.create({
   confirmItemName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#1E293B',
+    color: t.text.matte,
   },
   confirmItemMeta: {
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 1,
   },
   confirmItemReason: {
     fontSize: 10,
-    color: '#EF4444',
+    color: t.status.err,
     fontStyle: 'italic',
     marginTop: 1,
   },
   confirmItemPrice: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   confirmBadge: {
     paddingHorizontal: 6,
@@ -5516,7 +5520,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   confirmOosTag: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: t.status.errSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -5524,23 +5528,23 @@ const styles = StyleSheet.create({
   confirmOosTagText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#DC2626',
+    color: t.status.err,
     letterSpacing: 0.5,
   },
   confirmOosBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: t.status.errSoft,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: t.status.err,
     borderRadius: 10,
     padding: 10,
     marginBottom: 10,
   },
   confirmOosBannerText: {
     fontSize: 11.5,
-    color: '#991B1B',
+    color: t.status.err,
     fontWeight: '600',
     flex: 1,
     lineHeight: 16,
@@ -5549,9 +5553,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: t.status.warnSoft,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: t.status.warn,
     borderRadius: 12,
     padding: 12,
     marginTop: 14,
@@ -5559,11 +5563,11 @@ const styles = StyleSheet.create({
   confirmWarningTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#B45309',
+    color: t.status.warn,
   },
   confirmWarningDesc: {
     fontSize: 11,
-    color: '#92400E',
+    color: t.status.warn,
     marginTop: 2,
     lineHeight: 16,
   },
@@ -5578,16 +5582,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     borderRadius: 14,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   confirmBackText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#475569',
+    color: t.text.secondary,
   },
   confirmProceedBtn: {
     flex: 1.5,
@@ -5595,7 +5599,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: t.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -5604,17 +5608,17 @@ const styles = StyleSheet.create({
   confirmProceedText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: t.cta.onPrimary,
   },
 
   // Estimated Bill Section Styles
   estimateCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surfaceAlt,
     borderRadius: 14,
     padding: 14,
     marginVertical: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
     width: '100%',
     overflow: 'hidden',
   },
@@ -5625,7 +5629,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: t.border,
     width: '100%',
   },
   estimateTitleContainer: {
@@ -5638,11 +5642,11 @@ const styles = StyleSheet.create({
   estimateTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
     flexShrink: 1,
   },
   estimateBadge: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: t.border,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -5652,7 +5656,7 @@ const styles = StyleSheet.create({
   estimateBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#475569',
+    color: t.text.secondary,
     letterSpacing: 0.5,
   },
   estimateRow: {
@@ -5663,27 +5667,27 @@ const styles = StyleSheet.create({
   },
   estimateLabel: {
     fontSize: 13,
-    color: '#475569',
+    color: t.text.secondary,
     fontWeight: '500',
   },
   estimateSubLabel: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: t.text.muted,
     marginTop: 1,
   },
   estimateValue: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   estimateStrikethrough: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: t.text.muted,
     textDecorationLine: 'line-through',
   },
   estimateDivider: {
     height: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.border,
     marginVertical: 8,
   },
   estimateTotalRow: {
@@ -5696,11 +5700,11 @@ const styles = StyleSheet.create({
   estimateTotalLabel: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   estimateTotalHint: {
     fontSize: 10,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 1,
   },
   estimateTotalValue: {
@@ -5711,17 +5715,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: t.brand.soft,
     borderRadius: 10,
     padding: 10,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: '#DBEAFE',
+    borderColor: t.brand.softLine,
   },
   estimateNoticeText: {
     flex: 1,
     fontSize: 11,
-    color: '#1D4ED8',
+    color: t.brand.dark,
     lineHeight: 16,
     fontWeight: '600',
   },
@@ -5734,12 +5738,12 @@ const styles = StyleSheet.create({
   paymentOptionHeader: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
     marginBottom: 4,
   },
   paymentOptionSubtext: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.secondary,
     marginBottom: 12,
     lineHeight: 16,
   },
@@ -5752,15 +5756,15 @@ const styles = StyleSheet.create({
     padding: 13,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
+    borderColor: t.border,
+    backgroundColor: t.surface,
   },
   paymentOptionRadio: {
     width: 20,
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#94A3B8',
+    borderColor: t.text.muted,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -5781,11 +5785,11 @@ const styles = StyleSheet.create({
   paymentOptionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   paymentOptionDesc: {
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 2,
   },
 
@@ -5795,13 +5799,13 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   cancelledHeroCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 24,
     padding: 20,
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#FEE2E2',
-    shadowColor: '#EF4444',
+    borderColor: t.status.errSoft,
+    shadowColor: t.status.err,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.05,
     shadowRadius: 14,
@@ -5811,7 +5815,7 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: t.status.errSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -5820,7 +5824,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: t.status.errSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -5828,30 +5832,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: t.status.errSoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: t.status.err,
     marginBottom: 10,
   },
   cancelledHeroPillText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#DC2626',
+    color: t.status.err,
     letterSpacing: 0.5,
   },
   cancelledHeroTitle: {
     fontSize: 19,
     fontWeight: '900',
-    color: '#0F172A',
+    color: t.text.primary,
     textAlign: 'center',
     marginBottom: 6,
   },
   cancelledHeroSubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: t.text.secondary,
     textAlign: 'center',
     lineHeight: 18,
     paddingHorizontal: 8,
@@ -5859,9 +5863,9 @@ const styles = StyleSheet.create({
   },
   cancelledReasonBox: {
     width: '100%',
-    backgroundColor: '#FFF1F2',
+    backgroundColor: t.status.errSoft,
     borderWidth: 1,
-    borderColor: '#FFE4E6',
+    borderColor: t.status.err,
     borderRadius: 14,
     padding: 12,
     marginTop: 2,
@@ -5875,50 +5879,50 @@ const styles = StyleSheet.create({
   cancelledReasonLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#E11D48',
+    color: t.status.err,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   cancelledReasonText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#9F1239',
+    color: t.status.err,
     lineHeight: 18,
   },
   cancelledReasonMeta: {
     fontSize: 11,
-    color: '#BE123C',
+    color: t.text.secondary,
     marginTop: 5,
     fontWeight: '500',
   },
   cancelledSectionCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 22,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: t.border,
   },
   cancelledItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 14,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: t.border,
   },
   cancelledTag: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: t.status.errSoft,
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: t.status.err,
   },
   cancelledTagText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#EF4444',
+    color: t.status.err,
   },
   timelineContainer: {
     marginTop: 4,
@@ -5941,7 +5945,7 @@ const styles = StyleSheet.create({
   timelineLine: {
     width: 2,
     flex: 1,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: t.border,
     marginVertical: 3,
     minHeight: 28,
   },
@@ -5952,17 +5956,17 @@ const styles = StyleSheet.create({
   timelineTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   timelineSub: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 2,
     lineHeight: 16,
   },
   timelineTime: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: t.text.muted,
     marginTop: 3,
     fontWeight: '500',
   },
@@ -5975,27 +5979,27 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelledStoreName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   cancelledStoreSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.secondary,
     marginTop: 1,
   },
   visitStoreBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surfaceAlt,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   visitStoreText: {
     fontSize: 12,

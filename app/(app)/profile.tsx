@@ -14,10 +14,12 @@ import {
 } from 'react-native';
 import logo from '@/assets/images/logo/logo.png';
 import BrandFooter from '@/components/common/BrandFooter';
+import Icon from '@/components/common/Icon';
 import { useAuth } from '@/context/AuthContext';
-import { BrandColors, Typography } from '@/constants/theme';
+import { ThemeName, ThemeTokens, Typography } from '@/constants/themes';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useAlert } from '@/context/AlertContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { triggerRateAppPrompt } from '@/hooks/useRateApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deleteUserAccount } from '@/api/auth';
@@ -27,6 +29,8 @@ export default function ProfileScreen() {
     const { signOut, user, refreshUserProfile, isAuthenticated, setReturnUrl } = useAuth();
     const showAlert = useAlert();
     const insets = useSafeAreaInsets();
+    const { tokens, themeName, themeOverride, setThemeOverride } = useTheme();
+    const styles = useThemedStyles(createStyles);
     const [refreshing, setRefreshing] = useState(false);
 
     useEffect(() => {
@@ -224,7 +228,7 @@ export default function ProfileScreen() {
 
     return (
         <ScrollView
-            style={[styles.container, { backgroundColor: BrandColors.offWhite }]}
+            style={[styles.container, { backgroundColor: tokens.bg }]}
             contentContainerStyle={[
                 styles.contentContainer,
                 { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 30 }
@@ -234,18 +238,18 @@ export default function ProfileScreen() {
                 <RefreshControl
                     refreshing={refreshing}
                     onRefresh={onRefresh}
-                    tintColor={BrandColors.primary}
-                    colors={[BrandColors.primary]}
+                    tintColor={tokens.brand.primary}
+                    colors={[tokens.brand.primary]}
                 />
             }
         >
             {/* ── Header ── */}
             <View style={styles.headerRow}>
                 <TouchableOpacity 
-                    style={[styles.floatingBackBtn, { backgroundColor: '#F1F5F9' }]}
+                    style={[styles.floatingBackBtn, { backgroundColor: tokens.surfaceAlt }]}
                     onPress={() => router.back()}
                 >
-                    <Ionicons name="chevron-back" size={24} color={BrandColors.matteBlack} />
+                    <Icon name="back" size={24} color={tokens.text.matte} />
                 </TouchableOpacity>
                 <Image source={logo} style={styles.headerLogo} resizeMode="contain" />
                 <View style={{ width: 44 }} />
@@ -273,13 +277,13 @@ export default function ProfileScreen() {
                                 {displayName}
                             </Text>
                             <View style={styles.verifiedBadge}>
-                                <Ionicons name="checkmark-circle" size={15} color={BrandColors.primary} />
+                                <Icon name="check" variant="filled" size={15} color={tokens.brand.primary} />
                             </View>
                         </View>
 
                         {/* Email Row */}
                         <View style={styles.detailRow}>
-                            <Ionicons name="mail-outline" size={13} color="#64748B" />
+                            <Icon name="mail" size={13} color={tokens.text.muted} />
                             <Text style={styles.detailText} numberOfLines={1}>
                                 {displayEmail}
                             </Text>
@@ -288,7 +292,7 @@ export default function ProfileScreen() {
                         {/* Phone Row (if available) */}
                         {displayPhone && (
                             <View style={styles.detailRow}>
-                                <Ionicons name="call-outline" size={13} color="#64748B" />
+                                <Icon name="phone" size={13} color={tokens.text.muted} />
                                 <Text style={styles.detailText}>
                                     {displayPhone}
                                 </Text>
@@ -300,18 +304,23 @@ export default function ProfileScreen() {
                 {/* Micro Status Footer */}
                 <View style={styles.profileCardFooter}>
                     <View style={styles.statusPill}>
-                        <View style={[styles.statusPillDot, !isAuthenticated && { backgroundColor: '#64748B' }]} />
+                        <View style={[styles.statusPillDot, !isAuthenticated && { backgroundColor: tokens.text.muted }]} />
                         <Text style={styles.statusPillText}>{isAuthenticated ? 'Try & Buy Active' : 'Browsing Mode'}</Text>
                     </View>
-                    <View style={[styles.memberTag, !isAuthenticated && { backgroundColor: '#F1F5F9' }]}>
-                        <Ionicons name={isAuthenticated ? "sparkles" : "person-outline"} size={11} color={isAuthenticated ? BrandColors.cyanDeep : '#64748B'} />
-                        <Text style={[styles.memberTagText, !isAuthenticated && { color: '#64748B' }]}>{isAuthenticated ? 'MEMBER' : 'GUEST'}</Text>
+                    <View style={[styles.memberTag, !isAuthenticated && { backgroundColor: tokens.surfaceAlt }]}>
+                        <Icon
+                            name={isAuthenticated ? 'sparkle' : 'user'}
+                            variant={isAuthenticated ? 'filled' : 'outline'}
+                            size={11}
+                            color={isAuthenticated ? tokens.brand.deep : tokens.text.muted}
+                        />
+                        <Text style={[styles.memberTagText, !isAuthenticated && { color: tokens.text.muted }]}>{isAuthenticated ? 'MEMBER' : 'GUEST'}</Text>
                     </View>
                 </View>
             </View>
 
             {/* ── Menu List ── */}
-            <View style={[styles.menuContainer, { borderColor: '#F1F5F9', shadowColor: '#000' }]}>
+            <View style={[styles.menuContainer, { borderColor: tokens.border, shadowColor: tokens.text.matte }]}>
                 {menuItems.map((item, index) => (
                     <TouchableOpacity
                         key={index}
@@ -319,35 +328,63 @@ export default function ProfileScreen() {
                             styles.menuItem,
                             index < menuItems.length - 1 && {
                                 borderBottomWidth: 1,
-                                borderBottomColor: '#F1F5F9',
+                                borderBottomColor: tokens.surfaceAlt,
                             },
                         ]}
                         activeOpacity={0.6}
                         onPress={item.onPress}
                     >
-                        <View style={[styles.menuIconBox, { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#F1F5F9' }]}>
-                            <Ionicons name={item.icon} size={20} color={BrandColors.matteBlack} />
+                        <View style={[styles.menuIconBox, { backgroundColor: tokens.bg, borderWidth: 1, borderColor: tokens.border }]}>
+                            <Ionicons name={item.icon} size={20} color={tokens.text.matte} />
                         </View>
                         <View style={styles.menuTextBox}>
                             <Text style={styles.menuTitle}>{item.title}</Text>
                             <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+                        <Icon name="fwd" size={18} color={tokens.text.faint} />
                     </TouchableOpacity>
                 ))}
             </View>
+
+            {__DEV__ && (
+                <View style={styles.devThemeCard}>
+                    <Text style={styles.devThemeTitle}>DEV THEME PREVIEW ({themeName.toUpperCase()})</Text>
+                    <View style={styles.devThemeChips}>
+                        {([
+                            { label: 'Auto', value: null },
+                            { label: 'Default', value: 'default' },
+                            { label: 'Spruce', value: 'spruce' },
+                            { label: 'Evergreen', value: 'evergreen' },
+                            { label: 'Frost', value: 'frost' },
+                        ] as { label: string; value: ThemeName | null }[]).map((opt) => {
+                            const active = themeOverride === opt.value;
+                            return (
+                                <TouchableOpacity
+                                    key={opt.label}
+                                    onPress={() => setThemeOverride(opt.value)}
+                                    style={[styles.devThemeChip, active && styles.devThemeChipActive]}
+                                >
+                                    <Text style={[styles.devThemeChipText, active && styles.devThemeChipTextActive]}>
+                                        {opt.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                </View>
+            )}
 
             {/* ── Auth Action Buttons ── */}
             {isAuthenticated ? (
                 <>
                     {/* Logout */}
                     <TouchableOpacity
-                        style={[styles.logoutBtn, { borderColor: '#F1F5F9', shadowColor: '#000' }]}
+                        style={[styles.logoutBtn, { borderColor: tokens.border, shadowColor: tokens.text.matte }]}
                         activeOpacity={0.7}
                         onPress={handleLogout}
                     >
-                        <MaterialIcons name="logout" size={20} color={BrandColors.matteBlack} />
-                        <Text style={[styles.logoutText, { color: BrandColors.matteBlack }]}>LOG OUT</Text>
+                        <MaterialIcons name="logout" size={20} color={tokens.text.matte} />
+                        <Text style={[styles.logoutText, { color: tokens.text.matte }]}>LOG OUT</Text>
                     </TouchableOpacity>
 
                     {/* Delete Account (Apple Guideline 5.1.1(v)) */}
@@ -356,21 +393,21 @@ export default function ProfileScreen() {
                         activeOpacity={0.7}
                         onPress={handleDeleteAccount}
                     >
-                        <Ionicons name="trash-outline" size={15} color="#EF4444" />
+                        <Icon name="trash" size={15} color={tokens.status.err} />
                         <Text style={styles.deleteAccountText}>Delete Account</Text>
                     </TouchableOpacity>
                 </>
             ) : (
                 /* Sign In / Register CTA for Guests */
                 <TouchableOpacity
-                    style={[styles.loginCtaBtn, { backgroundColor: BrandColors.primary }]}
+                    style={[styles.loginCtaBtn, { backgroundColor: tokens.cta.primary }]}
                     activeOpacity={0.85}
                     onPress={() => {
                         setReturnUrl('/(app)/profile');
                         router.push({ pathname: '/(auth)', params: { returnUrl: '/(app)/profile' } });
                     }}
                 >
-                    <Ionicons name="log-in-outline" size={20} color="#FFFFFF" />
+                    <Ionicons name="log-in-outline" size={20} color={tokens.cta.onPrimary} />
                     <Text style={styles.loginCtaText}>SIGN IN OR REGISTER</Text>
                 </TouchableOpacity>
             )}
@@ -380,7 +417,7 @@ export default function ProfileScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
     container: {
         flex: 1,
     },
@@ -389,12 +426,12 @@ const styles = StyleSheet.create({
     },
     // ── User Profile Card
     profileCard: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: t.surface,
         borderRadius: 24,
         padding: 20,
         borderWidth: 1.5,
-        borderColor: '#F1F5F9',
-        shadowColor: '#0F172A',
+        borderColor: t.border,
+        shadowColor: t.text.primary,
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.05,
         shadowRadius: 14,
@@ -413,12 +450,12 @@ const styles = StyleSheet.create({
         width: 54,
         height: 54,
         borderRadius: 27,
-        backgroundColor: BrandColors.softCyan,
+        backgroundColor: t.brand.soft,
         borderWidth: 1.5,
-        borderColor: BrandColors.softCyanBorder,
+        borderColor: t.brand.softLine,
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: BrandColors.primary,
+        shadowColor: t.brand.primary,
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.16,
         shadowRadius: 8,
@@ -427,7 +464,7 @@ const styles = StyleSheet.create({
     avatarInitialsText: {
         fontSize: 18,
         fontFamily: Typography.fontFamily.extraBold,
-        color: BrandColors.cyanDeep,
+        color: t.brand.deep,
         letterSpacing: 0.5,
     },
     avatarImage: {
@@ -442,9 +479,9 @@ const styles = StyleSheet.create({
         width: 13,
         height: 13,
         borderRadius: 7,
-        backgroundColor: '#10B981',
+        backgroundColor: t.status.okBright,
         borderWidth: 2,
-        borderColor: '#FFFFFF',
+        borderColor: t.surface,
     },
     profileInfoBox: {
         flex: 1,
@@ -459,7 +496,7 @@ const styles = StyleSheet.create({
     profileName: {
         fontSize: 17,
         fontFamily: Typography.fontFamily.extraBold,
-        color: BrandColors.matteBlack,
+        color: t.text.matte,
         letterSpacing: -0.3,
     },
     verifiedBadge: {
@@ -475,7 +512,7 @@ const styles = StyleSheet.create({
     detailText: {
         fontSize: 13,
         fontFamily: Typography.fontFamily.medium,
-        color: '#64748B',
+        color: t.text.muted,
         flex: 1,
     },
     profileCardFooter: {
@@ -485,52 +522,52 @@ const styles = StyleSheet.create({
         marginTop: 14,
         paddingTop: 12,
         borderTopWidth: 1,
-        borderTopColor: '#F8FAFC',
+        borderTopColor: t.bg,
     },
     statusPill: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: t.bg,
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: t.border,
     },
     statusPillDot: {
         width: 6,
         height: 6,
         borderRadius: 3,
-        backgroundColor: BrandColors.primary,
+        backgroundColor: t.brand.primary,
     },
     statusPillText: {
         fontSize: 11,
         fontFamily: Typography.fontFamily.bold,
-        color: '#475569',
+        color: t.text.secondary,
         letterSpacing: 0.2,
     },
     memberTag: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
-        backgroundColor: BrandColors.softCyan,
+        backgroundColor: t.brand.soft,
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: BrandColors.softCyanBorder,
+        borderColor: t.brand.softLine,
     },
     memberTagText: {
         fontSize: 10,
         fontFamily: Typography.fontFamily.extraBold,
-        color: BrandColors.cyanDeep,
+        color: t.brand.deep,
         letterSpacing: 0.8,
     },
 
     // ── Menu
     menuContainer: {
-        backgroundColor: '#fff',
+        backgroundColor: t.surface,
         marginTop: 16,
         borderRadius: 24,
         overflow: 'hidden',
@@ -560,13 +597,53 @@ const styles = StyleSheet.create({
     menuTitle: {
         fontSize: 15,
         fontFamily: Typography.fontFamily.bold,
-        color: '#1a1a1a',
+        color: t.text.primary,
     },
     menuSubtitle: {
         fontSize: 12,
         fontFamily: Typography.fontFamily.regular,
-        color: '#94a3b8',
+        color: t.text.faint,
         marginTop: 2,
+    },
+    devThemeCard: {
+        backgroundColor: t.surface,
+        marginTop: 16,
+        borderRadius: 16,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: t.border,
+    },
+    devThemeTitle: {
+        fontSize: 11,
+        fontFamily: Typography.fontFamily.extraBold,
+        color: t.text.muted,
+        letterSpacing: 0.6,
+        marginBottom: 10,
+    },
+    devThemeChips: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    devThemeChip: {
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 999,
+        backgroundColor: t.surfaceAlt,
+        borderWidth: 1,
+        borderColor: t.border,
+    },
+    devThemeChipActive: {
+        backgroundColor: t.cta.primary,
+        borderColor: t.cta.primary,
+    },
+    devThemeChipText: {
+        fontSize: 11,
+        fontFamily: Typography.fontFamily.bold,
+        color: t.text.secondary,
+    },
+    devThemeChipTextActive: {
+        color: t.cta.onPrimary,
     },
 
     // ── Logout
@@ -575,7 +652,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 10,
-        backgroundColor: '#fff',
+        backgroundColor: t.surface,
         marginTop: 20,
         paddingVertical: 16,
         borderRadius: 16,
@@ -620,7 +697,7 @@ const styles = StyleSheet.create({
     deleteAccountText: {
         fontSize: 13,
         fontFamily: Typography.fontFamily.medium,
-        color: '#EF4444',
+        color: t.status.err,
     },
     loginCtaBtn: {
         flexDirection: 'row',
@@ -631,7 +708,7 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         marginTop: 20,
         marginBottom: 8,
-        shadowColor: BrandColors.primary,
+        shadowColor: t.brand.primary,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.25,
         shadowRadius: 8,
@@ -640,7 +717,7 @@ const styles = StyleSheet.create({
     loginCtaText: {
         fontSize: 14,
         fontFamily: Typography.fontFamily.bold,
-        color: '#FFFFFF',
+        color: t.cta.onPrimary,
         letterSpacing: 0.5,
     },
 });

@@ -1,6 +1,7 @@
-import { useGender } from '@/context/GenderContext';
 import { useWishlist } from '@/context/WishlistContext';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '@/components/common/Icon';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -18,7 +19,7 @@ import Animated, {
   withSpring,
   withTiming
 } from 'react-native-reanimated';
-import { GenderThemes, Typography } from '../../constants/theme';
+import { Typography } from '../../constants/theme';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { Product } from '../../utils/recentlyViewed';
 
@@ -45,8 +46,8 @@ const ProductCard = ({
 }: ProductCardProps) => {
   const router = useRouter();
   const { toggleWishlist, isInWishlist } = useWishlist();
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const productId = product._id || product.id || '';
 
@@ -191,12 +192,12 @@ const ProductCard = ({
           <Animated.View style={[styles.wishlistIconContainer, animatedIconStyle]}>
             {/* Outline heart (Unsaved state) */}
             <Animated.View style={[StyleSheet.absoluteFill, outlineStyle, { alignItems: 'center', justifyContent: 'center' }]}>
-              <Ionicons name="heart-outline" size={16} color="#8E8E93" />
+              <Icon name="heart" variant="outline" size={16} color={tokens.text.faint} />
             </Animated.View>
 
             {/* Solid heart (Saved state) */}
             <Animated.View style={[StyleSheet.absoluteFill, solidStyle, { alignItems: 'center', justifyContent: 'center' }]}>
-              <Ionicons name="heart" size={16} color="#8B0000" />
+              <Icon name="heart" variant="filled" size={16} color={tokens.accent.primary} />
             </Animated.View>
           </Animated.View>
         </TouchableOpacity>
@@ -205,12 +206,12 @@ const ProductCard = ({
         <View style={styles.tryBadge}>
           <View style={[styles.tryDot, {
             backgroundColor: isStoreInactive
-              ? "#EF4444"
+              ? tokens.status.err
               : isOutOfStock
-                ? "#94A3B8"
-                : (!isStoreOnline && fromStore ? "#94A3B8" : (isFast ? "#3FA65C" : "#C9A24B"))
+                ? tokens.text.faint
+                : (!isStoreOnline && fromStore ? tokens.text.faint : (isFast ? tokens.status.okBright : tokens.deco.gold))
           }]} />
-          <Text style={[styles.tryBadgeText, isStoreInactive && { color: '#DC2626' }]}>
+          <Text style={[styles.tryBadgeText, isStoreInactive && { color: tokens.status.err }]}>
             {isStoreInactive
               ? "STORE INACTIVE"
               : isOutOfStock
@@ -244,20 +245,20 @@ const ProductCard = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 14,
     marginRight: 10,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: t.surfaceAlt,
   },
   imageContainer: {
     width: '100%',
     height: 210,
     position: 'relative',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.bg,
   },
   image: {
     width: '100%',
@@ -271,7 +272,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -288,7 +289,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fontFamily.semiBold,
     fontWeight: '600',
     fontSize: 12,
-    color: '#121212',
+    color: t.text.matte,
     letterSpacing: -0.2,
     marginBottom: 4,
   },
@@ -301,24 +302,24 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
     fontSize: 13.5,
-    color: '#121212',
+    color: t.text.matte,
     letterSpacing: -0.2,
   },
   mrp: {
     fontFamily: Typography.fontFamily.regular,
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.muted,
     letterSpacing: -0.1,
     textDecorationLine: 'line-through',
   },
   discountBadge: {
-    backgroundColor: '#EBFDFF',
+    backgroundColor: t.accent.soft,
     paddingHorizontal: 5,
     paddingVertical: 1.5,
     borderRadius: 4,
   },
   discountText: {
-    color: '#0E7490',
+    color: t.accent.primary,
     fontSize: 9.5,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
@@ -331,24 +332,24 @@ const styles = StyleSheet.create({
   ratingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#B45309',
+    backgroundColor: t.status.warn,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
     gap: 3,
   },
   ratingText: {
-    color: '#FFFFFF',
+    color: t.text.inverse,
     fontSize: 10,
     fontFamily: Typography.fontFamily.bold,
   },
   reviewsText: {
     fontSize: 10,
-    color: '#64748B',
+    color: t.text.muted,
     fontFamily: Typography.fontFamily.medium,
   },
   tryContainer: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: t.status.okSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 100,
@@ -357,7 +358,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tryText: {
-    color: '#15803d',
+    color: t.status.ok,
     fontSize: 9,
     fontFamily: Typography.fontFamily.bold,
     textTransform: 'uppercase',
@@ -370,9 +371,9 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#22C55E',
+    backgroundColor: t.status.okBright,
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: t.surface,
     zIndex: 10,
   },
   tryBadge: {
@@ -398,7 +399,7 @@ const styles = StyleSheet.create({
   tryBadgeText: {
     fontSize: 7.5,
     fontFamily: Typography.fontFamily.bold,
-    color: '#1C1C1A',
+    color: t.text.matte,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
@@ -419,7 +420,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(185, 28, 28, 0.88)',
   },
   outOfStockPillText: {
-    color: '#FFFFFF',
+    color: t.text.inverse,
     fontSize: 9.5,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',

@@ -9,13 +9,14 @@ import {
   FlatList,
 } from 'react-native';
 import { fetchnewArrivalsProductsData } from '../../api/products';
-import { GenderThemes, Typography, BrandColors } from '../../constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useGender } from '../../context/GenderContext';
 import { Product } from '../../utils/recentlyViewed';
 import ProductCard from '../common/ProductCard';
 import Skeleton from '../common/Skeleton';
 
-const ProductSectionSkeleton = () => (
+const ProductSectionSkeleton = ({ styles }: { styles: ReturnType<typeof createStyles> }) => (
   <View style={styles.container}>
     <View style={styles.header}>
       <View>
@@ -39,7 +40,8 @@ const ProductSectionSkeleton = () => (
 const NewArrivalsSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const router = useRouter();
   const { selectedGender, selectedSubGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,7 +88,7 @@ const NewArrivalsSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   }, [products]);
 
   if (loading) {
-    return <ProductSectionSkeleton />;
+    return <ProductSectionSkeleton styles={styles} />;
   }
 
   if (displayProducts.length === 0) return null;
@@ -99,7 +101,7 @@ const NewArrivalsSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
           <Text style={styles.subtitle}>Fresh styles just for you</Text>
         </View>
         <TouchableOpacity>
-          <Text style={[styles.seeAll, { color: BrandColors.matteBlack }]}>See All</Text>
+          <Text style={[styles.seeAll, { color: tokens.text.primary }]}>See All</Text>
         </TouchableOpacity>
       </View>
 
@@ -120,36 +122,38 @@ const NewArrivalsSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    marginVertical: 15,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 20,
-    fontFamily: Typography.fontFamily.semiBold,
-    letterSpacing: -0.8,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: '#000000ff',
-    marginTop: 2,
-    fontFamily: Typography.fontFamily.serif,
-  },
-  seeAll: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.serif,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      marginVertical: 15,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      marginBottom: 16,
+    },
+    title: {
+      fontSize: 20,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+      letterSpacing: -0.8,
+    },
+    subtitle: {
+      fontSize: 12,
+      color: t.text.muted,
+      marginTop: 2,
+      fontFamily: Typography.fontFamily.serif,
+    },
+    seeAll: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.serif,
+    },
+    listContent: {
+      paddingHorizontal: 16,
+      paddingBottom: 10,
+    },
+  });
 
 export default NewArrivalsSection;

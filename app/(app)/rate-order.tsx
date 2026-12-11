@@ -1,7 +1,7 @@
 import { getReviewableItems, createReview } from "@/api/reviews";
-import { GenderThemes, Typography } from "@/constants/theme";
-import { useGender } from "@/context/GenderContext";
-import { Ionicons } from "@expo/vector-icons";
+import { ThemeTokens, Typography } from "@/constants/themes";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
+import Icon from "@/components/common/Icon";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -31,9 +31,10 @@ interface ReviewableItem {
 export default function RateOrderScreen() {
   const { orderId, initialRating } = useLocalSearchParams<{ orderId: string; initialRating?: string }>();
   const router = useRouter();
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const accentColor = tokens.cta.primary;
 
   const [items, setItems] = useState<ReviewableItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,7 +138,7 @@ export default function RateOrderScreen() {
   if (loading) {
     return (
       <View style={[styles.center, { paddingTop: insets.top }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
+        <ActivityIndicator size="large" color={accentColor} />
       </View>
     );
   }
@@ -147,7 +148,7 @@ export default function RateOrderScreen() {
       <View style={[styles.center, { paddingTop: insets.top }]}>
         <Text style={styles.doneText}>You have already rated this order!</Text>
         <TouchableOpacity
-          style={[styles.btn, { backgroundColor: theme.primary, marginTop: 20 }]}
+          style={[styles.btn, { backgroundColor: accentColor, marginTop: 20 }]}
           onPress={() => router.back()}
         >
           <Text style={styles.btnText}>Go Back</Text>
@@ -161,10 +162,11 @@ export default function RateOrderScreen() {
       <View style={styles.starsRow}>
         {[1, 2, 3, 4, 5].map((star) => (
           <TouchableOpacity key={star} onPress={() => setRating(star)}>
-            <Ionicons
-              name={star <= rating ? "star" : "star-outline"}
+            <Icon
+              name="star"
+              variant={star <= rating ? "filled" : "outline"}
               size={40}
-              color={star <= rating ? "#FFC107" : "#E0E0E0"}
+              color={star <= rating ? tokens.status.warn : tokens.borderStrong}
               style={styles.starIcon}
             />
           </TouchableOpacity>
@@ -175,12 +177,12 @@ export default function RateOrderScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: "#fff" }}
+      style={{ flex: 1, backgroundColor: tokens.surface }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="close" size={24} color="#000" />
+          <Icon name="close" size={24} color={tokens.text.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Rate Your Experience</Text>
         <Text style={styles.headerSubtitle}>
@@ -191,11 +193,11 @@ export default function RateOrderScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.itemHeader}>
           {currentItem.targetType === "product" ? (
-            <Ionicons name="shirt-outline" size={32} color={theme.primary} />
+            <Icon name="shirt" size={32} color={accentColor} />
           ) : currentItem.targetType === "merchant" ? (
-            <Ionicons name="storefront-outline" size={32} color={theme.primary} />
+            <Icon name="storefront-outline" size={32} color={accentColor} />
           ) : (
-            <Ionicons name="bicycle-outline" size={32} color={theme.primary} />
+            <Icon name="bike" size={32} color={accentColor} />
           )}
           <Text style={styles.itemType}>
             Rate the {currentItem.targetType.charAt(0).toUpperCase() + currentItem.targetType.slice(1)}
@@ -210,7 +212,7 @@ export default function RateOrderScreen() {
           <TextInput
             style={styles.input}
             placeholder="Sum up your experience"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={tokens.text.faint}
             value={title}
             onChangeText={setTitle}
           />
@@ -219,7 +221,7 @@ export default function RateOrderScreen() {
           <TextInput
             style={[styles.input, styles.textArea]}
             placeholder="Tell us more about it..."
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={tokens.text.faint}
             multiline
             numberOfLines={4}
             value={comment}
@@ -237,13 +239,13 @@ export default function RateOrderScreen() {
                     style={styles.removePhoto}
                     onPress={() => removeImage(index)}
                   >
-                    <Ionicons name="close-circle" size={24} color="#EF4444" />
+                    <Icon name="close-circle" size={24} color={tokens.status.err} />
                   </TouchableOpacity>
                 </View>
               ))}
               {images.length < 3 && (
                 <TouchableOpacity style={styles.addPhotoBtn} onPress={pickImage}>
-                  <Ionicons name="camera-outline" size={28} color="#6B7280" />
+                  <Icon name="camera" size={28} color={tokens.text.muted} />
                 </TouchableOpacity>
               )}
             </View>
@@ -253,12 +255,12 @@ export default function RateOrderScreen() {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
         <TouchableOpacity
-          style={[styles.submitBtn, { backgroundColor: theme.primary }]}
+          style={[styles.submitBtn, { backgroundColor: accentColor }]}
           onPress={handleSubmit}
           disabled={submitting}
         >
           {submitting ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={tokens.cta.onPrimary} />
           ) : (
             <Text style={styles.submitText}>
               {currentIndex < items.length - 1 ? "Submit & Next" : "Submit"}
@@ -270,60 +272,61 @@ export default function RateOrderScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#fff" },
-  doneText: { fontSize: 18, fontFamily: Typography.fontFamily.semiBold, color: "#1F2937" },
-  btn: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 },
-  btnText: { color: "#fff", fontFamily: Typography.fontFamily.semiBold },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
-  },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: 18, fontFamily: Typography.fontFamily.bold, color: "#111827" },
-  headerSubtitle: { fontSize: 14, fontFamily: Typography.fontFamily.medium, color: "#6B7280" },
-  scroll: { flexGrow: 1, padding: 20 },
-  itemHeader: { alignItems: "center", marginBottom: 30, marginTop: 10 },
-  itemType: { fontSize: 20, fontFamily: Typography.fontFamily.bold, color: "#111827", marginTop: 10 },
-  itemName: { fontSize: 15, fontFamily: Typography.fontFamily.medium, color: "#6B7280", marginTop: 4, textAlign: "center" },
-  formContainer: {},
-  starsRow: { flexDirection: "row", justifyContent: "center", marginBottom: 30, gap: 10 },
-  starIcon: { marginHorizontal: 4 },
-  label: { fontSize: 14, fontFamily: Typography.fontFamily.semiBold, color: "#374151", marginBottom: 8 },
-  input: {
-    backgroundColor: "#F9FAFB",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 12,
-    padding: 12,
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.regular,
-    color: "#111827",
-    marginBottom: 20,
-  },
-  textArea: { height: 100 },
-  photoSection: { marginBottom: 20 },
-  photoRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  photoContainer: { position: "relative" },
-  photo: { width: 80, height: 80, borderRadius: 12 },
-  removePhoto: { position: "absolute", top: -8, right: -8, backgroundColor: "#fff", borderRadius: 12 },
-  addPhotoBtn: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderStyle: "dashed",
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#F9FAFB",
-  },
-  footer: { paddingHorizontal: 20, paddingTop: 16, borderTopWidth: 1, borderTopColor: "#F3F4F6" },
-  submitBtn: { padding: 16, borderRadius: 12, alignItems: "center" },
-  submitText: { color: "#fff", fontSize: 16, fontFamily: Typography.fontFamily.bold },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: t.surface },
+    doneText: { fontSize: 18, fontFamily: Typography.fontFamily.semiBold, color: t.text.primary },
+    btn: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 },
+    btnText: { color: t.cta.onPrimary, fontFamily: Typography.fontFamily.semiBold },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingBottom: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+    },
+    backBtn: { padding: 4 },
+    headerTitle: { fontSize: 18, fontFamily: Typography.fontFamily.bold, color: t.text.primary },
+    headerSubtitle: { fontSize: 14, fontFamily: Typography.fontFamily.medium, color: t.text.muted },
+    scroll: { flexGrow: 1, padding: 20 },
+    itemHeader: { alignItems: "center", marginBottom: 30, marginTop: 10 },
+    itemType: { fontSize: 20, fontFamily: Typography.fontFamily.bold, color: t.text.primary, marginTop: 10 },
+    itemName: { fontSize: 15, fontFamily: Typography.fontFamily.medium, color: t.text.muted, marginTop: 4, textAlign: "center" },
+    formContainer: {},
+    starsRow: { flexDirection: "row", justifyContent: "center", marginBottom: 30, gap: 10 },
+    starIcon: { marginHorizontal: 4 },
+    label: { fontSize: 14, fontFamily: Typography.fontFamily.semiBold, color: t.text.secondary, marginBottom: 8 },
+    input: {
+      backgroundColor: t.surfaceAlt,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 12,
+      padding: 12,
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.primary,
+      marginBottom: 20,
+    },
+    textArea: { height: 100 },
+    photoSection: { marginBottom: 20 },
+    photoRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+    photoContainer: { position: "relative" },
+    photo: { width: 80, height: 80, borderRadius: 12 },
+    removePhoto: { position: "absolute", top: -8, right: -8, backgroundColor: t.surface, borderRadius: 12 },
+    addPhotoBtn: {
+      width: 80,
+      height: 80,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.borderStrong,
+      borderStyle: "dashed",
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: t.surfaceAlt,
+    },
+    footer: { paddingHorizontal: 20, paddingTop: 16, borderTopWidth: 1, borderTopColor: t.border },
+    submitBtn: { padding: 16, borderRadius: 12, alignItems: "center" },
+    submitText: { color: t.cta.onPrimary, fontSize: 16, fontFamily: Typography.fontFamily.bold },
+  });

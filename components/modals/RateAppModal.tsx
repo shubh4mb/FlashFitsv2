@@ -9,10 +9,11 @@ import {
   Dimensions,
   Platform,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { BrandColors, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -44,6 +45,8 @@ export const RateAppModal: React.FC<RateAppModalProps> = ({
   webUrl,
 }) => {
   const [selectedRating, setSelectedRating] = useState<number>(0);
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const isIos = Platform.OS === 'ios';
   const storeName = isIos ? 'App Store' : 'Google Play';
 
@@ -109,15 +112,16 @@ export const RateAppModal: React.FC<RateAppModalProps> = ({
             onPress={onClose}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="close" size={20} color="#71717A" />
+            <Icon name="close" size={20} color={tokens.text.muted} />
           </TouchableOpacity>
 
           {/* Top Emoji/Icon */}
           <View style={styles.iconCircle}>
-            <Ionicons
+            <Icon
               name="star"
+              variant="filled"
               size={32}
-              color="#F59E0B"
+              color={tokens.status.warn}
             />
           </View>
 
@@ -142,10 +146,11 @@ export const RateAppModal: React.FC<RateAppModalProps> = ({
                   onPress={() => handleStarPress(star)}
                   style={styles.starTouchable}
                 >
-                  <Ionicons
-                    name={isFilled ? 'star' : 'star-outline'}
+                  <Icon
+                    name="star"
+                    variant={isFilled ? 'filled' : 'outline'}
                     size={36}
-                    color={isFilled ? '#F59E0B' : '#D1D5DB'}
+                    color={isFilled ? tokens.status.warn : tokens.borderStrong}
                   />
                 </TouchableOpacity>
               );
@@ -162,7 +167,7 @@ export const RateAppModal: React.FC<RateAppModalProps> = ({
               <Text style={styles.primaryButtonText}>
                 {`Rate on ${storeName}`}
               </Text>
-              <Ionicons name="open-outline" size={16} color="#FFFFFF" style={{ marginLeft: 6 }} />
+              <Icon name="open-outline" size={16} color={tokens.cta.onPrimary} style={{ marginLeft: 6 }} />
             </TouchableOpacity>
 
             <View style={styles.secondaryRow}>
@@ -171,7 +176,7 @@ export const RateAppModal: React.FC<RateAppModalProps> = ({
                 style={styles.feedbackButton}
                 onPress={handleFeedbackPress}
               >
-                <Ionicons name="chatbubble-ellipses-outline" size={14} color="#64748B" style={{ marginRight: 4 }} />
+                <Icon name="chatbubble-ellipses-outline" size={14} color={tokens.text.muted} style={{ marginRight: 4 }} />
                 <Text style={styles.feedbackButtonText}>Need help? Contact Support</Text>
               </TouchableOpacity>
             </View>
@@ -190,125 +195,126 @@ export const RateAppModal: React.FC<RateAppModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  cardContainer: {
-    width: Math.min(SCREEN_WIDTH - 48, 370),
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingTop: 28,
-    paddingBottom: 22,
-    paddingHorizontal: 22,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.22,
-    shadowRadius: 18,
-    elevation: 10,
-    position: 'relative',
-  },
-  closeButton: {
-    position: 'absolute',
-    top: 16,
-    right: 16,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F4F4F5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  iconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#EBFDFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  titleText: {
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: 20,
-    color: '#121212',
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  subtitleText: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: 13.5,
-    color: '#52525B',
-    textAlign: 'center',
-    lineHeight: 19,
-    marginBottom: 20,
-    paddingHorizontal: 6,
-  },
-  starsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 24,
-    gap: 8,
-  },
-  starTouchable: {
-    padding: 4,
-  },
-  actionsContainer: {
-    width: '100%',
-    alignItems: 'center',
-  },
-  primaryButton: {
-    width: '100%',
-    height: 48,
-    backgroundColor: '#121212',
-    borderRadius: 14,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#121212',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  primaryButtonText: {
-    fontFamily: Typography.fontFamily.semiBold,
-    fontSize: 15,
-    color: '#FFFFFF',
-  },
-  secondaryRow: {
-    width: '100%',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  feedbackButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  feedbackButtonText: {
-    fontFamily: Typography.fontFamily.medium,
-    fontSize: 13,
-    color: '#64748B',
-  },
-  dismissButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    marginTop: 4,
-  },
-  dismissButtonText: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: 13,
-    color: '#94A3B8',
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: t.overlay,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 24,
+    },
+    cardContainer: {
+      width: Math.min(SCREEN_WIDTH - 48, 370),
+      backgroundColor: t.surface,
+      borderRadius: 24,
+      paddingTop: 28,
+      paddingBottom: 22,
+      paddingHorizontal: 22,
+      alignItems: 'center',
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.22,
+      shadowRadius: 18,
+      elevation: 10,
+      position: 'relative',
+    },
+    closeButton: {
+      position: 'absolute',
+      top: 16,
+      right: 16,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: t.surfaceAlt,
+      justifyContent: 'center',
+      alignItems: 'center',
+      zIndex: 10,
+    },
+    iconCircle: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: t.status.warnSoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 14,
+    },
+    titleText: {
+      fontFamily: Typography.fontFamily.bold,
+      fontSize: 20,
+      color: t.text.primary,
+      textAlign: 'center',
+      marginBottom: 6,
+    },
+    subtitleText: {
+      fontFamily: Typography.fontFamily.regular,
+      fontSize: 13.5,
+      color: t.text.secondary,
+      textAlign: 'center',
+      lineHeight: 19,
+      marginBottom: 20,
+      paddingHorizontal: 6,
+    },
+    starsRow: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 24,
+      gap: 8,
+    },
+    starTouchable: {
+      padding: 4,
+    },
+    actionsContainer: {
+      width: '100%',
+      alignItems: 'center',
+    },
+    primaryButton: {
+      width: '100%',
+      height: 48,
+      backgroundColor: t.cta.primary,
+      borderRadius: 14,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.18,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    primaryButtonText: {
+      fontFamily: Typography.fontFamily.semiBold,
+      fontSize: 15,
+      color: t.cta.onPrimary,
+    },
+    secondaryRow: {
+      width: '100%',
+      alignItems: 'center',
+      marginTop: 12,
+    },
+    feedbackButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+    },
+    feedbackButtonText: {
+      fontFamily: Typography.fontFamily.medium,
+      fontSize: 13,
+      color: t.text.muted,
+    },
+    dismissButton: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 8,
+      marginTop: 4,
+    },
+    dismissButtonText: {
+      fontFamily: Typography.fontFamily.regular,
+      fontSize: 13,
+      color: t.text.faint,
+    },
+  });

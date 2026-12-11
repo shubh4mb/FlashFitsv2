@@ -12,12 +12,14 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Typography, BrandColors } from '@/constants/theme';
+import Icon from '@/components/common/Icon';
+import { ThemeTokens, Typography } from '@/constants/themes';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useCampaign, ActiveCampaign } from '@/context/CampaignContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const HERO_WIDTH = SCREEN_WIDTH - 32;
@@ -52,6 +54,8 @@ const SUB_CURATION_COLORS = [
 ];
 
 function CountdownBadge({ endDate }: { endDate: string }) {
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [timeLeft, setTimeLeft] = useState('');
 
   useEffect(() => {
@@ -79,7 +83,7 @@ function CountdownBadge({ endDate }: { endDate: string }) {
 
   return (
     <View style={styles.countdownBadge}>
-      <Ionicons name="time-outline" size={10} color="#78350F" />
+      <Icon name="clock" size={10} color={tokens.status.warn} />
       <Text style={styles.countdownText}>{timeLeft}</Text>
     </View>
   );
@@ -87,6 +91,8 @@ function CountdownBadge({ endDate }: { endDate: string }) {
 
 export default function CampaignHeroSection() {
   const { activeCampaign, activeCampaigns = [], hasCampaign } = useCampaign();
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -133,12 +139,12 @@ export default function CampaignHeroSection() {
   if (!hasCampaign || campaigns.length === 0) return null;
 
   const currentCampaign = campaigns[activeIndex] || campaigns[0];
-  const theme = currentCampaign.theme || {
-    primaryColor: '#0F172A',
-    secondaryColor: '#EF4444',
-    bgGradientStart: '#0F172A',
-    bgGradientEnd: '#1E293B',
-    textColor: '#FFFFFF',
+  const campHeroColors = currentCampaign.theme || {
+    primaryColor: tokens.hero.a,
+    secondaryColor: tokens.accent.primary,
+    bgGradientStart: tokens.hero.a,
+    bgGradientEnd: tokens.hero.b,
+    textColor: tokens.hero.ink,
   };
   const subCurations = currentCampaign.subCurations || [];
 
@@ -192,7 +198,7 @@ export default function CampaignHeroSection() {
 
   const renderBannerCard = (camp: ActiveCampaign, idx: number) => {
     const bannerUrl = camp.heroBannerImage?.url || camp.bannerImage?.url || camp.heroBanner?.imageUrl || camp.banner?.imageUrl;
-    const campTheme = camp.theme || theme;
+    const campTheme = camp.theme || campHeroColors;
 
     return (
       <TouchableOpacity
@@ -202,7 +208,7 @@ export default function CampaignHeroSection() {
         style={[styles.heroCard, campaigns.length > 1 && { width: HERO_WIDTH }]}
       >
         <LinearGradient
-          colors={[campTheme.bgGradientStart || '#0F172A', campTheme.bgGradientEnd || '#1E293B']}
+          colors={[campTheme.bgGradientStart || tokens.hero.a, campTheme.bgGradientEnd || tokens.hero.b]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroGradient}
@@ -291,7 +297,7 @@ export default function CampaignHeroSection() {
                   styles.indicatorDot,
                   idx === activeIndex && [
                     styles.indicatorActive,
-                    { backgroundColor: theme.primaryColor || BrandColors.matteBlack },
+                    { backgroundColor: campHeroColors.primaryColor || tokens.cta.primary },
                   ],
                 ]}
               />
@@ -345,7 +351,7 @@ export default function CampaignHeroSection() {
         style={styles.seeAllRow}
         activeOpacity={0.7}
       >
-        <Text style={[styles.seeAllText, { color: BrandColors.matteBlack }]}>
+        <Text style={[styles.seeAllText, { color: tokens.cta.primary }]}>
           Explore All {currentCampaign.name} →
         </Text>
       </TouchableOpacity>
@@ -358,24 +364,24 @@ export default function CampaignHeroSection() {
           style={styles.couponStrip}
         >
           <LinearGradient
-            colors={[theme.bgGradientStart, '#FFFFFF']}
+            colors={[campHeroColors.bgGradientStart, tokens.surface]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.couponGradient}
           >
             <View style={styles.couponLeft}>
-              <View style={[styles.couponIcon, { backgroundColor: theme.bgGradientEnd }]}>
-                <MaterialCommunityIcons name="ticket-percent" size={16} color={theme.primaryColor} />
+              <View style={[styles.couponIcon, { backgroundColor: campHeroColors.bgGradientEnd }]}>
+                <MaterialCommunityIcons name="ticket-percent" size={16} color={campHeroColors.primaryColor} />
               </View>
               <View>
                 <Text style={styles.couponLabel}>Special Coupon Code</Text>
-                <Text style={[styles.couponCode, { color: theme.primaryColor }]}>
+                <Text style={[styles.couponCode, { color: campHeroColors.primaryColor }]}>
                   {currentCampaign.attachedCouponCode}
                 </Text>
               </View>
             </View>
-            <View style={[styles.tapToCopy, copiedCoupon && { backgroundColor: '#D1FAE5' }]}>
-              <Text style={[styles.tapToCopyText, copiedCoupon && { color: '#059669' }]}>
+            <View style={[styles.tapToCopy, copiedCoupon && { backgroundColor: tokens.status.okSoft }]}>
+              <Text style={[styles.tapToCopyText, copiedCoupon && { color: tokens.status.ok }]}>
                 {copiedCoupon ? 'COPIED ✓' : 'TAP TO COPY'}
               </Text>
             </View>
@@ -386,7 +392,7 @@ export default function CampaignHeroSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     marginHorizontal: 16,
     marginBottom: 16,
@@ -397,7 +403,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...Platform.select({
       ios: {
-        shadowColor: '#000',
+        shadowColor: t.text.matte,
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.12,
         shadowRadius: 16,
@@ -421,7 +427,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   heroBadge: {
-    color: '#FFFFFF',
+    color: t.hero.ink,
     fontSize: 10,
     fontFamily: Typography.fontFamily.extraBold,
     paddingHorizontal: 10,
@@ -450,7 +456,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: t.status.warnSoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -458,7 +464,7 @@ const styles = StyleSheet.create({
   countdownText: {
     fontSize: 9,
     fontFamily: Typography.fontFamily.extraBold,
-    color: '#78350F',
+    color: t.status.warn,
     letterSpacing: 0.3,
   },
   overlayBadge: {
@@ -470,7 +476,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   overlayBadgeText: {
-    color: '#FFFFFF',
+    color: t.hero.ink,
     fontSize: 10,
     fontFamily: Typography.fontFamily.extraBold,
     letterSpacing: 0.5,
@@ -488,7 +494,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: t.borderStrong,
   },
   indicatorActive: {
     width: 20,
@@ -544,7 +550,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: t.border,
     marginTop: 2,
   },
   couponGradient: {
@@ -569,7 +575,7 @@ const styles = StyleSheet.create({
   couponLabel: {
     fontSize: 9,
     fontFamily: Typography.fontFamily.bold,
-    color: '#64748B',
+    color: t.text.muted,
     letterSpacing: 0.3,
     textTransform: 'uppercase',
   },
@@ -582,12 +588,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: t.status.warnSoft,
   },
   tapToCopyText: {
     fontSize: 9,
     fontFamily: Typography.fontFamily.extraBold,
-    color: '#B45309',
+    color: t.status.warn,
     letterSpacing: 0.5,
   },
 });

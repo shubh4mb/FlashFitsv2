@@ -7,13 +7,14 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { fetchProductsByMerchant, fetchWarehouseProducts } from '@/api/products';
 import ProductCard from '@/components/common/ProductCard';
 import Skeleton from '@/components/common/Skeleton';
-import { Typography, BrandColors } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 import { useAddress } from '@/context/AddressContext';
 import { useGender } from '@/context/GenderContext';
 
@@ -41,6 +42,8 @@ export default function MerchantMoreProducts({
   containerStyle,
 }: MerchantMoreProductsProps) {
   const router = useRouter();
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { selectedAddress, userLocation } = useAddress();
   const { selectedGender } = useGender();
 
@@ -202,7 +205,7 @@ export default function MerchantMoreProducts({
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.iconCircle}>
-            <Ionicons name="storefront-outline" size={16} color={BrandColors.matteBlack} />
+            <Icon name="storefront-outline" size={16} color={tokens.text.primary} />
           </View>
           <View style={{ flex: 1, paddingRight: 6 }}>
             <Text style={styles.title} numberOfLines={1}>
@@ -223,7 +226,7 @@ export default function MerchantMoreProducts({
           accessibilityLabel={`See all products from ${effectiveShopName}`}
         >
           <Text style={styles.seeAllText}>See All</Text>
-          <Ionicons name="chevron-forward" size={13} color="#0F172A" />
+          <Icon name="fwd" size={13} color={tokens.text.primary} />
         </TouchableOpacity>
       </View>
 
@@ -263,7 +266,7 @@ export default function MerchantMoreProducts({
           accessibilityLabel={`See more products from ${effectiveShopName}`}
         >
           <View style={styles.viewMoreIconCircle}>
-            <Ionicons name="arrow-forward" size={18} color="#0F172A" />
+            <Icon name="arrow" size={18} color={tokens.text.primary} />
           </View>
           <Text style={styles.viewMoreEndTitle}>See More</Text>
           <Text style={styles.viewMoreEndSubtitle} numberOfLines={2}>
@@ -281,161 +284,162 @@ export default function MerchantMoreProducts({
         accessibilityLabel={`Visit ${effectiveShopName} store`}
       >
         <View style={styles.bottomNavLeft}>
-          <Ionicons name="bag-handle-outline" size={15} color="#475569" />
+          <Icon name="bag-handle-outline" size={15} color={tokens.text.secondary} />
           <Text style={styles.bottomNavText} numberOfLines={1}>
             See more products from {effectiveShopName}
           </Text>
         </View>
         <View style={styles.bottomNavArrow}>
           <Text style={styles.bottomNavCtaText}>Visit Store</Text>
-          <Ionicons name="arrow-forward" size={13} color="#0F172A" />
+          <Icon name="arrow" size={13} color={tokens.text.primary} />
         </View>
       </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingTop: 14,
-    paddingBottom: 12,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#000',
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    marginBottom: 12,
-  },
-  headerLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  iconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 14.5,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#0F172A',
-  },
-  subtitle: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-    marginTop: 1,
-  },
-  seeAllButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  seeAllText: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  productListContent: {
-    paddingHorizontal: 14,
-    paddingRight: 4,
-    alignItems: 'flex-start',
-  },
-  skeletonCardWrapper: {
-    width: 140,
-    marginRight: 10,
-  },
-  viewMoreEndCard: {
-    width: 125,
-    height: 265,
-    borderRadius: 14,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    borderStyle: 'dashed',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 12,
-    marginRight: 14,
-  },
-  viewMoreIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  viewMoreEndTitle: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#0F172A',
-    textAlign: 'center',
-  },
-  viewMoreEndSubtitle: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  bottomNavStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
-    marginHorizontal: 14,
-    marginTop: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  bottomNavLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingRight: 8,
-  },
-  bottomNavText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#334155',
-  },
-  bottomNavArrow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  bottomNavCtaText: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#0F172A',
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      backgroundColor: t.surface,
+      borderRadius: 16,
+      paddingTop: 14,
+      paddingBottom: 12,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor: t.border,
+      shadowColor: t.shadow,
+      shadowOpacity: 0.03,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 14,
+      marginBottom: 12,
+    },
+    headerLeft: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    iconCircle: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: {
+      fontSize: 14.5,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.text.primary,
+    },
+    subtitle: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.muted,
+      marginTop: 1,
+    },
+    seeAllButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: t.surfaceAlt,
+      borderWidth: 1,
+      borderColor: t.border,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 20,
+    },
+    seeAllText: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    productListContent: {
+      paddingHorizontal: 14,
+      paddingRight: 4,
+      alignItems: 'flex-start',
+    },
+    skeletonCardWrapper: {
+      width: 140,
+      marginRight: 10,
+    },
+    viewMoreEndCard: {
+      width: 125,
+      height: 265,
+      borderRadius: 14,
+      backgroundColor: t.surfaceAlt,
+      borderWidth: 1.5,
+      borderColor: t.border,
+      borderStyle: 'dashed',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 12,
+      marginRight: 14,
+    },
+    viewMoreIconCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 8,
+    },
+    viewMoreEndTitle: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.text.primary,
+      textAlign: 'center',
+    },
+    viewMoreEndSubtitle: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.muted,
+      textAlign: 'center',
+      marginTop: 2,
+    },
+    bottomNavStrip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: t.surfaceAlt,
+      marginHorizontal: 14,
+      marginTop: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    bottomNavLeft: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingRight: 8,
+    },
+    bottomNavText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.secondary,
+    },
+    bottomNavArrow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    bottomNavCtaText: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.text.primary,
+    },
+  });
