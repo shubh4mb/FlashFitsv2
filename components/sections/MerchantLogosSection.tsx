@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Dimensions,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +16,11 @@ import {
 } from 'react-native';
 import Skeleton from '../common/Skeleton';
 import CompactStoreCard from '@/components/common/CompactStoreCard';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const GRID_HORIZONTAL_PADDING = 20;
+const GRID_GAP = 10;
+const GRID_CARD_WIDTH = (SCREEN_WIDTH - GRID_HORIZONTAL_PADDING * 2 - GRID_GAP * 2) / 3;
 
 const MerchantLogosSkeleton = () => {
   const styles = useThemedStyles(createStyles);
@@ -143,15 +149,10 @@ export default function MerchantLogosSection({
         </TouchableOpacity>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        decelerationRate="normal"
-      >
-        {filteredMerchants.map((merchant) => {
+      <View style={styles.gridContent}>
+        {filteredMerchants.slice(0, 6).map((merchant) => {
           const distanceStr = getDistanceStr(merchant);
-          
+
           return (
             <View key={merchant._id}>
               <CompactStoreCard
@@ -171,11 +172,12 @@ export default function MerchantLogosSection({
                 }}
                 subInfoText={distanceStr}
                 subInfoIcon="location-outline"
+                containerStyle={{ width: GRID_CARD_WIDTH, marginRight: 0 }}
               />
             </View>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -206,6 +208,13 @@ const createStyles = (t: ThemeTokens) => StyleSheet.create({
   scrollContent: {
     paddingLeft: 20,
     paddingRight: 4,
+    paddingBottom: 8,
+  },
+  gridContent: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: GRID_HORIZONTAL_PADDING,
+    gap: GRID_GAP,
     paddingBottom: 8,
   },
   compactCard: {

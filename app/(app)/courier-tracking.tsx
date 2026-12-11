@@ -680,8 +680,23 @@ export default function CourierTrackingScreen() {
           )}
           <View style={[styles.billDivider, { backgroundColor: 'rgba(255,255,255,0.12)' }]} />
           <View style={styles.billRow}>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: tokens.hero.ink }}>Total Paid</Text>
-            <Text style={{ fontSize: 20, fontWeight: '900', color: tokens.status.okBright }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: tokens.hero.ink }}>
+                {order?.paymentStatus === 'paid'
+                  ? 'Total Paid'
+                  : order?.paymentStatus === 'refunded'
+                    ? 'Total Paid (Refunded)'
+                    : order?.paymentStatus === 'pending' && order?.paymentMethod !== 'cod'
+                      ? 'Amount Payable'
+                      : 'Order Total'}
+              </Text>
+              {order?.paymentStatus === 'pending' && order?.paymentMethod !== 'cod' && !isCancelled && (
+                <View style={{ backgroundColor: tokens.status.warnSoft, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: tokens.status.warn }}>PENDING</Text>
+                </View>
+              )}
+            </View>
+            <Text style={{ fontSize: 20, fontWeight: '900', color: order?.paymentStatus === 'paid' ? tokens.status.okBright : tokens.hero.ink }}>
               ₹{order?.totalPayable || ((order?.totalAmount || 0) + (order?.deliveryCharge || 40))}
             </Text>
           </View>

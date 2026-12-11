@@ -17,6 +17,11 @@ export interface CompactStoreCardMerchant {
   };
   isOnline?: boolean;
   isWarehouse?: boolean;
+  openingInfo?: {
+    timeLabel?: string;
+    isDefault?: boolean;
+    displayText?: string;
+  } | null;
   rating?: number;
   stats?: {
     totalProducts?: number;
@@ -44,15 +49,17 @@ function CompactStoreCard({
   const hasSubInfo = !!subInfoText;
   const hasProducts = !!merchant.stats?.totalProducts;
   const isWh = merchant.isWarehouse || merchant._id === 'ff-warehouse-hub';
+  const isOffline = !isWh && merchant.isOnline === false;
+  const offlineOpeningText = merchant.openingInfo?.displayText || 'Opens 10:00 AM (mostly)';
 
   return (
     <TouchableOpacity
-      style={[styles.compactCard, containerStyle]}
+      style={[styles.compactCard, isOffline && styles.compactCardOffline, containerStyle]}
       activeOpacity={0.85}
       onPress={onPress}
     >
       {/* Banner / Cover */}
-      <View style={styles.compactBannerContainer}>
+      <View style={[styles.compactBannerContainer, isOffline && { opacity: 0.55 }]}>
         {merchant.backgroundImage?.url ? (
           <Image
             source={{ uri: optimizeCloudinaryUrl(merchant.backgroundImage.url, 'CARD') }}
@@ -82,7 +89,7 @@ function CompactStoreCard({
         )}
       </View>
       
-      <View style={styles.compactInfo}>
+      <View style={[styles.compactInfo, isOffline && { opacity: 0.72 }]}>
         {/* Overlapping Logo */}
         <View style={[styles.compactLogoContainer, isWh && { backgroundColor: tokens.hero.a, borderColor: tokens.brand.secondary }]}>
           {merchant.logo?.url ? (
@@ -105,6 +112,12 @@ function CompactStoreCard({
             <Text style={styles.compactRatingText}>{ratingVal}</Text>
           </View>
         </View>
+
+        {isOffline && (
+          <Text style={styles.offlineOpeningText} numberOfLines={1}>
+            {offlineOpeningText}
+          </Text>
+        )}
         
         <View style={styles.compactDistanceRow}>
           {hasSubInfo && (
@@ -148,6 +161,16 @@ const createStyles = (t: ThemeTokens) => StyleSheet.create({
     shadowRadius: 6,
     elevation: 2,
     marginBottom: 4,
+  },
+  compactCardOffline: {
+    backgroundColor: t.surfaceAlt,
+    borderColor: t.border,
+  },
+  offlineOpeningText: {
+    fontSize: 9.5,
+    fontFamily: Typography.fontFamily.semiBold,
+    color: t.text.muted,
+    marginBottom: 2,
   },
   compactBannerContainer: {
     width: '100%',
