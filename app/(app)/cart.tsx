@@ -1254,7 +1254,7 @@ export default function CartScreen() {
                             <>
                               {/* Delivery Partner Fee */}
                               <View style={styles.billRow}>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <View style={styles.billLabelGroup}>
                                   <Text style={styles.billLabel}>Delivery Partner Fee</Text>
                                   {isFreeDelivery && (
                                     <View style={styles.freeBadge}>
@@ -1262,7 +1262,7 @@ export default function CartScreen() {
                                     </View>
                                   )}
                                 </View>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <View style={styles.billValueGroup}>
                                   {isFreeDelivery && rawDeliveryCharge > 0 && (
                                     <Text style={styles.strikethroughPrice}>₹{rawDeliveryCharge}</Text>
                                   )}
@@ -1274,7 +1274,7 @@ export default function CartScreen() {
 
                               {/* Return Handling Fee */}
                               <View style={styles.billRow}>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <View style={styles.billLabelGroup}>
                                   <Text style={styles.billLabel}>Doorstep Return Handling</Text>
                                   {isFreeReturn && (
                                     <View style={styles.freeBadge}>
@@ -1282,7 +1282,7 @@ export default function CartScreen() {
                                     </View>
                                   )}
                                 </View>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <View style={styles.billValueGroup}>
                                   {isFreeReturn && rawReturnFee > 0 && (
                                     <Text style={styles.strikethroughPrice}>₹{rawReturnFee}</Text>
                                   )}
@@ -1292,14 +1292,14 @@ export default function CartScreen() {
                                 </View>
                               </View>
                               {isFreeReturn ? (
-                                <Text style={[styles.billSubText, { color: '#047857', fontWeight: '600' }]}>* 100% free returns with coupon</Text>
+                                <Text style={[styles.billSubText, { color: '#047857', fontWeight: '600' }]}>* 100% free returns with offer</Text>
                               ) : (
                                 <Text style={styles.billSubText}>* 100% waived if all items are kept</Text>
                               )}
 
                               {/* Rider Waiting Time Fee */}
                               <View style={styles.billRow}>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <View style={styles.billLabelGroup}>
                                   <Text style={styles.billLabel}>Rider Trial Waiting Time</Text>
                                   {isFreeWaiting && (
                                     <View style={[styles.freeBadge, { backgroundColor: '#EDE9FE' }]}>
@@ -1307,7 +1307,7 @@ export default function CartScreen() {
                                     </View>
                                   )}
                                 </View>
-                                <Text style={[styles.billValue, isFreeWaiting && { color: '#047857', fontWeight: '700' }]}>
+                                <Text style={[styles.billValue, styles.billValueShrink, isFreeWaiting && { color: '#047857', fontWeight: '700' }]}>
                                   {isFreeWaiting ? 'FREE (Est. 20 mins)' : '10 mins free'}
                                 </Text>
                               </View>
@@ -2109,7 +2109,10 @@ const styles = StyleSheet.create({
   billTitle: { fontSize: 15, fontFamily: Typography.fontFamily.extraBold, color: '#0F172A' },
   tbTagBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EEF2FF', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, borderWidth: 1, borderColor: '#C7D2FE' },
   tbTagBadgeText: { fontSize: 9, fontFamily: Typography.fontFamily.extraBold, color: '#4F46E5', letterSpacing: 0.5 },
-  billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 },
+  billLabelGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  billValueGroup: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  billValueShrink: { flexShrink: 0 },
   billLabel: { fontSize: 13, fontFamily: Typography.fontFamily.medium, color: '#475569' },
   billValue: { fontSize: 13, fontFamily: Typography.fontFamily.bold, color: '#0F172A' },
   billMrpValue: { fontSize: 13, fontFamily: Typography.fontFamily.medium, color: '#64748B', textDecorationLine: 'line-through' },

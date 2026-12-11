@@ -80,14 +80,37 @@ export default function CouponOffersModal({
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [selectedOfferForDetail, setSelectedOfferForDetail] = useState<OfferItem | null>(null);
 
+  const isManualCoupon = (item: OfferItem) =>
+    Boolean(item.requiresCoupon === true || (item.couponCode && !item.autoApply && item.type !== 'FREE_DELIVERY' && !item.freeDelivery));
+
+  // Hide redundant unapplied pure auto/first-time free-delivery offers when another auto free-delivery offer is active
+  const visibleOffers = useMemo(() => {
+    const activeAutoFreeDelIds = new Set(
+      appliedOffers
+        .filter((o: any) => !isManualCoupon(o) && (o.freeDelivery || o.type === 'FREE_DELIVERY'))
+        .map((o: any) => String(o.offerId || o._id || ''))
+        .filter(Boolean)
+    );
+    if (activeAutoFreeDelIds.size === 0) return offers;
+    return offers.filter((item) => {
+      const isPureAutoFreeDel =
+        !isManualCoupon(item) &&
+        Boolean(item.freeDelivery || item.type === 'FREE_DELIVERY') &&
+        Number(item.discountValue || 0) === 0;
+      if (isPureAutoFreeDel && !activeAutoFreeDelIds.has(String(item._id))) {
+        return false;
+      }
+      return true;
+    });
+  }, [offers, appliedOffers]);
+
   // Separate coupons vs store offers
   const { couponList, offerList } = useMemo(() => {
     const coupons: OfferItem[] = [];
     const deals: OfferItem[] = [];
 
-    offers.forEach((item) => {
-      // If requires coupon code or has a couponCode
-      if (item.requiresCoupon || item.couponCode) {
+    visibleOffers.forEach((item) => {
+      if (isManualCoupon(item)) {
         coupons.push(item);
       } else {
         deals.push(item);
@@ -95,7 +118,7 @@ export default function CouponOffersModal({
     });
 
     return { couponList: coupons, offerList: deals };
-  }, [offers]);
+  }, [visibleOffers]);
 
   const filteredList = useMemo(() => {
     if (selectedTab === 'coupons') return couponList;
@@ -196,21 +219,9 @@ export default function CouponOffersModal({
     if (appliedCouponCode && item.couponCode && item.couponCode.toUpperCase() === appliedCouponCode.toUpperCase()) {
       return true;
     }
-    if (
-      appliedOffers.some(
-        (o: any) => (o._id?.toString() || o.offerId?.toString()) === item._id.toString()
-      )
-    ) {
-      return true;
-    }
-    if (
-      (item.freeDelivery || item.type === 'FREE_DELIVERY') &&
-      !item.requiresCoupon &&
-      hasActiveAutoFreeDelivery
-    ) {
-      return true;
-    }
-    return false;
+    return appliedOffers.some(
+      (o: any) => (o._id?.toString() || o.offerId?.toString()) === item._id.toString()
+    );
   };
 
   return (
@@ -308,7 +319,7 @@ export default function CouponOffersModal({
               onPress={() => setSelectedTab('all')}
             >
               <Text style={[styles.tabText, selectedTab === 'all' && [styles.activeTabText, { color: themeColor }]]}>
-                All ({offers.length})
+                All ({visibleOffers.length})
               </Text>
             </TouchableOpacity>
 
@@ -316,8 +327,9 @@ export default function CouponOffersModal({
               style={[styles.tabBtn, selectedTab === 'coupons' && [styles.activeTabBtn, { borderColor: themeColor, backgroundColor: themeColor + '10' }]]}
               onPress={() => setSelectedTab('coupons')}
             >
+              <Ionicons name="ticket-outline" size={13} color={selectedTab === 'coupons' ? themeColor : '#64748B'} />
               <Text style={[styles.tabText, selectedTab === 'coupons' && [styles.activeTabText, { color: themeColor }]]}>
-                🎟️ Coupons ({couponList.length})
+                Coupons ({couponList.length})
               </Text>
             </TouchableOpacity>
 
@@ -325,8 +337,9 @@ export default function CouponOffersModal({
               style={[styles.tabBtn, selectedTab === 'offers' && [styles.activeTabBtn, { borderColor: themeColor, backgroundColor: themeColor + '10' }]]}
               onPress={() => setSelectedTab('offers')}
             >
+              <Ionicons name="pricetag-outline" size={13} color={selectedTab === 'offers' ? themeColor : '#64748B'} />
               <Text style={[styles.tabText, selectedTab === 'offers' && [styles.activeTabText, { color: themeColor }]]}>
-                🏷️ Store Offers ({offerList.length})
+                Offers ({offerList.length})
               </Text>
             </TouchableOpacity>
           </View>
@@ -358,7 +371,8 @@ export default function CouponOffersModal({
                 const isApplied = isItemApplied(item);
                 const isIneligible = !isApplied && item.eligible === false;
                 const isThisLoading = loadingOfferId === item._id;
-                const isCoupon = !!(item.requiresCoupon || item.couponCode);
+                const isCoupon = isManualCoupon(item);
+                const isFreeDel = Boolean(item.freeDelivery || item.type === 'FREE_DELIVERY');
 
                 const minCartValue = item.conditions?.minCartValue || 0;
                 const minOrderValue = item.conditions?.minOrderValue || 0;
@@ -376,76 +390,55 @@ export default function CouponOffersModal({
                         showTryAndBuyWarning && styles.cardNoBottomRadius,
                       ]}
                     >
-                      {/* Left Badge Indicator */}
+                      {/* Top Badge Row + Savings Pill */}
                       <View style={styles.cardHeaderRow}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <View style={styles.cardBadgeGroup}>
                           <View
                             style={[
                               styles.categoryBadge,
-                              (item.freeDelivery || item.type === 'FREE_DELIVERY')
+                              isFreeDel
                                 ? { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }
                                 : isCoupon
                                 ? { backgroundColor: '#EDE9FE', borderColor: '#DDD6FE' }
                                 : { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' },
                             ]}
                           >
+                            <Ionicons
+                              name={isFreeDel ? 'bicycle-outline' : isCoupon ? 'ticket-outline' : 'pricetag-outline'}
+                              size={11}
+                              color={isFreeDel ? '#047857' : isCoupon ? '#6D28D9' : '#B45309'}
+                            />
                             <Text
                               style={[
                                 styles.categoryBadgeText,
-                                (item.freeDelivery || item.type === 'FREE_DELIVERY')
-                                  ? { color: '#059669' }
+                                isFreeDel
+                                  ? { color: '#047857' }
                                   : isCoupon ? { color: '#6D28D9' } : { color: '#B45309' },
                               ]}
                             >
-                              {(item.freeDelivery || item.type === 'FREE_DELIVERY')
-                                ? '🚚 FREE DELIVERY & RETURNS'
-                                : isCoupon ? '🎟️ COUPON CODE' : '🏷️ STORE OFFER'}
+                              {isFreeDel ? 'FREE DELIVERY' : isCoupon ? 'COUPON CODE' : 'STORE OFFER'}
                             </Text>
                           </View>
 
                           {(item.merchantName || item.storeName) ? (
-                            <View
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 3,
-                                backgroundColor: '#FEF3C7',
-                                borderColor: '#FDE68A',
-                                borderWidth: 1,
-                                paddingHorizontal: 6,
-                                paddingVertical: 2,
-                                borderRadius: 4,
-                              }}
-                            >
+                            <View style={styles.sourceChipMerchant}>
                               <Ionicons name="storefront" size={10} color="#B45309" />
-                              <Text style={{ fontSize: 10, fontFamily: Typography.fontFamily.bold, color: '#B45309' }}>
+                              <Text style={styles.sourceChipMerchantText} numberOfLines={1}>
                                 {item.merchantName || item.storeName}
                               </Text>
                             </View>
                           ) : item.scope === 'admin' ? (
-                            <View
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 3,
-                                backgroundColor: '#EFF6FF',
-                                borderColor: '#BFDBFE',
-                                borderWidth: 1,
-                                paddingHorizontal: 6,
-                                paddingVertical: 2,
-                                borderRadius: 4,
-                              }}
-                            >
+                            <View style={styles.sourceChipPlatform}>
                               <Ionicons name="shield-checkmark" size={10} color="#1D4ED8" />
-                              <Text style={{ fontSize: 10, fontFamily: Typography.fontFamily.bold, color: '#1D4ED8' }}>
-                                FlashFits Platform
+                              <Text style={styles.sourceChipPlatformText}>
+                                FlashFits
                               </Text>
                             </View>
                           ) : null}
 
                           {isApplied && (
                             <View style={styles.appliedPill}>
-                              <Ionicons name="checkmark-circle" size={12} color="#10B981" />
+                              <Ionicons name="checkmark-circle" size={11} color="#047857" />
                               <Text style={styles.appliedPillText}>
                                 {isCoupon ? 'APPLIED' : 'AUTO-APPLIED'}
                               </Text>
@@ -453,11 +446,19 @@ export default function CouponOffersModal({
                           )}
                         </View>
 
-                        {/* Save amount pill */}
+                        {/* Save amount pill (never squeezed by left badges) */}
                         {!!item.discountAmount ? (
-                          <Text style={styles.savingsTag}>Save ₹{item.discountAmount}</Text>
-                        ) : (item.freeDelivery || item.type === 'FREE_DELIVERY') ? (
-                          <Text style={[styles.savingsTag, { backgroundColor: '#ECFDF5', color: '#059669' }]}>WAIVES ALL FEES</Text>
+                          <View style={styles.savingsPill}>
+                            <Text style={styles.savingsTag} numberOfLines={1}>
+                              Save ₹{item.discountAmount}
+                            </Text>
+                          </View>
+                        ) : isFreeDel ? (
+                          <View style={styles.savingsPill}>
+                            <Text style={styles.savingsTag} numberOfLines={1}>
+                              Free Fees
+                            </Text>
+                          </View>
                         ) : null}
                       </View>
 
@@ -702,6 +703,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   tabBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 20,
@@ -752,38 +756,92 @@ const styles = StyleSheet.create({
   cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: 8,
     marginBottom: 10,
   },
+  cardBadgeGroup: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
   categoryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     borderWidth: 1,
     borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
   },
   categoryBadgeText: {
     fontSize: 10,
     fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
+  },
+  sourceChipMerchant: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    maxWidth: 150,
+  },
+  sourceChipMerchantText: {
+    fontSize: 10,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#B45309',
+  },
+  sourceChipPlatform: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  sourceChipPlatformText: {
+    fontSize: 10,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#1D4ED8',
   },
   appliedPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     backgroundColor: '#DCFCE7',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
     borderRadius: 6,
   },
   appliedPillText: {
     fontSize: 10,
     fontFamily: Typography.fontFamily.bold,
-    color: '#16A34A',
+    color: '#047857',
+  },
+  savingsPill: {
+    flexShrink: 0,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
   savingsTag: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: Typography.fontFamily.bold,
-    color: '#10B981',
+    color: '#047857',
   },
   cardMain: {
     flexDirection: 'row',
@@ -793,6 +851,7 @@ const styles = StyleSheet.create({
   },
   cardLeft: {
     flex: 1,
+    minWidth: 0,
   },
   dashedCodeBox: {
     alignSelf: 'flex-start',

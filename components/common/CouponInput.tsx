@@ -84,6 +84,12 @@ export default function CouponInput({
   // 3. Combine with backend availableOffers
   const backendAvailableOffers = appliedOffersData?.availableOffers || [];
 
+  // Applied list
+  const appliedList = appliedOffersData?.appliedOffers || [];
+
+  const isManualCouponOffer = (o: any) =>
+    Boolean(o?.requiresCoupon === true || (o?.couponCode && !o?.autoApply && o?.type !== 'FREE_DELIVERY' && !o?.freeDelivery));
+
   const combinedOffers: OfferItem[] = useMemo(() => {
     const allMap = new Map<string, OfferItem>();
 
@@ -95,19 +101,32 @@ export default function CouponInput({
       allMap.set(o._id.toString(), o);
     });
 
-    return Array.from(allMap.values()).filter(
-      (o) =>
-        o.reason !== 'You have already used this offer' &&
-        o.reason !== 'This offer is for first-time users only' &&
-        o.reason !== 'Offer usage limit reached'
+    const activeAutoFreeDeliveryIds = new Set(
+      appliedList
+        .filter((o: any) => !isManualCouponOffer(o) && (o.freeDelivery || o.type === 'FREE_DELIVERY'))
+        .map((o: any) => String(o.offerId || o._id || ''))
+        .filter(Boolean)
     );
-  }, [applicableGlobalOffers, backendAvailableOffers]);
 
-  // Applied list
-  const appliedList = appliedOffersData?.appliedOffers || [];
-
-  const isManualCouponOffer = (o: any) =>
-    Boolean(o?.requiresCoupon === true || (o?.couponCode && !o?.autoApply && o?.type !== 'FREE_DELIVERY' && !o?.freeDelivery));
+    return Array.from(allMap.values()).filter((o) => {
+      if (
+        o.reason === 'You have already used this offer' ||
+        o.reason === 'This offer is for first-time users only' ||
+        o.reason === 'Offer usage limit reached'
+      ) {
+        return false;
+      }
+      // Hide redundant unapplied auto/first-time free-delivery offers when one is already active
+      const isPureAutoFreeDel =
+        !isManualCouponOffer(o) &&
+        Boolean(o.freeDelivery || o.type === 'FREE_DELIVERY') &&
+        Number(o.discountValue || 0) === 0;
+      if (isPureAutoFreeDel && activeAutoFreeDeliveryIds.size > 0 && !activeAutoFreeDeliveryIds.has(String(o._id))) {
+        return false;
+      }
+      return true;
+    });
+  }, [applicableGlobalOffers, backendAvailableOffers, appliedList]);
 
   // Detect if backend applied offers has an explicit manual coupon
   const backendAppliedCoupon = useMemo(() => {
@@ -155,6 +174,10 @@ export default function CouponInput({
 
   const hasAppliedOffers = appliedList.length > 0 || isCouponActive;
   const totalSavings = (appliedOffersData?.totalDiscount || 0);
+  const hasFreeDeliveryApplied = Boolean(
+    appliedOffersData?.freeDelivery ||
+      appliedList.some((o: any) => o.freeDelivery || o.type === 'FREE_DELIVERY')
+  );
 
   const handleApplyCode = async (codeOverride?: string): Promise<{ success: boolean; message?: string }> => {
     const code = (codeOverride || inputCode).trim().toUpperCase();
@@ -248,15 +271,19 @@ export default function CouponInput({
       {hasAppliedOffers ? (
         <View style={styles.appliedCard}>
           <View style={styles.appliedHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <MaterialCommunityIcons name="tag-check" size={20} color="#10B981" />
-              <Text style={styles.appliedHeaderTitle}>Applied Discounts</Text>
+            <View style={styles.appliedHeaderLeft}>
+              <MaterialCommunityIcons name="tag-check" size={18} color="#047857" />
+              <Text style={styles.appliedHeaderTitle} numberOfLines={1}>Applied Discounts</Text>
             </View>
-            {totalSavings > 0 && (
+            {totalSavings > 0 ? (
               <View style={styles.savingsBadge}>
                 <Text style={styles.savingsBadgeText}>Saved ₹{totalSavings}</Text>
               </View>
-            )}
+            ) : hasFreeDeliveryApplied ? (
+              <View style={styles.savingsBadge}>
+                <Text style={styles.savingsBadgeText}>Fees Waived</Text>
+              </View>
+            ) : null}
           </View>
 
           {/* List of Applied Items */}
@@ -265,21 +292,22 @@ export default function CouponInput({
             {activeCouponCode && isCouponActive && (
               <View style={styles.appliedItemRow}>
                 <View style={styles.appliedItemLeft}>
-                  <View style={[styles.typeBadge, styles.couponTypeBadge]}>
-                    <Text style={styles.couponTypeBadgeText}>🎟️ COUPON</Text>
+                  <View style={styles.appliedMetaRow}>
+                    <View style={[styles.typeBadge, styles.couponTypeBadge]}>
+                      <Ionicons name="ticket-outline" size={10} color="#6D28D9" />
+                      <Text style={styles.couponTypeBadgeText}>COUPON</Text>
+                    </View>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.appliedCodeText}>{activeCouponCode}</Text>
-                    {(activeCouponOffer?.discountApplied || activeCouponOffer?.discountAmount) ? (
-                      <Text style={styles.appliedDiscountSub}>
-                        - ₹{activeCouponOffer?.discountApplied || activeCouponOffer?.discountAmount} off
-                      </Text>
-                    ) : activeCouponOffer?.title ? (
-                      <Text style={styles.appliedDiscountSub} numberOfLines={1}>
-                        {activeCouponOffer.title}
-                      </Text>
-                    ) : null}
-                  </View>
+                  <Text style={styles.appliedCodeText} numberOfLines={1}>{activeCouponCode}</Text>
+                  {(activeCouponOffer?.discountApplied || activeCouponOffer?.discountAmount) ? (
+                    <Text style={styles.appliedDiscountSub}>
+                      - ₹{activeCouponOffer?.discountApplied || activeCouponOffer?.discountAmount} off
+                    </Text>
+                  ) : activeCouponOffer?.title ? (
+                    <Text style={styles.appliedDiscountSub} numberOfLines={1}>
+                      {activeCouponOffer.title}
+                    </Text>
+                  ) : null}
                 </View>
                 <TouchableOpacity
                   onPress={handleRemoveCouponCode}
@@ -311,54 +339,53 @@ export default function CouponInput({
               const isFreeDelItem = Boolean(appliedItem.freeDelivery || appliedItem.type === 'FREE_DELIVERY');
               const isAutoPlatformFreeDel = isFreeDelItem && !isCouponItem;
               const discountAmt = Number(appliedItem.discountApplied ?? appliedItem.discountAmount ?? 0);
+              const badgeStyle = isCouponItem
+                ? styles.couponTypeBadge
+                : isFreeDelItem
+                ? styles.freeDelTypeBadge
+                : styles.offerTypeBadge;
+              const badgeTextStyle = isCouponItem
+                ? styles.couponTypeBadgeText
+                : isFreeDelItem
+                ? styles.freeDelTypeBadgeText
+                : styles.offerTypeBadgeText;
+              const badgeIconName = isCouponItem
+                ? 'ticket-outline'
+                : isFreeDelItem
+                ? 'bicycle-outline'
+                : 'pricetag-outline';
+              const badgeIconColor = isCouponItem ? '#6D28D9' : isFreeDelItem ? '#047857' : '#B45309';
 
               return (
                 <View key={id} style={styles.appliedItemRow}>
                   <View style={styles.appliedItemLeft}>
-                    <View
-                      style={[
-                        styles.typeBadge,
-                        isCouponItem
-                          ? styles.couponTypeBadge
-                          : isFreeDelItem
-                          ? styles.freeDelTypeBadge
-                          : styles.offerTypeBadge,
-                      ]}
-                    >
-                      <Text
-                        style={
-                          isCouponItem
-                            ? styles.couponTypeBadgeText
-                            : isFreeDelItem
-                            ? styles.freeDelTypeBadgeText
-                            : styles.offerTypeBadgeText
-                        }
-                      >
-                        {isCouponItem
-                          ? '🎟️ COUPON'
-                          : isFreeDelItem
-                          ? '🚚 FREE DELIVERY (Auto-applied)'
-                          : '🏷️ STORE OFFER (Auto-applied)'}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.appliedTitleText} numberOfLines={1}>
-                        {appliedItem.title || appliedItem.couponCode || (isFreeDelItem ? 'Free Delivery' : 'Offer')}
-                      </Text>
-                      {discountAmt > 0 ? (
-                        <Text style={styles.appliedDiscountSub}>
-                          - ₹{discountAmt} off
+                    <View style={styles.appliedMetaRow}>
+                      <View style={[styles.typeBadge, badgeStyle]}>
+                        <Ionicons name={badgeIconName} size={10} color={badgeIconColor} />
+                        <Text style={badgeTextStyle}>
+                          {isCouponItem ? 'COUPON' : isFreeDelItem ? 'FREE DELIVERY' : 'STORE OFFER'}
                         </Text>
-                      ) : isFreeDelItem ? (
-                        <Text style={styles.appliedDiscountSub}>
-                          Free Delivery, Returns & Waiting
-                        </Text>
-                      ) : null}
+                      </View>
+                      {!isCouponItem && (
+                        <Text style={styles.autoAppliedTag}>Auto-applied</Text>
+                      )}
                     </View>
+                    <Text style={styles.appliedTitleText} numberOfLines={1}>
+                      {appliedItem.title || appliedItem.couponCode || (isFreeDelItem ? 'Free Delivery' : 'Offer')}
+                    </Text>
+                    {discountAmt > 0 ? (
+                      <Text style={styles.appliedDiscountSub}>
+                        - ₹{discountAmt} off
+                      </Text>
+                    ) : isFreeDelItem ? (
+                      <Text style={styles.appliedDiscountSub} numberOfLines={1}>
+                        Free delivery, returns & waiting
+                      </Text>
+                    ) : null}
                   </View>
                   {isAutoPlatformFreeDel ? (
                     <View style={styles.activeAutoBadge}>
-                      <Ionicons name="checkmark-circle" size={12} color="#16A34A" />
+                      <Ionicons name="checkmark-circle" size={13} color="#047857" />
                       <Text style={styles.activeAutoBadgeText}>Active</Text>
                     </View>
                   ) : (
@@ -386,20 +413,22 @@ export default function CouponInput({
               !appliedList.some((o: any) => o.freeDelivery || o.type === 'FREE_DELIVERY') && (
                 <View style={styles.appliedItemRow}>
                   <View style={styles.appliedItemLeft}>
-                    <View style={[styles.typeBadge, styles.freeDelTypeBadge]}>
-                      <Text style={styles.freeDelTypeBadgeText}>🚚 FREE DELIVERY (Auto-applied)</Text>
+                    <View style={styles.appliedMetaRow}>
+                      <View style={[styles.typeBadge, styles.freeDelTypeBadge]}>
+                        <Ionicons name="bicycle-outline" size={10} color="#047857" />
+                        <Text style={styles.freeDelTypeBadgeText}>FREE DELIVERY</Text>
+                      </View>
+                      <Text style={styles.autoAppliedTag}>Auto-applied</Text>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.appliedTitleText} numberOfLines={1}>
-                        Free Delivery by FlashFits
-                      </Text>
-                      <Text style={styles.appliedDiscountSub}>
-                        Free Delivery, Returns & Waiting
-                      </Text>
-                    </View>
+                    <Text style={styles.appliedTitleText} numberOfLines={1}>
+                      Free Delivery by FlashFits
+                    </Text>
+                    <Text style={styles.appliedDiscountSub} numberOfLines={1}>
+                      Free delivery, returns & waiting
+                    </Text>
                   </View>
                   <View style={styles.activeAutoBadge}>
-                    <Ionicons name="checkmark-circle" size={12} color="#16A34A" />
+                    <Ionicons name="checkmark-circle" size={13} color="#047857" />
                     <Text style={styles.activeAutoBadgeText}>Active</Text>
                   </View>
                 </View>
@@ -416,8 +445,9 @@ export default function CouponInput({
             accessibilityLabel="View or change coupons and offers"
           >
             <Text style={[styles.changeOffersText, { color: themeColor }]}>
-              View or change coupons & offers ›
+              View or change coupons & offers
             </Text>
+            <Ionicons name="chevron-forward" size={14} color={themeColor} />
           </TouchableOpacity>
         </View>
       ) : (
@@ -669,28 +699,37 @@ const styles = StyleSheet.create({
   },
   // Applied State Styles
   appliedCard: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: '#ECFDF5',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: '#A7F3D0',
     padding: 12,
   },
   appliedHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: 8,
+    gap: 8,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#DCFCE7',
-    marginBottom: 8,
+    borderBottomColor: '#D1FAE5',
+    marginBottom: 10,
+  },
+  appliedHeaderLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   appliedHeaderTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontFamily: Typography.fontFamily.bold,
-    color: '#166534',
+    color: '#065F46',
   },
   savingsBadge: {
-    backgroundColor: '#16A34A',
+    flexShrink: 0,
+    backgroundColor: '#047857',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -707,103 +746,129 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   appliedItemLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  appliedMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flex: 1,
-    marginRight: 8,
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 1,
   },
   typeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 5,
     borderWidth: 1,
+  },
+  autoAppliedTag: {
+    fontSize: 10.5,
+    fontFamily: Typography.fontFamily.semiBold,
+    color: '#64748B',
   },
   couponTypeBadge: {
     backgroundColor: '#EDE9FE',
     borderColor: '#DDD6FE',
   },
   couponTypeBadgeText: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontFamily: Typography.fontFamily.bold,
     color: '#6D28D9',
+    letterSpacing: 0.4,
   },
   offerTypeBadge: {
     backgroundColor: '#FEF3C7',
     borderColor: '#FDE68A',
   },
   offerTypeBadgeText: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontFamily: Typography.fontFamily.bold,
     color: '#B45309',
+    letterSpacing: 0.4,
   },
   freeDelTypeBadge: {
     backgroundColor: '#ECFDF5',
     borderColor: '#A7F3D0',
   },
   freeDelTypeBadgeText: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontFamily: Typography.fontFamily.bold,
-    color: '#059669',
+    color: '#047857',
+    letterSpacing: 0.4,
   },
   activeAutoBadge: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#A7F3D0',
   },
   activeAutoBadgeText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontFamily: Typography.fontFamily.bold,
-    color: '#16A34A',
+    color: '#047857',
   },
   appliedCodeText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontFamily: Typography.fontFamily.bold,
     color: '#0F172A',
     letterSpacing: 0.5,
   },
   appliedTitleText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: Typography.fontFamily.bold,
     color: '#0F172A',
   },
   appliedDiscountSub: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontFamily: Typography.fontFamily.semiBold,
-    color: '#16A34A',
+    color: '#047857',
   },
   inlineRemoveBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    flexShrink: 0,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
     backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
   },
   inlineRemoveText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontFamily: Typography.fontFamily.bold,
-    color: '#EF4444',
+    color: '#DC2626',
   },
   changeOffersBtn: {
-    marginTop: 8,
-    paddingTop: 6,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#D1FAE5',
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
   },
   changeOffersText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: Typography.fontFamily.bold,
   },
   ineligibleBanner: {
