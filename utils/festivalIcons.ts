@@ -19,30 +19,10 @@ export const FESTIVAL_ICON_SCHEDULES: FestivalIconSchedule[] = [
     endMonth: 12,
     endDay: 27,
   },
-  {
-    iconName: 'NewYear',
-    label: 'New Year',
-    startMonth: 12,
-    startDay: 28,
-    endMonth: 1,
-    endDay: 3,
-  },
-  {
-    iconName: 'Valentines',
-    label: "Valentine's Day",
-    startMonth: 2,
-    startDay: 12,
-    endMonth: 2,
-    endDay: 15,
-  },
-  {
-    iconName: 'Halloween',
-    label: 'Halloween',
-    startMonth: 10,
-    startDay: 28,
-    endMonth: 11,
-    endDay: 1,
-  },
+  // Pending canvas approval & asset generation in FF_api_web/docs/design/canvas/festival-icons.html:
+  // { iconName: 'NewYear', label: 'New Year', startMonth: 12, startDay: 28, endMonth: 1, endDay: 3 },
+  // { iconName: 'Valentines', label: "Valentine's Day", startMonth: 2, startDay: 12, endMonth: 2, endDay: 15 },
+  // { iconName: 'Halloween', label: 'Halloween', startMonth: 10, startDay: 28, endMonth: 11, endDay: 1 },
 ];
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
