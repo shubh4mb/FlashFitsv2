@@ -18,6 +18,7 @@ import AnimatedReanimated, {
     useSharedValue,
     useAnimatedStyle,
     useFrameCallback,
+    withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "@/components/common/Icon";
@@ -99,6 +100,31 @@ export default function MainHeader({
     const { tokens, isSeasonal } = useTheme();
     const styles = useThemedStyles(createStyles);
     const genders: Gender[] = ['Men', 'Women', 'Kids'];
+    const [genderTrackWidth, setGenderTrackWidth] = useState(0);
+    const genderPillWidth = genderTrackWidth > 8 ? (genderTrackWidth - 8) / 3 : 0;
+    const genderGliderX = useSharedValue(0);
+    const categoryStripProgress = useSharedValue(selectedGender === 'Kids' ? 0 : 1);
+
+    useEffect(() => {
+        if (genderPillWidth <= 0) return;
+        const idx = Math.max(0, genders.indexOf(selectedGender));
+        genderGliderX.value = withTiming(idx * (genderPillWidth + 4), { duration: 220 });
+    }, [selectedGender, genderPillWidth]);
+
+    useEffect(() => {
+        categoryStripProgress.value = withTiming(selectedGender === 'Kids' ? 0 : 1, { duration: 220 });
+    }, [selectedGender]);
+
+    const animatedGenderGliderStyle = useAnimatedStyle(() => ({
+        transform: [{ translateX: genderGliderX.value }],
+    }));
+
+    const animatedCategoryStripStyle = useAnimatedStyle(() => ({
+        maxHeight: categoryStripProgress.value * 96,
+        opacity: categoryStripProgress.value,
+        marginTop: categoryStripProgress.value * 10,
+        overflow: 'hidden' as const,
+    }));
 
     const headerLocationDisplay = useMemo(() => {
         // Priority 1: Saved address selected
@@ -448,7 +474,13 @@ export default function MainHeader({
                 locations={[0, 0.7, 1]} // Reaches header mid by approx 70% height
                 start={{ x: 0, y: 0 }}
                 end={{ x: 0, y: 1 }}
-                style={[styles.container, { paddingTop: insets.top + 10 }]}
+                style={[
+                    styles.container,
+                    {
+                        paddingTop: insets.top + 10,
+                        paddingBottom: hideCategories || selectedGender === 'Kids' ? 16 : 6,
+                    },
+                ]}
             >
                 {/* ── Top Row: Location & Icons ── */}
                 <Animated.View style={[styles.topRow, isSeasonal && styles.topRowSeasonal, { opacity: topRowOpacity, elevation: 12, zIndex: 20 }]}>
@@ -630,8 +662,21 @@ export default function MainHeader({
 
                     {/* ── Compact & Professional Gender Switcher ── */}
                     <View style={styles.genderContainer}>
-                        {/* Primary Segments: MEN | WOMEN | KIDS */}
-                        <View style={styles.mainGenderTrack}>
+                        {/* Primary Segments: MEN | WOMEN | KIDS with gliding indicator */}
+                        <View
+                            style={styles.mainGenderTrack}
+                            onLayout={(e) => setGenderTrackWidth(e.nativeEvent.layout.width)}
+                        >
+                            {genderPillWidth > 0 && (
+                                <AnimatedReanimated.View
+                                    pointerEvents="none"
+                                    style={[
+                                        styles.genderGlider,
+                                        { width: genderPillWidth },
+                                        animatedGenderGliderStyle,
+                                    ]}
+                                />
+                            )}
                             {genders.map((g) => {
                                 const isActive = selectedGender === g;
                                 return (
@@ -641,10 +686,7 @@ export default function MainHeader({
                                             Haptics.selectionAsync();
                                             setSelectedGender(g);
                                         }}
-                                        style={[
-                                            styles.genderButton,
-                                            isActive && styles.genderButtonActive,
-                                        ]}
+                                        style={styles.genderButton}
                                         activeOpacity={0.75}
                                     >
                                         <Text
@@ -659,47 +701,15 @@ export default function MainHeader({
                                 );
                             })}
                         </View>
-
-                        {/* Integrated Sub-Selector for Kids: ALL | BOYS | GIRLS */}
-                        {selectedGender === 'Kids' && (
-                            <View style={styles.subGenderTrack}>
-                                <View style={styles.subGenderDivider} />
-                                <View style={styles.subGenderPillRow}>
-                                    {(['All', 'Boys', 'Girls'] as const).map((sg) => {
-                                        const isSgActive = selectedSubGender === sg;
-                                        return (
-                                            <TouchableOpacity
-                                                key={sg}
-                                                onPress={() => {
-                                                    Haptics.selectionAsync();
-                                                    setSelectedSubGender(sg);
-                                                }}
-                                                style={[
-                                                    styles.subGenderPill,
-                                                    isSgActive && styles.subGenderPillActive,
-                                                ]}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text
-                                                    style={[
-                                                        styles.subGenderText,
-                                                        isSgActive && styles.subGenderTextActive,
-                                                    ]}
-                                                >
-                                                    {sg === 'All' ? 'ALL KIDS' : sg.toUpperCase()}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                            </View>
-                        )}
                     </View>
                 </Animated.View>
 
                 {/* ── Category List with Smooth Manual Scroll & Idle Auto-Glide ── */}
-                {!hideCategories && selectedGender !== 'Kids' && (
-                    <View style={{ marginTop: 10 }}>
+                {!hideCategories && (
+                    <AnimatedReanimated.View
+                        pointerEvents={selectedGender === 'Kids' ? 'none' : 'auto'}
+                        style={animatedCategoryStripStyle}
+                    >
                         {loading ? (
                             <View style={styles.skeletonRow}>
                                 {[1, 2, 3, 4, 5].map((i) => (
@@ -759,7 +769,7 @@ export default function MainHeader({
                                 </AnimatedReanimated.View>
                             </View>
                         )}
-                    </View>
+                    </AnimatedReanimated.View>
                 )}
             </LinearGradient>
         </Animated.View>
@@ -937,6 +947,26 @@ const createStyles = (t: ThemeTokens) => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
+        position: 'relative',
+    },
+    genderGlider: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        borderRadius: 8,
+        backgroundColor: t.cta.primary,
+        ...Platform.select({
+            ios: {
+                shadowColor: t.text.matte,
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.15,
+                shadowRadius: 2,
+            },
+            android: {
+                elevation: 1,
+            },
+        }),
     },
     genderButton: {
         flex: 1,
@@ -944,6 +974,7 @@ const createStyles = (t: ThemeTokens) => StyleSheet.create({
         justifyContent: 'center',
         paddingVertical: 6,
         borderRadius: 8,
+        zIndex: 1,
     },
     genderButtonActive: {
         backgroundColor: t.cta.primary,

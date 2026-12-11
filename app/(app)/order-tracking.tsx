@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeTokens, Typography } from '@/constants/themes';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import Icon from '@/components/common/Icon';
+import BottomSheetModal from '@/components/common/BottomSheetModal';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { getOrderById, finalpaymentInitiate, confirmCodSelection, reportUnresponsiveRider, confirmClothSelection, updateOrderCoupon, cancelOrder } from '@/api/orders';
 import { getMyReviews } from '@/api/reviews';
@@ -4138,19 +4139,12 @@ export default function OrderTrackingScreen() {
       />
 
       {/* ─── Themed Help & Issue Support Modal ─── */}
-      <Modal
+      <BottomSheetModal
         visible={helpModalVisible}
-        transparent={true}
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setHelpModalVisible(false)}
+        onClose={() => setHelpModalVisible(false)}
+        backdropColor="rgba(0, 0, 0, 0.55)"
       >
-        <View style={styles.modalOverlay}>
-          <TouchableWithoutFeedback onPress={() => setHelpModalVisible(false)}>
-            <View style={styles.modalBackdrop} />
-          </TouchableWithoutFeedback>
-
-          <View style={styles.confirmSheetContainer}>
+        <View style={styles.confirmSheetContainer}>
             <View style={styles.confirmDragHandle} />
             <View style={styles.confirmModalHeader}>
               <View style={{ flex: 1 }}>
@@ -4280,27 +4274,18 @@ export default function OrderTrackingScreen() {
               <Text style={styles.helpCancelText}>Close</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      </Modal>
+      </BottomSheetModal>
 
       {/* ─── Final Selection Confirmation Modal ─── */}
-      <Modal
+      <BottomSheetModal
         visible={showConfirmModal}
-        transparent={true}
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => {
+        onClose={() => {
           if (!confirmingSelection) setShowConfirmModal(false);
         }}
+        disableDismiss={confirmingSelection}
+        backdropColor="rgba(0, 0, 0, 0.55)"
       >
-        <View style={styles.modalOverlay}>
-          <TouchableWithoutFeedback onPress={() => {
-            if (!confirmingSelection) setShowConfirmModal(false);
-          }}>
-            <View style={styles.modalBackdrop} />
-          </TouchableWithoutFeedback>
-
-          <View style={styles.confirmSheetContainer}>
+        <View style={styles.confirmSheetContainer}>
             <View style={styles.confirmDragHandle} />
 
             {/* Modal Header */}
@@ -4543,8 +4528,7 @@ export default function OrderTrackingScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
-      </Modal>
+      </BottomSheetModal>
     </View>
   );
 }

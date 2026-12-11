@@ -17,6 +17,7 @@ import * as Haptics from 'expo-haptics';
 import { ThemeTokens, Typography } from '@/constants/themes';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import Icon from '@/components/common/Icon';
+import BottomSheetModal from '@/components/common/BottomSheetModal';
 import { GiftIcon, SnowflakeIcon } from '@/components/seasonal/SeasonalArt';
 import CouponDetailModal from './CouponDetailModal';
 
@@ -230,20 +231,11 @@ export default function CouponOffersModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
-    >
+    <BottomSheetModal visible={visible} onClose={onClose} backdropColor={tokens.overlay}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalOverlay}
+        style={{ width: '100%' }}
       >
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.backdrop} />
-        </TouchableWithoutFeedback>
-
         <View style={styles.sheetContainer}>
           {/* Handle bar */}
           <View style={styles.dragHandle} />
@@ -600,7 +592,7 @@ export default function CouponOffersModal({
         }
         isApplied={selectedOfferForDetail ? isItemApplied(selectedOfferForDetail) : false}
       />
-    </Modal>
+    </BottomSheetModal>
   );
 }
 

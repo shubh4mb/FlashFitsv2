@@ -17,6 +17,7 @@ import {
 import logo from '@/assets/images/logo/logo.png';
 import BrandFooter from '@/components/common/BrandFooter';
 import Icon from '@/components/common/Icon';
+import BottomSheetModal from '@/components/common/BottomSheetModal';
 import { useAuth } from '@/context/AuthContext';
 import { ThemeName, ThemeTokens, Typography } from '@/constants/themes';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
@@ -433,18 +434,11 @@ export default function ProfileScreen() {
 
             <BrandFooter />
 
-            <Modal
+            <BottomSheetModal
                 visible={genderModalVisible}
-                transparent
-                animationType="slide"
-                statusBarTranslucent
-                onRequestClose={() => setGenderModalVisible(false)}
+                onClose={() => setGenderModalVisible(false)}
             >
-                <View style={styles.prefModalOverlay}>
-                    <TouchableWithoutFeedback onPress={() => setGenderModalVisible(false)}>
-                        <View style={StyleSheet.absoluteFillObject} />
-                    </TouchableWithoutFeedback>
-                    <View style={styles.prefModalSheet}>
+                <View style={styles.prefModalSheet}>
                         <View style={styles.prefModalHandle} />
                         <View style={styles.prefModalHeader}>
                             <View style={{ flex: 1 }}>
@@ -506,8 +500,7 @@ export default function ProfileScreen() {
                             })}
                         </View>
                     </View>
-                </View>
-            </Modal>
+            </BottomSheetModal>
         </ScrollView>
     );
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -8,6 +8,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import AnimatedReanimated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useGender } from '@/context/GenderContext';
@@ -188,6 +193,37 @@ export default function CategoriesScreen() {
     }
   }, [categoryId, selectedGender, mainCategories, allCategories]);
 
+  const sidebarScrollRef = useRef<ScrollView>(null);
+  const sidebarHeightRef = useRef(0);
+  const itemLayoutsRef = useRef<Record<string, { y: number; height: number }>>({});
+  const indicatorY = useSharedValue(0);
+  const indicatorHeight = useSharedValue(0);
+  const indicatorOpacity = useSharedValue(0);
+
+  const animatedSidebarIndicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: indicatorY.value }],
+    height: indicatorHeight.value,
+    opacity: indicatorOpacity.value,
+  }));
+
+  const syncSidebarToCategory = useCallback((id: string | null) => {
+    if (!id) return;
+    const layout = itemLayoutsRef.current[id];
+    if (!layout) return;
+    indicatorY.value = withTiming(layout.y, { duration: 220 });
+    indicatorHeight.value = withTiming(layout.height, { duration: 220 });
+    indicatorOpacity.value = withTiming(1, { duration: 150 });
+
+    if (sidebarHeightRef.current > 0) {
+      const targetY = Math.max(0, layout.y - Math.max(0, (sidebarHeightRef.current - layout.height) / 2));
+      sidebarScrollRef.current?.scrollTo({ y: targetY, animated: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    syncSidebarToCategory(selectedMainId);
+  }, [selectedMainId, syncSidebarToCategory]);
+
   const handleSidebarPress = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     scrollY.setValue(0);
@@ -244,23 +280,33 @@ export default function CategoriesScreen() {
         ) : (
           <>
             {/* Left Sidebar */}
-            <ScrollView style={styles.sidebar} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 150 }}>
+            <ScrollView
+              ref={sidebarScrollRef}
+              style={styles.sidebar}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 150, position: 'relative' }}
+              onLayout={(e) => {
+                sidebarHeightRef.current = e.nativeEvent.layout.height;
+                syncSidebarToCategory(selectedMainId);
+              }}
+            >
+              <AnimatedReanimated.View
+                pointerEvents="none"
+                style={[styles.sidebarGlider, animatedSidebarIndicatorStyle]}
+              />
           {mainCategories.map((cat) => {
             const isActive = selectedMainId === cat._id;
             return (
               <TouchableOpacity
                 key={cat._id}
-                style={[
-                  styles.sidebarItem,
-                  isActive && {
-                    backgroundColor: tokens.brand.soft,
-                    borderWidth: 1,
-                    borderLeftWidth: 1,
-                    borderColor: tokens.brand.softLine,
-                    borderRadius: 12,
-                    marginHorizontal: 6,
-                  },
-                ]}
+                style={styles.sidebarItem}
+                onLayout={(e) => {
+                  const { y, height } = e.nativeEvent.layout;
+                  itemLayoutsRef.current[cat._id] = { y, height };
+                  if (cat._id === selectedMainId) {
+                    syncSidebarToCategory(cat._id);
+                  }
+                }}
                 onPress={() => handleSidebarPress(cat._id)}
               >
                 {getLogoUrl(cat) ? (
@@ -440,9 +486,19 @@ const createStyles = (t: ThemeTokens, themeName: string) => {
     sidebarItem: {
       alignItems: 'center',
       paddingVertical: 12,
-      paddingHorizontal: 6,
-      borderLeftWidth: 3,
-      borderLeftColor: 'transparent',
+      paddingHorizontal: 10,
+      zIndex: 1,
+    },
+    sidebarGlider: {
+      position: 'absolute',
+      top: 0,
+      left: 6,
+      right: 6,
+      backgroundColor: t.brand.soft,
+      borderWidth: 1,
+      borderColor: t.brand.softLine,
+      borderRadius: 12,
+      zIndex: 0,
     },
     sidebarImage: {
       width: 56,
