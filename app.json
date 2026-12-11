@@ -129,7 +129,31 @@
             "ios": "./assets/images/xmas-icon.png",
             "android": {
               "foregroundImage": "./assets/images/xmas-icon.png",
-              "backgroundColor": "#00B4EE"
+              "backgroundColor": "#0D4B4B"
+            }
+          },
+          {
+            "name": "NewYear",
+            "ios": "./assets/images/newyear-icon.png",
+            "android": {
+              "foregroundImage": "./assets/images/newyear-icon.png",
+              "backgroundColor": "#0C1636"
+            }
+          },
+          {
+            "name": "Valentines",
+            "ios": "./assets/images/valentines-icon.png",
+            "android": {
+              "foregroundImage": "./assets/images/valentines-icon.png",
+              "backgroundColor": "#701238"
+            }
+          },
+          {
+            "name": "Halloween",
+            "ios": "./assets/images/halloween-icon.png",
+            "android": {
+              "foregroundImage": "./assets/images/halloween-icon.png",
+              "backgroundColor": "#1A1B2E"
             }
           }
         ]
