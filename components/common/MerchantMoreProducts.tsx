@@ -418,17 +418,21 @@ const styles = StyleSheet.create({
   },
   bottomNavLeft: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingRight: 8,
   },
   bottomNavText: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 12,
     fontFamily: Typography.fontFamily.bold,
     color: '#334155',
   },
   bottomNavArrow: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

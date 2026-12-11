@@ -22,8 +22,15 @@ export interface RazorpaySuccess {
   razorpay_signature: string;
 }
 
+function cleanPaymentText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed || /^(undefined|null)$/i.test(trimmed)) return '';
+  return trimmed;
+}
+
 function parseRazorpayPayload(e: any) {
-  const rawDesc = typeof e?.description === 'string' ? e.description.trim() : '';
+  const rawDesc = cleanPaymentText(e?.description);
   let parsed: any = null;
   if (rawDesc.startsWith('{')) {
     try {
@@ -32,13 +39,16 @@ function parseRazorpayPayload(e: any) {
   }
   const errObj = parsed?.error || e?.error || {};
   const code = errObj.code ?? e?.code;
-  const reason: string = errObj.reason || '';
-  const desc: string = errObj.description || (!rawDesc.startsWith('{') ? rawDesc : '') || e?.message || '';
+  const reason: string = cleanPaymentText(errObj.reason);
+  const desc: string =
+    cleanPaymentText(errObj.description) ||
+    (!rawDesc.startsWith('{') ? rawDesc : '') ||
+    cleanPaymentText(e?.message);
   return { code, reason, desc };
 }
 
 function toFriendlyPaymentMessage(code: any, desc: string): string {
-  const trimmed = desc.trim();
+  const trimmed = cleanPaymentText(desc);
   if (!trimmed || /^[A-Z0-9_]+$/.test(trimmed)) {
     if (code === 'NETWORK_ERROR' || trimmed === 'NETWORK_ERROR') {
       return 'Network issue while processing payment. Please check your connection and try again.';
@@ -51,8 +61,14 @@ function toFriendlyPaymentMessage(code: any, desc: string): string {
 /** The SDK rejects with { code, description, ... }; screens already test for { code: 'PAYMENT_CANCELLED' }. */
 export function normalizePaymentError(e: any) {
   const { code, reason, desc } = parseRazorpayPayload(e);
-  // Android PAYMENT_CANCELED = 2; iOS and some UPI apps only say so in the text.
-  if (e?.code === 2 || code === 2 || reason === 'payment_cancelled' || /cancel/i.test(desc)) {
+  // Android PAYMENT_CANCELED = 2 (or 0 with empty/undefined description on back-press); iOS and some UPI apps only say so in the text.
+  if (
+    e?.code === 2 ||
+    code === 2 ||
+    ((e?.code === 0 || code === 0) && !desc && !reason) ||
+    reason === 'payment_cancelled' ||
+    /cancel/i.test(desc)
+  ) {
     return { code: 'PAYMENT_CANCELLED', message: 'Payment cancelled.' };
   }
   const friendly = toFriendlyPaymentMessage(code, desc);

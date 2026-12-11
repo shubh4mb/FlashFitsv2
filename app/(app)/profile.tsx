@@ -4,12 +4,14 @@ import React, { useEffect, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import {
     Image,
+    Modal,
     Platform,
     RefreshControl,
     ScrollView,
     StyleSheet,
     Text,
     TouchableOpacity,
+    TouchableWithoutFeedback,
     View,
 } from 'react-native';
 import logo from '@/assets/images/logo/logo.png';
@@ -17,7 +19,8 @@ import BrandFooter from '@/components/common/BrandFooter';
 import { useAuth } from '@/context/AuthContext';
 import { BrandColors, Typography } from '@/constants/theme';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
-import { useAlert } from '@/context/AlertContext';
+import { useAlert, useToast } from '@/context/AlertContext';
+import { useGender, GenderPreference } from '@/context/GenderContext';
 import { triggerRateAppPrompt } from '@/hooks/useRateApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deleteUserAccount } from '@/api/auth';
@@ -26,8 +29,11 @@ export default function ProfileScreen() {
     const router = useRouter();
     const { signOut, user, refreshUserProfile, isAuthenticated, setReturnUrl } = useAuth();
     const showAlert = useAlert();
+    const showToast = useToast();
+    const { genderPreference, setGenderPreference, selectedGender } = useGender();
     const insets = useSafeAreaInsets();
     const [refreshing, setRefreshing] = useState(false);
+    const [genderModalVisible, setGenderModalVisible] = useState(false);
 
     useEffect(() => {
         if (isAuthenticated) {
@@ -157,6 +163,19 @@ export default function ProfileScreen() {
                 }
                 router.push('/(app)/addresses' as any);
             },
+        },
+        {
+            title: 'Shopping Preference',
+            subtitle:
+                genderPreference === 'male'
+                    ? 'Male (Defaults to Men)'
+                    : genderPreference === 'female'
+                        ? 'Female (Defaults to Women)'
+                        : genderPreference === 'prefer_not_to_say'
+                            ? `Prefer not to say (Last used: ${selectedGender})`
+                            : `Current: ${selectedGender}`,
+            icon: 'options-outline' as const,
+            onPress: () => setGenderModalVisible(true),
         },
         {
             title: 'Refer & Earn',
@@ -376,6 +395,82 @@ export default function ProfileScreen() {
             )}
 
             <BrandFooter />
+
+            <Modal
+                visible={genderModalVisible}
+                transparent
+                animationType="slide"
+                statusBarTranslucent
+                onRequestClose={() => setGenderModalVisible(false)}
+            >
+                <View style={styles.prefModalOverlay}>
+                    <TouchableWithoutFeedback onPress={() => setGenderModalVisible(false)}>
+                        <View style={StyleSheet.absoluteFillObject} />
+                    </TouchableWithoutFeedback>
+                    <View style={styles.prefModalSheet}>
+                        <View style={styles.prefModalHandle} />
+                        <View style={styles.prefModalHeader}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.prefModalTitle}>Shopping Preference</Text>
+                                <Text style={styles.prefModalSubtitle}>
+                                    Choose your default top navigation gender filter
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                onPress={() => setGenderModalVisible(false)}
+                                style={styles.prefModalClose}
+                                accessibilityRole="button"
+                                accessibilityLabel="Close shopping preference"
+                            >
+                                <Ionicons name="close" size={20} color="#64748B" />
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={{ gap: 10 }}>
+                            {([
+                                { key: 'male', label: 'Male', desc: 'Always default top filter to Men', icon: 'man-outline' },
+                                { key: 'female', label: 'Female', desc: 'Always default top filter to Women', icon: 'woman-outline' },
+                                { key: 'prefer_not_to_say', label: 'Prefer not to say', desc: 'Defaults to Women & remembers last used section', icon: 'sparkles-outline' },
+                            ] as { key: GenderPreference; label: string; desc: string; icon: keyof typeof Ionicons.glyphMap }[]).map((opt) => {
+                                const isSelected = genderPreference === opt.key;
+                                return (
+                                    <TouchableOpacity
+                                        key={opt.key}
+                                        activeOpacity={0.8}
+                                        style={[styles.prefOptionCard, isSelected && styles.prefOptionCardActive]}
+                                        onPress={async () => {
+                                            await setGenderPreference(opt.key);
+                                            setGenderModalVisible(false);
+                                            showToast({
+                                                message:
+                                                    opt.key === 'male'
+                                                        ? 'Default filter set to Men'
+                                                        : opt.key === 'female'
+                                                            ? 'Default filter set to Women'
+                                                            : 'Default set to Women (remembers last used)',
+                                                type: 'success',
+                                            });
+                                        }}
+                                    >
+                                        <View style={[styles.prefOptionIcon, isSelected && { backgroundColor: BrandColors.primaryDeep, borderColor: BrandColors.primaryDeep }]}>
+                                            <Ionicons name={opt.icon} size={18} color={isSelected ? '#FFFFFF' : '#334155'} />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.prefOptionTitle}>{opt.label}</Text>
+                                            <Text style={styles.prefOptionDesc}>{opt.desc}</Text>
+                                        </View>
+                                        <Ionicons
+                                            name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+                                            size={20}
+                                            color={isSelected ? BrandColors.primaryDeep : '#94A3B8'}
+                                        />
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </ScrollView>
     );
 }
@@ -642,5 +737,83 @@ const styles = StyleSheet.create({
         fontFamily: Typography.fontFamily.bold,
         color: '#FFFFFF',
         letterSpacing: 0.5,
+    },
+    prefModalOverlay: {
+        flex: 1,
+        justifyContent: 'flex-end',
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    },
+    prefModalSheet: {
+        backgroundColor: '#FFFFFF',
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        paddingHorizontal: 20,
+        paddingTop: 12,
+        paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+    },
+    prefModalHandle: {
+        width: 40,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: '#CBD5E1',
+        alignSelf: 'center',
+        marginBottom: 14,
+    },
+    prefModalHeader: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        marginBottom: 16,
+    },
+    prefModalTitle: {
+        fontSize: 18,
+        fontFamily: Typography.fontFamily.bold,
+        color: '#0F172A',
+    },
+    prefModalSubtitle: {
+        fontSize: 12.5,
+        fontFamily: Typography.fontFamily.medium,
+        color: '#64748B',
+        marginTop: 2,
+    },
+    prefModalClose: {
+        padding: 6,
+        borderRadius: 16,
+        backgroundColor: '#F1F5F9',
+    },
+    prefOptionCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 14,
+        borderRadius: 14,
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1.5,
+        borderColor: '#E2E8F0',
+    },
+    prefOptionCardActive: {
+        backgroundColor: '#F0F9FF',
+        borderColor: BrandColors.primaryDeep,
+    },
+    prefOptionIcon: {
+        width: 38,
+        height: 38,
+        borderRadius: 12,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    prefOptionTitle: {
+        fontSize: 15,
+        fontFamily: Typography.fontFamily.bold,
+        color: '#0F172A',
+    },
+    prefOptionDesc: {
+        fontSize: 12,
+        fontFamily: Typography.fontFamily.medium,
+        color: '#64748B',
+        marginTop: 1,
     },
 });

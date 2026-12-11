@@ -92,6 +92,37 @@ const calculateGuestCourierTotals = (items: CourierCartItem[]) => {
 
 const CourierCartContext = createContext<CourierCartContextType | undefined>(undefined);
 
+function recomputeOptimisticCourierCart(
+  prevCart: CourierCartData,
+  updatedItems: CourierCartItem[]
+): CourierCartData {
+  const totalItems = updatedItems.reduce((acc, it) => acc + (it.quantity || 1), 0);
+  const subtotal = updatedItems.reduce((acc, it) => acc + (it.price || 0) * (it.quantity || 1), 0);
+  const mrpTotal = updatedItems.reduce((acc, it) => acc + ((it.mrp || it.price || 0) * (it.quantity || 1)), 0);
+  const discount = Math.max(0, mrpTotal - subtotal);
+  const freeDelivery = !!prevCart.appliedOffers?.freeDelivery;
+  const offerDiscount = prevCart.appliedOffers?.totalDiscount || 0;
+  const courierDeliveryCharge = updatedItems.length === 0
+    ? 0
+    : (prevCart.totals?.courierDeliveryCharge ?? 40);
+  const totalPayable = updatedItems.length === 0
+    ? 0
+    : Math.max(0, subtotal - offerDiscount + (freeDelivery ? 0 : courierDeliveryCharge));
+
+  return {
+    ...prevCart,
+    items: updatedItems,
+    totalItems,
+    totals: {
+      subtotal,
+      mrpTotal,
+      discount,
+      courierDeliveryCharge,
+      totalPayable,
+    },
+  };
+}
+
 export const CourierCartProvider = ({ children }: { children: ReactNode }) => {
   const { isAuthenticated } = useAuth();
   const [courierCart, setCourierCart] = useState<CourierCartData | null>(null);
@@ -276,12 +307,10 @@ export const CourierCartProvider = ({ children }: { children: ReactNode }) => {
     setCourierCart(prevCart => {
       previousCart = prevCart;
       if (!prevCart) return null;
-      return {
-        ...prevCart,
-        items: prevCart.items.map(item =>
-          item._id === cartId ? { ...item, quantity } : item
-        ),
-      };
+      const updatedItems = prevCart.items.map(item =>
+        item._id === cartId ? { ...item, quantity } : item
+      );
+      return recomputeOptimisticCourierCart(prevCart, updatedItems);
     });
 
     try {
@@ -327,10 +356,8 @@ export const CourierCartProvider = ({ children }: { children: ReactNode }) => {
     setCourierCart(prevCart => {
       previousCart = prevCart;
       if (!prevCart) return null;
-      return {
-        ...prevCart,
-        items: prevCart.items.filter(item => item._id !== itemId),
-      };
+      const updatedItems = prevCart.items.filter(item => item._id !== itemId);
+      return recomputeOptimisticCourierCart(prevCart, updatedItems);
     });
 
     try {

@@ -17,6 +17,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandColors } from '@/constants/theme';
+import { useGender, GenderPreference } from '@/context/GenderContext';
+import { useAlert } from '@/context/AlertContext';
 
 // Safe import of expo-device — native module may not be available in Expo Go or Web
 let Device: { isDevice: boolean; totalMemory?: number } = { isDevice: Platform.OS !== 'web' };
@@ -209,7 +211,13 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
     const flatListRef = useRef<FlatList>(null);
     const scrollX = useRef(new Animated.Value(0)).current;
     const [currentIndex, setCurrentIndex] = useState(0);
+    const [showGenderStep, setShowGenderStep] = useState(false);
+    const [selectedPref, setSelectedPref] = useState<GenderPreference | null>(null);
+    const [savingPref, setSavingPref] = useState(false);
     const { top, bottom } = useSafeAreaInsets();
+    const { setGenderPreference } = useGender();
+    const showAlert = useAlert();
+    const logoSource = require('../../assets/images/logo/logo.png');
 
     const randomAssets = useRef(
         (() => {
@@ -265,9 +273,159 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
                 animated: true,
             });
         } else {
-            onComplete();
+            setShowGenderStep(true);
         }
     };
+
+    const handleConfirmGender = async () => {
+        if (!selectedPref || savingPref) return;
+        setSavingPref(true);
+        try {
+            await setGenderPreference(selectedPref);
+            const title =
+                selectedPref === 'male'
+                    ? 'Men Selected as Default'
+                    : selectedPref === 'female'
+                        ? 'Women Selected as Default'
+                        : 'Women Set as Starting Default';
+            const message =
+                selectedPref === 'prefer_not_to_say'
+                    ? 'Your top filter starts on Women and will automatically remember whichever section you browse last. You can change this anytime in Profile.'
+                    : `Your top navigation filter is now defaulted to ${selectedPref === 'male' ? 'Men' : 'Women'}. You can change this anytime in Profile.`;
+            showAlert({
+                title,
+                message,
+                type: 'success',
+                buttons: [{ text: 'Continue', onPress: onComplete }],
+            });
+        } finally {
+            setSavingPref(false);
+        }
+    };
+
+    const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
+        if (viewableItems && viewableItems.length > 0 && viewableItems[0].index != null) {
+            const newIndex = viewableItems[0].index;
+            setCurrentIndex(newIndex);
+        }
+    }).current;
+
+    const viewabilityConfig = useRef({
+        viewAreaCoveragePercentThreshold: 50,
+    }).current;
+
+    if (showGenderStep) {
+        const GENDER_OPTIONS: {
+            key: GenderPreference;
+            label: string;
+            subtitle: string;
+            icon: keyof typeof Ionicons.glyphMap;
+        }[] = [
+            {
+                key: 'male',
+                label: 'Male',
+                subtitle: 'Default top navigation filter to Men',
+                icon: 'man-outline',
+            },
+            {
+                key: 'female',
+                label: 'Female',
+                subtitle: 'Default top navigation filter to Women',
+                icon: 'woman-outline',
+            },
+            {
+                key: 'prefer_not_to_say',
+                label: 'Prefer not to say',
+                subtitle: 'Starts with Women & remembers the last section you used',
+                icon: 'sparkles-outline',
+            },
+        ];
+
+        return (
+            <View className="flex-1 bg-white" style={{ paddingTop: Math.max(top, 20) + 16, paddingBottom: Math.max(bottom, 20) + 16, paddingHorizontal: 24 }}>
+                <StatusBar style="dark" />
+                <Image source={logoSource} style={{ width: 136, height: 36, marginBottom: 28 }} resizeMode="contain" />
+
+                <Text className="text-[28px] font-extrabold text-slate-900 tracking-tight mb-2">
+                    Who are you shopping for?
+                </Text>
+                <Text className="text-[14px] text-slate-500 leading-5 mb-7">
+                    We&apos;ll set this as your default top filter so you see the most relevant styles right away.
+                </Text>
+
+                <View style={{ gap: 12, flex: 1 }}>
+                    {GENDER_OPTIONS.map((opt) => {
+                        const isSelected = selectedPref === opt.key;
+                        return (
+                            <TouchableOpacity
+                                key={opt.key}
+                                activeOpacity={0.8}
+                                onPress={() => setSelectedPref(opt.key)}
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected: isSelected }}
+                                style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    padding: 16,
+                                    borderRadius: 18,
+                                    borderWidth: 1.5,
+                                    borderColor: isSelected ? BrandColors.primaryDeep : '#E2E8F0',
+                                    backgroundColor: isSelected ? '#F0F9FF' : '#F8FAFC',
+                                    gap: 14,
+                                }}
+                            >
+                                <View
+                                    style={{
+                                        width: 44,
+                                        height: 44,
+                                        borderRadius: 14,
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        backgroundColor: isSelected ? BrandColors.primaryDeep : '#FFFFFF',
+                                        borderWidth: 1,
+                                        borderColor: isSelected ? BrandColors.primaryDeep : '#E2E8F0',
+                                    }}
+                                >
+                                    <Ionicons name={opt.icon} size={22} color={isSelected ? '#FFFFFF' : '#334155'} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ fontSize: 16, fontWeight: '700', color: '#0F172A' }}>{opt.label}</Text>
+                                    <Text style={{ fontSize: 12.5, color: '#64748B', marginTop: 2 }}>{opt.subtitle}</Text>
+                                </View>
+                                <Ionicons
+                                    name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+                                    size={22}
+                                    color={isSelected ? BrandColors.primaryDeep : '#94A3B8'}
+                                />
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
+
+                <TouchableOpacity
+                    onPress={handleConfirmGender}
+                    disabled={!selectedPref || savingPref}
+                    activeOpacity={0.85}
+                    style={{
+                        borderRadius: 16,
+                        overflow: 'hidden',
+                        opacity: !selectedPref || savingPref ? 0.5 : 1,
+                    }}
+                >
+                    <LinearGradient
+                        colors={BrandColors.buttonGradient}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={{ paddingVertical: 16, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                        <Text style={{ fontSize: 16, fontWeight: '700', color: '#FFFFFF' }}>
+                            Continue
+                        </Text>
+                    </LinearGradient>
+                </TouchableOpacity>
+            </View>
+        );
+    }
 
     const getItemLayout = (_: any, index: number) => ({
         length: width,
@@ -292,22 +450,8 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
         }
     };
 
-    const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
-        if (viewableItems && viewableItems.length > 0 && viewableItems[0].index != null) {
-            const newIndex = viewableItems[0].index;
-            setCurrentIndex(newIndex);
-        }
-    }).current;
-
-    const viewabilityConfig = useRef({
-        viewAreaCoveragePercentThreshold: 50,
-    }).current;
-
     const isLastSlide = currentIndex === SLIDES.length - 1;
     const currentSlide = SLIDES[currentIndex];
-
-    // Attempting to resolve the logo
-    const logoSource = require('../../assets/images/logo/logo.png');
 
     const renderSlide = ({ item, index }: { item: typeof SLIDES[0]; index: number }) => {
         const inputRange = [(index - 1) * width, index * width, (index + 1) * width];
@@ -423,7 +567,7 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
                 <TouchableOpacity 
                     style={{ top: Math.max(top, 20) + 10 }}
                     className="absolute right-6 z-10 px-4 py-1.5 rounded-full border border-slate-200 bg-white/90 shadow-sm" 
-                    onPress={onComplete} 
+                    onPress={() => setShowGenderStep(true)} 
                     activeOpacity={0.7}
                 >
                     <Text className="text-slate-700 text-[12px] font-bold tracking-widest uppercase">Skip</Text>
@@ -533,7 +677,7 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
 
                 <View className="h-6 mt-3 w-full items-center justify-center">
                     {isLastSlide ? (
-                        <TouchableOpacity onPress={onComplete} activeOpacity={0.7} className="py-1">
+                        <TouchableOpacity onPress={() => setShowGenderStep(true)} activeOpacity={0.7} className="py-1">
                             <Text style={{ color: BrandColors.primaryDark }} className="text-sm font-bold tracking-tight">
                                 Explore FlashFits →
                             </Text>

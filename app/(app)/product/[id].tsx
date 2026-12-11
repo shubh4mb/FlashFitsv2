@@ -77,8 +77,8 @@ const ProductDetailPage = () => {
   const { isAuthenticated } = useAuth();
 
   const { toggleWishlist, isInWishlist } = useWishlist();
-  const { cart, addToCart: addItemToCart } = useCart();
-  const { courierCart, addToCourierCart: addItemToCourierCart } = useCourierCart();
+  const { cart, addToCart: addItemToCart, updateQuantity: updateTBQuantity, removeItem: removeTBItem } = useCart();
+  const { courierCart, addToCourierCart: addItemToCourierCart, updateQuantity: updateCourierQuantity, removeItem: removeCourierItem } = useCourierCart();
   const { offers: availableOffers, flashSales } = useOffers();
   const [merchantOffers, setMerchantOffers] = useState<Offer[]>([]);
   const instantCartCount = cart?.merchantCarts?.length || 0;
@@ -697,21 +697,37 @@ const ProductDetailPage = () => {
     return match || availableSizes[0] || product.variants[0];
   }, [product?.variants, selectedColor, selectedSize, availableSizes]);
 
-  // Check how many of the selected variant/size are currently in user's cart
-  const currentInCartQty = useMemo(() => {
-    if (!product || !selectedSize || !activeVariant) return 0;
-    const isWh = selectedFulfillmentMode === 'flashmart';
-    const isCourier = selectedFulfillmentMode === 'courier';
-    const targetCartItems = isCourier ? (courierCart?.items || []) : (cart?.items || []);
-
-    const existing = targetCartItems.find((i: any) =>
+  // Check if the selected variant/size is currently in user's Try & Buy or Courier cart
+  const currentInCartEntry = useMemo(() => {
+    if (!product || !selectedSize || !activeVariant) return null;
+    const matchesItem = (i: any) =>
       String(i.productId?._id || i.productId) === String(product._id) &&
       (String(i.variantId) === String(activeVariant._id) || i.size === selectedSize) &&
-      i.size === selectedSize &&
-      (isCourier ? true : (isWh ? i.source === 'warehouse' : i.source !== 'warehouse'))
-    );
-    return existing?.quantity || 0;
+      i.size === selectedSize;
+
+    const tbItems = cart?.items || [];
+    const courierItems = courierCart?.items || [];
+
+    if (selectedFulfillmentMode === 'courier') {
+      const cItem = courierItems.find(matchesItem);
+      if (cItem) return { item: cItem, isCourier: true };
+      const tbItem = tbItems.find(matchesItem);
+      if (tbItem) return { item: tbItem, isCourier: false };
+      return null;
+    }
+
+    const isWh = selectedFulfillmentMode === 'flashmart';
+    const preferredTb = tbItems.find((i: any) =>
+      matchesItem(i) && (isWh ? i.source === 'warehouse' : i.source !== 'warehouse')
+    ) || tbItems.find(matchesItem);
+    if (preferredTb) return { item: preferredTb, isCourier: false };
+
+    const fallbackCourier = courierItems.find(matchesItem);
+    if (fallbackCourier) return { item: fallbackCourier, isCourier: true };
+    return null;
   }, [product, selectedSize, activeVariant, selectedFulfillmentMode, courierCart?.items, cart?.items]);
+
+  const currentInCartQty = currentInCartEntry?.item?.quantity || 0;
 
   const activeVariantStock = useMemo(() => {
     if (!activeVariant) return 0;
@@ -723,6 +739,39 @@ const ProductDetailPage = () => {
   }, [activeVariant, selectedSize]);
 
   const isMaxStockInCart = selectedSize ? (activeVariantStock > 0 && currentInCartQty >= activeVariantStock) : false;
+
+  const [isUpdatingQty, setIsUpdatingQty] = useState(false);
+
+  const handleInPageQtyChange = async (delta: -1 | 1) => {
+    if (!currentInCartEntry || isUpdatingQty) return;
+    const { item, isCourier } = currentInCartEntry;
+    const nextQty = (item.quantity || 1) + delta;
+
+    if (delta > 0 && activeVariantStock > 0 && nextQty > activeVariantStock) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      showToast({ message: `Only ${activeVariantStock} left in stock`, type: 'warning' });
+      return;
+    }
+
+    setIsUpdatingQty(true);
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (nextQty <= 0) {
+        if (isCourier) await removeCourierItem(item._id);
+        else await removeTBItem(item._id);
+      } else {
+        if (isCourier) await updateCourierQuantity(item._id, nextQty);
+        else await updateTBQuantity(item._id, nextQty);
+      }
+    } catch (err: any) {
+      showToast({
+        message: err?.response?.data?.message || 'Could not update quantity.',
+        type: 'error',
+      });
+    } finally {
+      setIsUpdatingQty(false);
+    }
+  };
 
   // Fetch merchant-specific offers for this product's store
   const productMerchantId = useMemo(() => {
@@ -1677,63 +1726,112 @@ const ProductDetailPage = () => {
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.cartBtn, (isAdding || isEntirelyOutOfStock || isMaxStockInCart) && { opacity: 0.85 }]}
-          onPress={handleOpenDeliveryOptions}
-          activeOpacity={0.85}
-          disabled={isAdding || isEntirelyOutOfStock}
-          accessibilityRole="button"
-          accessibilityLabel={
-            isStoreInactive
-              ? 'Store inactive'
-              : isEntirelyOutOfStock
-                ? 'Out of stock'
-                : isMaxStockInCart
-                  ? 'Maximum quantity in bag'
-                  : 'Add to bag'
-          }
-          accessibilityState={{ disabled: isAdding || isEntirelyOutOfStock }}
-        >
-          <LinearGradient
-            colors={
-              isEntirelyOutOfStock 
-                ? ['#64748B', '#475569'] 
-                : isMaxStockInCart 
-                  ? ['#475569', '#334155'] 
-                  : (theme.buttonGradient || BrandColors.buttonGradient)
-            }
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[StyleSheet.absoluteFill, { borderRadius: 14 }]}
-          />
-          {isAdding ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
-          ) : (
-            <>
-              <Ionicons 
-                name={
-                  isEntirelyOutOfStock 
-                    ? "alert-circle-outline" 
-                    : isMaxStockInCart 
-                      ? "checkmark-circle-outline" 
-                      : "bag-handle-outline"
-                } 
-                size={18} 
-                color="#FFFFFF" 
-                style={{ marginRight: 8 }} 
+        {currentInCartEntry && !isStoreInactive && !isEntirelyOutOfStock ? (
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={styles.inPageStepper}>
+              <TouchableOpacity
+                style={styles.inPageStepBtn}
+                onPress={() => handleInPageQtyChange(-1)}
+                disabled={isUpdatingQty}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Decrease quantity in cart"
+              >
+                <Ionicons
+                  name={currentInCartQty <= 1 ? 'trash-outline' : 'remove'}
+                  size={17}
+                  color={currentInCartQty <= 1 ? '#EF4444' : '#0F172A'}
+                />
+              </TouchableOpacity>
+              <Text style={styles.inPageStepQty}>{currentInCartQty}</Text>
+              <TouchableOpacity
+                style={[styles.inPageStepBtn, isMaxStockInCart && { opacity: 0.4 }]}
+                onPress={() => handleInPageQtyChange(1)}
+                disabled={isUpdatingQty}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Increase quantity in cart"
+              >
+                <Ionicons name="add" size={18} color="#0F172A" />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.cartBtn}
+              onPress={() => router.push('/(app)/cart' as any)}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Go to cart"
+            >
+              <LinearGradient
+                colors={theme.buttonGradient || BrandColors.buttonGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={[StyleSheet.absoluteFill, { borderRadius: 14 }]}
               />
-              <Text style={styles.cartBtnText}>
-                {isStoreInactive 
-                  ? 'STORE INACTIVE' 
-                  : isEntirelyOutOfStock 
-                    ? 'OUT OF STOCK' 
-                    : isMaxStockInCart 
-                      ? (activeVariantStock === 1 ? 'MAX IN BAG (1 LEFT)' : 'MAX QUANTITY IN BAG') 
-                      : 'ADD TO BAG'}
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
+              <Ionicons name="bag-check-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+              <Text style={styles.cartBtnText}>GO TO CART</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={[styles.cartBtn, (isAdding || isEntirelyOutOfStock || isMaxStockInCart) && { opacity: 0.85 }]}
+            onPress={handleOpenDeliveryOptions}
+            activeOpacity={0.85}
+            disabled={isAdding || isEntirelyOutOfStock}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isStoreInactive
+                ? 'Store inactive'
+                : isEntirelyOutOfStock
+                  ? 'Out of stock'
+                  : isMaxStockInCart
+                    ? 'Maximum quantity in bag'
+                    : 'Add to bag'
+            }
+            accessibilityState={{ disabled: isAdding || isEntirelyOutOfStock }}
+          >
+            <LinearGradient
+              colors={
+                isEntirelyOutOfStock 
+                  ? ['#64748B', '#475569'] 
+                  : isMaxStockInCart 
+                    ? ['#475569', '#334155'] 
+                    : (theme.buttonGradient || BrandColors.buttonGradient)
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: 14 }]}
+            />
+            {isAdding ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <>
+                <Ionicons 
+                  name={
+                    isEntirelyOutOfStock 
+                      ? "alert-circle-outline" 
+                      : isMaxStockInCart 
+                        ? "checkmark-circle-outline" 
+                        : "bag-handle-outline"
+                  } 
+                  size={18} 
+                  color="#FFFFFF" 
+                  style={{ marginRight: 8 }} 
+                />
+                <Text style={styles.cartBtnText}>
+                  {isStoreInactive 
+                    ? 'STORE INACTIVE' 
+                    : isEntirelyOutOfStock 
+                      ? 'OUT OF STOCK' 
+                      : isMaxStockInCart 
+                        ? (activeVariantStock === 1 ? 'MAX IN BAG (1 LEFT)' : 'MAX QUANTITY IN BAG') 
+                        : 'ADD TO BAG'}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Delivery Options Popup Modal (Sliding Bottom Sheet) */}
@@ -1960,41 +2058,39 @@ const ProductDetailPage = () => {
                 </View>
               )}
 
-              {/* Option 3: Pan-India Courier - Show when Try & Buy is unavailable or when store is offline as alternative */}
-              {(!hasAnyTryAndBuy || isMerchantOffline) && (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    setSelectedFulfillmentMode('courier');
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityLabel="Pan-India Courier, 2 to 4 days delivery"
-                  accessibilityState={{ checked: selectedFulfillmentMode === 'courier' }}
-                  style={[
-                    styles.fulfillmentCard,
-                    selectedFulfillmentMode === 'courier' && styles.fulfillmentCardActiveCourier,
-                  ]}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Ionicons
-                        name={selectedFulfillmentMode === 'courier' ? "radio-button-on" : "radio-button-off"}
-                        size={18}
-                        color={selectedFulfillmentMode === 'courier' ? BrandColors.primaryDeep : '#64748B'}
-                      />
-                      <Ionicons name="cube-outline" size={16} color="#64748B" />
-                      <Text style={styles.fulfillmentTitle}>Pan-India Courier</Text>
-                    </View>
-                    <View style={[styles.fulfillmentBadge, { backgroundColor: '#F1F5F9' }]}>
-                      <Text style={[styles.fulfillmentBadgeText, { color: '#475569' }]}>2–4 DAYS</Text>
-                    </View>
+              {/* Option 3: Pan-India Courier - Always available as standard delivery option */}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  setSelectedFulfillmentMode('courier');
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+                accessibilityRole="radio"
+                accessibilityLabel="Pan-India Courier, 2 to 4 days delivery"
+                accessibilityState={{ checked: selectedFulfillmentMode === 'courier' }}
+                style={[
+                  styles.fulfillmentCard,
+                  selectedFulfillmentMode === 'courier' && styles.fulfillmentCardActiveCourier,
+                ]}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Ionicons
+                      name={selectedFulfillmentMode === 'courier' ? "radio-button-on" : "radio-button-off"}
+                      size={18}
+                      color={selectedFulfillmentMode === 'courier' ? BrandColors.primaryDeep : '#64748B'}
+                    />
+                    <Ionicons name="cube-outline" size={16} color="#64748B" />
+                    <Text style={styles.fulfillmentTitle}>Pan-India Courier</Text>
                   </View>
-                  <Text style={[styles.fulfillmentSub, { marginLeft: 26 }]}>
-                    📦 Standard Doorstep Courier Delivery (2-4 Days)
-                  </Text>
-                </TouchableOpacity>
-              )}
+                  <View style={[styles.fulfillmentBadge, { backgroundColor: '#F1F5F9' }]}>
+                    <Text style={[styles.fulfillmentBadgeText, { color: '#475569' }]}>2–4 DAYS</Text>
+                  </View>
+                </View>
+                <Text style={[styles.fulfillmentSub, { marginLeft: 26 }]}>
+                  📦 Standard Doorstep Courier Delivery (2-4 Days)
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {/* Confirm Add Button */}
@@ -3271,6 +3367,29 @@ const styles = StyleSheet.create({
     fontSize: 7.5,
     fontFamily: Typography.fontFamily.bold,
     letterSpacing: -0.1,
+  },
+  inPageStepper: {
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    paddingHorizontal: 4,
+  },
+  inPageStepBtn: {
+    width: 36,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inPageStepQty: {
+    minWidth: 26,
+    textAlign: 'center',
+    fontSize: 15,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#0F172A',
   },
 });
 

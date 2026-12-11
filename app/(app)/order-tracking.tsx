@@ -401,6 +401,7 @@ export default function OrderTrackingScreen() {
   const [selectedOfferForDetails, setSelectedOfferForDetails] = useState<any | null>(null);
   const [mapInteracting, setMapInteracting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [helpModalVisible, setHelpModalVisible] = useState(false);
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{
     code: string;
@@ -1741,83 +1742,31 @@ export default function OrderTrackingScreen() {
   };
 
   const handleHelp = () => {
-    if (order?.riderUnresponsiveReport?.status === 'pending') {
-      Alert.alert('Rider Reported', 'You have already reported the rider. An admin is reviewing it.');
-      return;
-    }
+    setHelpModalVisible(true);
+  };
 
-    if (isCancelled) {
-      Alert.alert(
-        "Cancellation Support",
-        "How can we assist you with this cancelled order?",
-        [
-          {
-            text: "Refund Status Inquiry",
-            onPress: () =>
-              router.push({
-                pathname: '/(app)/help-center' as any,
-                params: { orderId: cleanOrderId, category: 'refund_issue' },
-              }),
-          },
-          {
-            text: "Report Unexpected Cancellation",
-            onPress: () =>
-              router.push({
-                pathname: '/(app)/help-center' as any,
-                params: { orderId: cleanOrderId, category: 'other' },
-              }),
-          },
-          {
-            text: "Other Support / FAQs",
-            onPress: () =>
-              router.push({
-                pathname: '/(app)/help-center' as any,
-                params: { orderId: cleanOrderId },
-              }),
-          },
-          { text: "Cancel", style: "cancel" },
-        ]
+  const navigateHelpCategory = (category?: string, includeItems = false) => {
+    setHelpModalVisible(false);
+    const params: Record<string, string> = { orderId: cleanOrderId };
+    if (category) params.category = category;
+    if (includeItems) {
+      params.itemsJson = JSON.stringify(
+        items
+          .filter((i) => i.status !== 'out_of_stock')
+          .map((i) => ({
+            _id: i._id,
+            name: i.name,
+            image: i.image,
+            size: i.size,
+            price: i.price,
+            tryStatus: i.tryStatus,
+          }))
       );
-      return;
     }
-
-    Alert.alert(
-      "Help & Issue Support",
-      "How can we assist you with this order?",
-      [
-        {
-          text: "Report Damaged / Wrong Item",
-          onPress: () =>
-            router.push({
-              pathname: '/(app)/help-center' as any,
-              params: {
-                orderId: cleanOrderId,
-                category: 'damaged_product',
-                itemsJson: JSON.stringify(
-                  items.filter((i) => i.status !== 'out_of_stock').map((i) => ({
-                    _id: i._id,
-                    name: i.name,
-                    image: i.image,
-                    size: i.size,
-                    price: i.price,
-                    tryStatus: i.tryStatus,
-                  }))
-                ),
-              },
-            }),
-        },
-        { text: "Rider is unresponsive", onPress: handleReportRider },
-        {
-          text: "Other Support / FAQs",
-          onPress: () =>
-            router.push({
-              pathname: '/(app)/help-center' as any,
-              params: { orderId: cleanOrderId },
-            }),
-        },
-        { text: "Cancel", style: "cancel" },
-      ]
-    );
+    router.push({
+      pathname: '/(app)/help-center' as any,
+      params,
+    });
   };
 
   // ── Render Coupons & Offers Section (Used in both Selection stage and Post-try billing) ──
@@ -4184,6 +4133,152 @@ export default function OrderTrackingScreen() {
         isApplied={true}
       />
 
+      {/* ─── Themed Help & Issue Support Modal ─── */}
+      <Modal
+        visible={helpModalVisible}
+        transparent={true}
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setHelpModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <TouchableWithoutFeedback onPress={() => setHelpModalVisible(false)}>
+            <View style={styles.modalBackdrop} />
+          </TouchableWithoutFeedback>
+
+          <View style={styles.confirmSheetContainer}>
+            <View style={styles.confirmDragHandle} />
+            <View style={styles.confirmModalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.confirmModalTitle}>
+                  {isCancelled ? 'Cancellation Support' : 'Help & Issue Support'}
+                </Text>
+                <Text style={styles.confirmModalSubtitle}>
+                  {isCancelled
+                    ? 'How can we assist you with this cancelled order?'
+                    : 'How can we assist you with this order?'}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setHelpModalVisible(false)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={styles.confirmCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close help dialog"
+              >
+                <Ionicons name="close" size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.helpOptionsList}>
+              {isCancelled ? (
+                <>
+                  <TouchableOpacity
+                    style={styles.helpOptionCard}
+                    activeOpacity={0.75}
+                    onPress={() => navigateHelpCategory('refund_issue')}
+                  >
+                    <View style={[styles.helpOptionIcon, { backgroundColor: `${theme.primary}15` }]}>
+                      <Ionicons name="wallet-outline" size={18} color={theme.primary} />
+                    </View>
+                    <View style={styles.helpOptionBody}>
+                      <Text style={styles.helpOptionTitle}>Refund Status Inquiry</Text>
+                      <Text style={styles.helpOptionSub}>Check refund timeline or payment reversal</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.helpOptionCard}
+                    activeOpacity={0.75}
+                    onPress={() => navigateHelpCategory('other')}
+                  >
+                    <View style={[styles.helpOptionIcon, { backgroundColor: `${theme.primary}15` }]}>
+                      <Ionicons name="alert-circle-outline" size={18} color={theme.primary} />
+                    </View>
+                    <View style={styles.helpOptionBody}>
+                      <Text style={styles.helpOptionTitle}>Report Unexpected Cancellation</Text>
+                      <Text style={styles.helpOptionSub}>Tell us if this order was cancelled unexpectedly</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <TouchableOpacity
+                    style={styles.helpOptionCard}
+                    activeOpacity={0.75}
+                    onPress={() => navigateHelpCategory('damaged_product', true)}
+                  >
+                    <View style={[styles.helpOptionIcon, { backgroundColor: `${theme.primary}15` }]}>
+                      <Ionicons name="shirt-outline" size={18} color={theme.primary} />
+                    </View>
+                    <View style={styles.helpOptionBody}>
+                      <Text style={styles.helpOptionTitle}>Report Damaged / Wrong Item</Text>
+                      <Text style={styles.helpOptionSub}>Flag quality, sizing, or missing item issues</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.helpOptionCard,
+                      order?.riderUnresponsiveReport?.status === 'pending' && { opacity: 0.65 },
+                    ]}
+                    activeOpacity={0.75}
+                    disabled={order?.riderUnresponsiveReport?.status === 'pending'}
+                    onPress={() => {
+                      setHelpModalVisible(false);
+                      handleReportRider();
+                    }}
+                  >
+                    <View style={[styles.helpOptionIcon, { backgroundColor: '#FEF3C7' }]}>
+                      <Ionicons name="bicycle-outline" size={18} color="#D97706" />
+                    </View>
+                    <View style={styles.helpOptionBody}>
+                      <Text style={styles.helpOptionTitle}>
+                        {order?.riderUnresponsiveReport?.status === 'pending'
+                          ? 'Rider Reported (Under Review)'
+                          : 'Rider is unresponsive'}
+                      </Text>
+                      <Text style={styles.helpOptionSub}>
+                        {order?.riderUnresponsiveReport?.status === 'pending'
+                          ? 'An admin is already reviewing your report'
+                          : 'Notify our support team to check with your rider'}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+                  </TouchableOpacity>
+                </>
+              )}
+
+              <TouchableOpacity
+                style={styles.helpOptionCard}
+                activeOpacity={0.75}
+                onPress={() => navigateHelpCategory()}
+              >
+                <View style={[styles.helpOptionIcon, { backgroundColor: '#F1F5F9' }]}>
+                  <Ionicons name="help-buoy-outline" size={18} color="#475569" />
+                </View>
+                <View style={styles.helpOptionBody}>
+                  <Text style={styles.helpOptionTitle}>Other Support / FAQs</Text>
+                  <Text style={styles.helpOptionSub}>Browse help topics or open a support ticket</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.helpCancelBtn}
+              activeOpacity={0.8}
+              onPress={() => setHelpModalVisible(false)}
+            >
+              <Text style={styles.helpCancelText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* ─── Final Selection Confirmation Modal ─── */}
       <Modal
         visible={showConfirmModal}
@@ -6008,5 +6103,53 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 4,
     marginBottom: 8,
+  },
+  helpOptionsList: {
+    gap: 10,
+    marginBottom: 14,
+  },
+  helpOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 12,
+    gap: 12,
+  },
+  helpOptionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  helpOptionBody: {
+    flex: 1,
+    minWidth: 0,
+  },
+  helpOptionTitle: {
+    fontSize: 14,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#0F172A',
+  },
+  helpOptionSub: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.medium,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  helpCancelBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+  },
+  helpCancelText: {
+    fontSize: 14,
+    fontFamily: Typography.fontFamily.bold,
+    color: '#475569',
   },
 });

@@ -601,8 +601,12 @@ export default function CartScreen() {
     try {
       await moveToCourier({ merchantId });
       await refreshCourierCart();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast({ message: 'Moved items to Standard Cart.', type: 'success' });
+      setActiveTab('standard');
     } catch (error) {
       console.error("Move to courier failed:", error);
+      showToast({ message: 'Could not move items to Standard Cart.', type: 'error' });
     }
   };
 
@@ -756,7 +760,7 @@ export default function CartScreen() {
             accessibilityLabel={`Standard Cart, ${courierItems.length} ${courierItems.length === 1 ? 'item' : 'items'}`}
           >
             <Ionicons name="cart" size={18} color={activeTab === 'standard' ? BrandColors.matteBlack : '#64748B'} />
-            <Text style={[styles.tabText, activeTab === 'standard' && { color: BrandColors.matteBlack, fontWeight: '800' }]}>Cart</Text>
+            <Text style={[styles.tabText, activeTab === 'standard' && { color: BrandColors.matteBlack, fontWeight: '800' }]}>Standard</Text>
             {courierItems.length > 0 && <View style={[styles.badge, { backgroundColor: activeTab === 'standard' ? BrandColors.matteBlack : '#64748B' }]}><Text style={styles.badgeText}>{courierItems.length}</Text></View>}
           </TouchableOpacity>
         </View>
@@ -1152,6 +1156,21 @@ export default function CartScreen() {
                             <CartItem key={item._id} item={item} />
                           ))}
                         </View>
+
+                        {isEligible && mc.merchantId !== 'flashmart' && (
+                          <TouchableOpacity
+                            style={styles.switchToCourierRow}
+                            onPress={() => handleMoveToCourier(mc.merchantId)}
+                            activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Move ${mc.merchantDetails?.name || 'store'} items to Standard Courier cart`}
+                          >
+                            <Ionicons name="swap-horizontal-outline" size={14} color="#475569" />
+                            <Text style={styles.switchToCourierText}>
+                              Prefer direct delivery? <Text style={styles.switchToCourierLink}>Move to Standard Cart</Text>
+                            </Text>
+                          </TouchableOpacity>
+                        )}
 
                         {/* Coupon & Offers Section */}
                         <CouponInput
@@ -2700,5 +2719,29 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0C4A6E',
     fontFamily: Typography.fontFamily.bold,
+  },
+  switchToCourierRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 8,
+    marginBottom: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  switchToCourierText: {
+    fontSize: 12,
+    color: '#475569',
+    fontFamily: Typography.fontFamily.medium,
+  },
+  switchToCourierLink: {
+    color: '#0F172A',
+    fontFamily: Typography.fontFamily.bold,
+    textDecorationLine: 'underline',
   },
 });
