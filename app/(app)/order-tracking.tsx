@@ -1058,6 +1058,11 @@ export default function OrderTrackingScreen() {
 
     if (order?.couponCode) {
       const matchedOffer = order.appliedOffers?.find((o: any) => o.couponCode?.toUpperCase() === order.couponCode?.toUpperCase());
+      // Never treat an auto-applied offer (e.g. Welcome Gift Free Delivery with couponCode="FREEDELIVERY")
+      // as a manual coupon, otherwise applying FREE100 later would overwrite it in UI state.
+      if (matchedOffer && (matchedOffer.requiresCoupon === false || matchedOffer.autoApply === true)) {
+        return;
+      }
       const sName = matchedOffer?.merchantName || (matchedOffer?.scope === 'merchant' ? storeName : (matchedOffer?.scope === 'admin' ? undefined : storeName));
       setAppliedCoupon({
         code: order.couponCode,
