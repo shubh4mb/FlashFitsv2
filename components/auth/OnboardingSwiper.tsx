@@ -15,8 +15,12 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { BrandColors } from '@/constants/theme';
+import { useGender, GenderPreference } from '@/context/GenderContext';
+import { useAlert } from '@/context/AlertContext';
+import Icon from '@/components/common/Icon';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 
 // Safe import of expo-device — native module may not be available in Expo Go or Web
 let Device: { isDevice: boolean; totalMemory?: number } = { isDevice: Platform.OS !== 'web' };
@@ -37,8 +41,6 @@ const SLIDES = [
         title: 'Style, Delivered.',
         description:
             'Order multiple sizes and styles to your doorstep. No upfront payment—just a tiny delivery fee.',
-        gradient: ['#FFFFFF', '#F0F9FF', '#E0F2FE'] as const,
-        accentColor: BrandColors.primary,
     },
     {
         id: '2',
@@ -46,8 +48,6 @@ const SLIDES = [
         title: 'Try Before You Buy',
         description:
             'Your room is the fitting room. Our rider brings your picks in 30 minutes for a relaxed home try-on.',
-        gradient: ['#FFFFFF', '#F0F9FF', '#E0F2FE'] as const,
-        accentColor: BrandColors.primary,
     },
     {
         id: '3',
@@ -55,8 +55,6 @@ const SLIDES = [
         title: 'Keep What Fits',
         description:
             "Found your perfect match? Keep it and pay securely. Smart discounts are applied instantly.",
-        gradient: ['#FFFFFF', '#F0F9FF', '#E0F2FE'] as const,
-        accentColor: BrandColors.primary,
     },
     {
         id: '4',
@@ -64,8 +62,6 @@ const SLIDES = [
         title: 'Instant Returns',
         description:
             "Not your vibe? Hand it back to the rider right away. Zero return hassle, zero extra cost.",
-        gradient: ['#FFFFFF', '#F0F9FF', '#E0F2FE'] as const,
-        accentColor: BrandColors.primary,
     },
 ];
 
@@ -209,7 +205,15 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
     const flatListRef = useRef<FlatList>(null);
     const scrollX = useRef(new Animated.Value(0)).current;
     const [currentIndex, setCurrentIndex] = useState(0);
+    const [showGenderStep, setShowGenderStep] = useState(false);
+    const [selectedPref, setSelectedPref] = useState<GenderPreference | null>(null);
+    const [savingPref, setSavingPref] = useState(false);
     const { top, bottom } = useSafeAreaInsets();
+    const { setGenderPreference } = useGender();
+    const showAlert = useAlert();
+    const logoSource = require('../../assets/images/logo/logo.png');
+    const { tokens, isSeasonal } = useTheme();
+    const themedStyles = useThemedStyles(createThemedStyles);
 
     const randomAssets = useRef(
         (() => {
@@ -265,9 +269,159 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
                 animated: true,
             });
         } else {
-            onComplete();
+            setShowGenderStep(true);
         }
     };
+
+    const handleConfirmGender = async () => {
+        if (!selectedPref || savingPref) return;
+        setSavingPref(true);
+        try {
+            await setGenderPreference(selectedPref);
+            const title =
+                selectedPref === 'male'
+                    ? 'Men Selected as Default'
+                    : selectedPref === 'female'
+                        ? 'Women Selected as Default'
+                        : 'Women Set as Starting Default';
+            const message =
+                selectedPref === 'prefer_not_to_say'
+                    ? 'Your top filter starts on Women and will automatically remember whichever section you browse last. You can change this anytime in Profile.'
+                    : `Your top navigation filter is now defaulted to ${selectedPref === 'male' ? 'Men' : 'Women'}. You can change this anytime in Profile.`;
+            showAlert({
+                title,
+                message,
+                type: 'success',
+                buttons: [{ text: 'Continue', onPress: onComplete }],
+            });
+        } finally {
+            setSavingPref(false);
+        }
+    };
+
+    const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
+        if (viewableItems && viewableItems.length > 0 && viewableItems[0].index != null) {
+            const newIndex = viewableItems[0].index;
+            setCurrentIndex(newIndex);
+        }
+    }).current;
+
+    const viewabilityConfig = useRef({
+        viewAreaCoveragePercentThreshold: 50,
+    }).current;
+
+    if (showGenderStep) {
+        const GENDER_OPTIONS: {
+            key: GenderPreference;
+            label: string;
+            subtitle: string;
+            icon: keyof typeof Ionicons.glyphMap;
+        }[] = [
+            {
+                key: 'male',
+                label: 'Male',
+                subtitle: 'Default top navigation filter to Men',
+                icon: 'man-outline',
+            },
+            {
+                key: 'female',
+                label: 'Female',
+                subtitle: 'Default top navigation filter to Women',
+                icon: 'woman-outline',
+            },
+            {
+                key: 'prefer_not_to_say',
+                label: 'Prefer not to say',
+                subtitle: 'Starts with Women & remembers the last section you used',
+                icon: 'sparkles-outline',
+            },
+        ];
+
+        return (
+            <View className="flex-1 bg-white" style={{ paddingTop: Math.max(top, 20) + 16, paddingBottom: Math.max(bottom, 20) + 16, paddingHorizontal: 24 }}>
+                <StatusBar style="dark" />
+                <Image source={logoSource} style={{ width: 136, height: 36, marginBottom: 28 }} resizeMode="contain" />
+
+                <Text className="text-[28px] font-extrabold text-slate-900 tracking-tight mb-2">
+                    Who are you shopping for?
+                </Text>
+                <Text className="text-[14px] text-slate-500 leading-5 mb-7">
+                    We&apos;ll set this as your default top filter so you see the most relevant styles right away.
+                </Text>
+
+                <View style={{ gap: 12, flex: 1 }}>
+                    {GENDER_OPTIONS.map((opt) => {
+                        const isSelected = selectedPref === opt.key;
+                        return (
+                            <TouchableOpacity
+                                key={opt.key}
+                                activeOpacity={0.8}
+                                onPress={() => setSelectedPref(opt.key)}
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected: isSelected }}
+                                style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    padding: 16,
+                                    borderRadius: 18,
+                                    borderWidth: 1.5,
+                                    borderColor: isSelected ? BrandColors.primaryDeep : '#E2E8F0',
+                                    backgroundColor: isSelected ? '#F0F9FF' : '#F8FAFC',
+                                    gap: 14,
+                                }}
+                            >
+                                <View
+                                    style={{
+                                        width: 44,
+                                        height: 44,
+                                        borderRadius: 14,
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        backgroundColor: isSelected ? BrandColors.primaryDeep : '#FFFFFF',
+                                        borderWidth: 1,
+                                        borderColor: isSelected ? BrandColors.primaryDeep : '#E2E8F0',
+                                    }}
+                                >
+                                    <Ionicons name={opt.icon} size={22} color={isSelected ? '#FFFFFF' : '#334155'} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ fontSize: 16, fontWeight: '700', color: '#0F172A' }}>{opt.label}</Text>
+                                    <Text style={{ fontSize: 12.5, color: '#64748B', marginTop: 2 }}>{opt.subtitle}</Text>
+                                </View>
+                                <Ionicons
+                                    name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+                                    size={22}
+                                    color={isSelected ? BrandColors.primaryDeep : '#94A3B8'}
+                                />
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
+
+                <TouchableOpacity
+                    onPress={handleConfirmGender}
+                    disabled={!selectedPref || savingPref}
+                    activeOpacity={0.85}
+                    style={{
+                        borderRadius: 16,
+                        overflow: 'hidden',
+                        opacity: !selectedPref || savingPref ? 0.5 : 1,
+                    }}
+                >
+                    <LinearGradient
+                        colors={BrandColors.buttonGradient}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={{ paddingVertical: 16, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                        <Text style={{ fontSize: 16, fontWeight: '700', color: '#FFFFFF' }}>
+                            Continue
+                        </Text>
+                    </LinearGradient>
+                </TouchableOpacity>
+            </View>
+        );
+    }
 
     const getItemLayout = (_: any, index: number) => ({
         length: width,
@@ -292,22 +446,7 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
         }
     };
 
-    const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
-        if (viewableItems && viewableItems.length > 0 && viewableItems[0].index != null) {
-            const newIndex = viewableItems[0].index;
-            setCurrentIndex(newIndex);
-        }
-    }).current;
-
-    const viewabilityConfig = useRef({
-        viewAreaCoveragePercentThreshold: 50,
-    }).current;
-
     const isLastSlide = currentIndex === SLIDES.length - 1;
-    const currentSlide = SLIDES[currentIndex];
-
-    // Attempting to resolve the logo
-    const logoSource = require('../../assets/images/logo/logo.png');
 
     const renderSlide = ({ item, index }: { item: typeof SLIDES[0]; index: number }) => {
         const inputRange = [(index - 1) * width, index * width, (index + 1) * width];
@@ -343,41 +482,29 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
                     className="mb-10"
                 >
                     <View
-                        style={{
-                            backgroundColor: BrandColors.softCyan,
-                            borderColor: BrandColors.softCyanBorder,
-                            borderWidth: 1.5,
-                            shadowColor: BrandColors.primary,
-                            shadowOpacity: 0.22,
-                            shadowRadius: 24,
-                            shadowOffset: { width: 0, height: 8 },
-                            elevation: 6,
-                        }}
+                        style={[
+                            themedStyles.outerRing,
+                        ]}
                         className="w-[200px] h-[200px] rounded-full items-center justify-center border"
                     >
                         <View
-                            style={{
-                                backgroundColor: 'rgba(0, 194, 232, 0.12)',
-                                borderColor: 'rgba(0, 194, 232, 0.25)',
-                            }}
+                            style={themedStyles.innerRing}
                             className="w-[148px] h-[148px] rounded-full items-center justify-center border"
                         >
-                            <Ionicons name={item.icon as any} size={76} color={BrandColors.primary} />
+                            <Ionicons name={item.icon as any} size={76} color={tokens.brand.primary} />
                         </View>
                     </View>
                 </Animated.View>
 
                 <Animated.View
-                    style={{
-                        opacity: textOpacity,
-                        backgroundColor: BrandColors.softCyan,
-                        borderWidth: 1,
-                        borderColor: BrandColors.softCyanBorder,
-                    }}
+                    style={[
+                        { opacity: textOpacity },
+                        themedStyles.stepBadge,
+                    ]}
                     className="px-4 py-1.5 rounded-full mb-6"
                 >
                     <Text
-                        style={{ color: BrandColors.cyanDeep }}
+                        style={{ color: tokens.brand.deep }}
                         className="text-[10px] font-black tracking-[2px] uppercase"
                     >
                         STEP {index + 1} OF {SLIDES.length}
@@ -385,15 +512,15 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
                 </Animated.View>
 
                 <Animated.Text
-                    style={{ opacity: textOpacity, transform: [{ translateY: textTranslateY }] }}
-                    className="text-[34px] text-[#111418] font-extrabold text-center mb-4 tracking-tight leading-[42px]"
+                    style={[{ opacity: textOpacity, transform: [{ translateY: textTranslateY }] }, themedStyles.slideTitle]}
+                    className="text-[34px] font-extrabold text-center mb-4 tracking-tight leading-[42px]"
                 >
                     {item.title}
                 </Animated.Text>
 
                 <Animated.Text
-                    style={{ opacity: textOpacity, transform: [{ translateY: textTranslateY }] }}
-                    className="text-[16px] text-[#4B5563] font-medium text-center leading-[26px] px-2"
+                    style={[{ opacity: textOpacity, transform: [{ translateY: textTranslateY }] }, themedStyles.slideDescription]}
+                    className="text-[16px] font-medium text-center leading-[26px] px-2"
                 >
                     {item.description}
                 </Animated.Text>
@@ -406,7 +533,10 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
             <StatusBar style="dark" />
 
             {/* Sibling absolute background layout */}
-            <LinearGradient colors={currentSlide.gradient} style={[StyleSheet.absoluteFillObject, { zIndex: -2 }]} />
+            <LinearGradient
+                colors={[tokens.surface, tokens.bg, tokens.brand.soft]}
+                style={[StyleSheet.absoluteFillObject, { zIndex: -2 }]}
+            />
 
             {/* Floating Assets in Background */}
             <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
@@ -420,13 +550,13 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
             </View>
 
             {!isLastSlide && (
-                <TouchableOpacity 
-                    style={{ top: Math.max(top, 20) + 10 }}
-                    className="absolute right-6 z-10 px-4 py-1.5 rounded-full border border-slate-200 bg-white/90 shadow-sm" 
-                    onPress={onComplete} 
+                <TouchableOpacity
+                    style={[themedStyles.skipBtn, { top: Math.max(top, 20) + 10 }]}
+                    className="absolute right-6 z-10 px-4 py-1.5 rounded-full border shadow-sm"
+                    onPress={() => setShowGenderStep(true)}
                     activeOpacity={0.7}
                 >
-                    <Text className="text-slate-700 text-[12px] font-bold tracking-widest uppercase">Skip</Text>
+                    <Text style={themedStyles.skipText} className="text-[12px] font-bold tracking-widest uppercase">Skip</Text>
                 </TouchableOpacity>
             )}
 
@@ -477,7 +607,7 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
 
                         const dotBg = scrollX.interpolate({
                             inputRange: [(index - 1) * width, index * width, (index + 1) * width],
-                            outputRange: ['#CBD5E1', BrandColors.primary, '#CBD5E1'],
+                            outputRange: [tokens.borderStrong, tokens.brand.primary, tokens.borderStrong],
                             extrapolate: 'clamp',
                         });
 
@@ -496,22 +626,13 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
                 </View>
 
                 <TouchableOpacity
-                    style={{
-                        width: '100%',
-                        borderRadius: 16,
-                        overflow: 'hidden',
-                        shadowColor: BrandColors.primary,
-                        shadowOpacity: 0.35,
-                        shadowRadius: 14,
-                        shadowOffset: { width: 0, height: 6 },
-                        elevation: 5,
-                    }}
+                    style={themedStyles.ctaShadow}
                     onPress={handleNext}
                     activeOpacity={0.8}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
                     <LinearGradient
-                        colors={BrandColors.buttonGradient}
+                        colors={isSeasonal ? [tokens.cta.primary, tokens.cta.secondary] : [tokens.brand.primary, tokens.brand.dark]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
                         pointerEvents="none"
@@ -524,17 +645,17 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
                             gap: 8,
                         }}
                     >
-                        <Text style={{ fontSize: 17, fontWeight: '700', color: '#FFFFFF', letterSpacing: -0.3 }}>
+                        <Text style={[themedStyles.ctaText, { fontSize: 17, fontWeight: '700', letterSpacing: -0.3 }]}>
                             {isLastSlide ? 'Get Started' : 'Next'}
                         </Text>
-                        <Ionicons name={isLastSlide ? 'arrow-forward' : 'chevron-forward'} size={20} color="#FFFFFF" />
+                        <Icon name={isLastSlide ? 'arrow' : 'fwd'} size={20} color={tokens.cta.onPrimary} />
                     </LinearGradient>
                 </TouchableOpacity>
 
                 <View className="h-6 mt-3 w-full items-center justify-center">
                     {isLastSlide ? (
-                        <TouchableOpacity onPress={onComplete} activeOpacity={0.7} className="py-1">
-                            <Text style={{ color: BrandColors.primaryDark }} className="text-sm font-bold tracking-tight">
+                        <TouchableOpacity onPress={() => setShowGenderStep(true)} activeOpacity={0.7} className="py-1">
+                            <Text style={{ color: tokens.brand.dark }} className="text-sm font-bold tracking-tight">
                                 Explore FlashFits →
                             </Text>
                         </TouchableOpacity>
@@ -544,3 +665,51 @@ export default function OnboardingSwiper({ onComplete }: OnboardingSwiperProps) 
         </View>
     );
 }
+
+const createThemedStyles = (t: ThemeTokens) => StyleSheet.create({
+    outerRing: {
+        backgroundColor: t.brand.soft,
+        borderColor: t.brand.softLine,
+        borderWidth: 1.5,
+        shadowColor: t.brand.primary,
+        shadowOpacity: 0.22,
+        shadowRadius: 24,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 6,
+    },
+    innerRing: {
+        backgroundColor: 'rgba(0, 194, 232, 0.12)',
+        borderColor: 'rgba(0, 194, 232, 0.25)',
+    },
+    stepBadge: {
+        backgroundColor: t.brand.soft,
+        borderWidth: 1,
+        borderColor: t.brand.softLine,
+    },
+    slideTitle: {
+        color: t.text.matte,
+    },
+    slideDescription: {
+        color: t.text.secondary,
+    },
+    skipBtn: {
+        borderColor: t.border,
+        backgroundColor: t.surface,
+    },
+    skipText: {
+        color: t.text.secondary,
+    },
+    ctaShadow: {
+        width: '100%',
+        borderRadius: 16,
+        overflow: 'hidden',
+        shadowColor: t.brand.primary,
+        shadowOpacity: 0.35,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 6 },
+        elevation: 5,
+    },
+    ctaText: {
+        color: t.cta.onPrimary,
+    },
+});

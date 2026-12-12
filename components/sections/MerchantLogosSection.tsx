@@ -1,13 +1,13 @@
 import { fetchMerchants } from '@/api/merchants';
-import { ThemedText } from '@/components/common/themed-text';
-import { GenderThemes, Typography, SectionHeaderStyles } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
 import { useAddress, distanceInMeters, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
 import { useGender } from '@/context/GenderContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Dimensions,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,32 +16,39 @@ import {
 } from 'react-native';
 import Skeleton from '../common/Skeleton';
 import CompactStoreCard from '@/components/common/CompactStoreCard';
-import { Ionicons } from '@expo/vector-icons';
 
-const MerchantLogosSkeleton = () => (
-  <View style={styles.container}>
-    <View style={styles.header}>
-      <Skeleton width={100} height={20} />
-      <Skeleton width={60} height={16} />
-    </View>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <View key={i} style={styles.compactCard}>
-          <Skeleton width="100%" height={60} borderRadius={0} />
-          <View style={styles.compactInfo}>
-            <View style={{ position: 'absolute', top: -18, left: 8 }}>
-              <Skeleton width={36} height={36} borderRadius={8} />
-            </View>
-            <View style={{ marginTop: 20 }}>
-              <Skeleton width={80} height={12} style={{ marginBottom: 6 }} />
-              <Skeleton width={50} height={10} />
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const GRID_HORIZONTAL_PADDING = 20;
+const GRID_GAP = 10;
+const GRID_CARD_WIDTH = (SCREEN_WIDTH - GRID_HORIZONTAL_PADDING * 2 - GRID_GAP * 2) / 3;
+
+const MerchantLogosSkeleton = () => {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <Skeleton width={100} height={20} />
+        <Skeleton width={60} height={16} />
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <View key={i} style={styles.compactCard}>
+            <Skeleton width="100%" height={60} borderRadius={0} />
+            <View style={styles.compactInfo}>
+              <View style={{ position: 'absolute', top: -18, left: 8 }}>
+                <Skeleton width={36} height={36} borderRadius={8} />
+              </View>
+              <View style={{ marginTop: 20 }}>
+                <Skeleton width={80} height={12} style={{ marginBottom: 6 }} />
+                <Skeleton width={50} height={10} />
+              </View>
             </View>
           </View>
-        </View>
-      ))}
-    </ScrollView>
-  </View>
-);
+        ))}
+      </ScrollView>
+    </View>
+  );
+};
 
 interface Merchant {
   _id: string;
@@ -76,8 +83,8 @@ export default function MerchantLogosSection({
 }) {
   const router = useRouter();
   const { selectedGender } = useGender();
-  const { userLocation, selectedAddress, locationPermission } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { userLocation, selectedAddress } = useAddress();
+  const styles = useThemedStyles(createStyles);
 
   const hasLocation = Boolean(selectedAddress || userLocation);
 
@@ -142,15 +149,10 @@ export default function MerchantLogosSection({
         </TouchableOpacity>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        decelerationRate="normal"
-      >
-        {filteredMerchants.map((merchant) => {
+      <View style={styles.gridContent}>
+        {filteredMerchants.slice(0, 6).map((merchant) => {
           const distanceStr = getDistanceStr(merchant);
-          
+
           return (
             <View key={merchant._id}>
               <CompactStoreCard
@@ -170,16 +172,17 @@ export default function MerchantLogosSection({
                 }}
                 subInfoText={distanceStr}
                 subInfoIcon="location-outline"
+                containerStyle={{ width: GRID_CARD_WIDTH, marginRight: 0 }}
               />
             </View>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     marginBottom: 12,
   },
@@ -190,22 +193,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 16,
   },
-  title: SectionHeaderStyles.title,
-  viewAll: SectionHeaderStyles.viewAll,
+  title: {
+    fontSize: 15,
+    fontFamily: Typography.fontFamily.extraBold,
+    letterSpacing: -0.2,
+    color: t.text.primary,
+  },
+  viewAll: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.semiBold,
+    letterSpacing: 0.1,
+    color: t.cta.primary,
+  },
   scrollContent: {
     paddingLeft: 20,
     paddingRight: 4,
     paddingBottom: 8,
   },
+  gridContent: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: GRID_HORIZONTAL_PADDING,
+    gap: GRID_GAP,
+    paddingBottom: 8,
+  },
   compactCard: {
     width: 140,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: t.border,
     borderRadius: 12,
     marginRight: 12,
     overflow: 'hidden',
-    shadowColor: '#000',
+    shadowColor: t.text.matte,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
     shadowRadius: 6,

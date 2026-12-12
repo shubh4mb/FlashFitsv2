@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme } from '@/context/ThemeContext';
+import Icon, { IconName } from '@/components/common/Icon';
 
 interface OfferBadgeProps {
   type: string;
@@ -25,6 +27,7 @@ export default function OfferBadge({
   compact = false,
 }: OfferBadgeProps) {
   const [timeLeft, setTimeLeft] = useState('');
+  const { tokens } = useTheme();
 
   // Flash sale countdown
   useEffect(() => {
@@ -47,7 +50,7 @@ export default function OfferBadge({
   }, [isFlashSale, endDate]);
 
   // Determine colors and icon based on type
-  const config = getConfig(type);
+  const config = getConfig(type, tokens);
 
   const displayText = badgeText || getDefaultText(type, discountType, discountValue);
 
@@ -61,11 +64,11 @@ export default function OfferBadge({
 
   return (
     <View style={[styles.badge, { backgroundColor: config.bg, borderColor: config.border }]}>
-      <Ionicons name={config.icon as any} size={12} color={config.color} />
+      <Icon name={config.icon} size={12} color={config.color} />
       <Text style={[styles.badgeText, { color: config.color }]}>{displayText}</Text>
       {isFlashSale && timeLeft && (
         <View style={styles.countdown}>
-          <Ionicons name="time" size={10} color={config.color} />
+          <Icon name="clock" variant="filled" size={10} color={config.color} />
           <Text style={[styles.countdownText, { color: config.color }]}>{timeLeft}</Text>
         </View>
       )}
@@ -73,24 +76,24 @@ export default function OfferBadge({
   );
 }
 
-function getConfig(type: string) {
+function getConfig(type: string, tokens: ThemeTokens): { bg: string; border: string; color: string; icon: IconName } {
   switch (type) {
     case 'FLASH_SALE':
-      return { bg: '#FEF2F2', border: '#FECACA', color: '#DC2626', icon: 'flash' };
+      return { bg: tokens.status.errSoft, border: tokens.status.err, color: tokens.status.err, icon: 'flash' };
     case 'FIRST_TIME_USER':
-      return { bg: '#F0FDF4', border: '#BBF7D0', color: '#16A34A', icon: 'gift' };
+      return { bg: tokens.status.okSoft, border: tokens.status.ok, color: tokens.status.ok, icon: 'gift' };
     case 'CART_VALUE':
-      return { bg: '#FFF7ED', border: '#FED7AA', color: '#EA580C', icon: 'cart' };
+      return { bg: tokens.status.warnSoft, border: tokens.status.warn, color: tokens.status.warn, icon: 'cart' };
     case 'CATEGORY':
-      return { bg: '#EFF6FF', border: '#BFDBFE', color: '#2563EB', icon: 'pricetag' };
+      return { bg: tokens.brand.soft, border: tokens.brand.softLine, color: tokens.brand.dark, icon: 'pricetag' };
     case 'VENDOR_DISCOUNT':
-      return { bg: '#F5F3FF', border: '#DDD6FE', color: '#7C3AED', icon: 'storefront' };
+      return { bg: tokens.accent.soft, border: tokens.accent.primary, color: tokens.accent.primary, icon: 'storefront' };
     case 'VENDOR_MIN_ORDER':
-      return { bg: '#ECFDF5', border: '#A7F3D0', color: '#059669', icon: 'bicycle' };
+      return { bg: tokens.status.okSoft, border: tokens.status.ok, color: tokens.status.ok, icon: 'bicycle' };
     case 'VENDOR_CLEARANCE':
-      return { bg: '#FEF9C3', border: '#FDE68A', color: '#CA8A04', icon: 'flame' };
+      return { bg: tokens.status.warnSoft, border: tokens.status.warn, color: tokens.status.warn, icon: 'flame' };
     default:
-      return { bg: '#F1F5F9', border: '#E2E8F0', color: '#475569', icon: 'pricetags' };
+      return { bg: tokens.surfaceAlt, border: tokens.border, color: tokens.text.secondary, icon: 'pricetags' };
   }
 }
 

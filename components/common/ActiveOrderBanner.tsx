@@ -1,14 +1,14 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Platform, LayoutAnimation, UIManager, AppState } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, TouchableOpacity, Platform, LayoutAnimation, UIManager, AppState } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getAllOrders } from '@/api/orders';
-import { useGender } from '@/context/GenderContext';
-import { GenderThemes, BrandColors } from '@/constants/theme';
-import { joinOrderRoom, listenOrderUpdates, removeOrderListeners } from '@/sockets/order.socket';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { joinOrderRoom, listenOrderUpdates } from '@/sockets/order.socket';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/context/AuthContext';
+import Icon from '@/components/common/Icon';
 
 // Enable LayoutAnimation on Android
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -117,9 +117,9 @@ export default function ActiveOrderBanner() {
   const [isExpanded, setIsExpanded] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
-  const { selectedGender } = useGender();
   const { isAuthenticated } = useAuth();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
 
   const handleOrderPress = (order: any) => {
@@ -227,7 +227,10 @@ export default function ActiveOrderBanner() {
   if (activeOrders.length === 0) return null;
 
   const dynamicBottom = (Platform.OS === 'ios' ? 85 : 90) + insets.bottom + 16;
-  const gradientColors = (theme as any)?.buttonGradient || BrandColors.buttonGradient || ['#00C2E8', '#0088B8'];
+  const gradientColors: readonly [string, string] = isSeasonal
+    ? [tokens.hero.a, tokens.hero.b]
+    : [tokens.brand.primary, tokens.brand.dark];
+  const iconAccent = isSeasonal ? tokens.cta.primary : tokens.brand.primary;
 
   // Single active order: Render original style
   if (activeOrders.length === 1) {
@@ -247,7 +250,7 @@ export default function ActiveOrderBanner() {
           >
             <View style={styles.leftContent}>
               <View style={styles.iconContainer}>
-                <Ionicons name="cube" size={18} color={theme.primary || '#00C2E8'} />
+                <Icon name="box" variant="filled" size={18} color={iconAccent} />
               </View>
               <View style={styles.textContainer}>
                 <Text style={styles.title}>Track Order</Text>
@@ -256,7 +259,7 @@ export default function ActiveOrderBanner() {
                 </Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#fff" />
+            <Icon name="fwd" size={18} color={tokens.hero.ink} />
           </LinearGradient>
         </TouchableOpacity>
       </View>
@@ -305,11 +308,11 @@ export default function ActiveOrderBanner() {
           >
             <View style={styles.leftContent}>
               <View style={styles.iconContainer}>
-                <Ionicons name="layers" size={16} color={theme.primary || '#00C2E8'} />
+                <Icon name="layers" size={16} color={iconAccent} />
               </View>
               <Text style={styles.expandedTitle}>{activeOrders.length} Active Orders</Text>
             </View>
-            <Ionicons name="chevron-down" size={18} color="#fff" />
+            <Icon name="down" size={18} color={tokens.hero.ink} />
           </TouchableOpacity>
 
           {/* Divider */}
@@ -327,7 +330,7 @@ export default function ActiveOrderBanner() {
               onPress={() => handleOrderPress(order)}
             >
               <View style={styles.orderItemLeft}>
-                <Ionicons name="cube-outline" size={16} color="#fff" style={{ opacity: 0.85 }} />
+                <Icon name="box" size={16} color={tokens.hero.ink} style={{ opacity: 0.85 }} />
                 <View>
                   <Text style={styles.orderItemTitle}>
                     Order #{order?._id ? String(order._id).slice(-5).toUpperCase() : '------'}
@@ -337,7 +340,7 @@ export default function ActiveOrderBanner() {
                   </Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.7)" />
+              <Icon name="fwd" size={16} color={tokens.hero.muted} />
             </TouchableOpacity>
           ))}
         </LinearGradient>
@@ -355,14 +358,14 @@ export default function ActiveOrderBanner() {
           >
             <View style={styles.leftContent}>
               <View style={styles.iconContainer}>
-                <Ionicons name="layers" size={18} color={theme.primary || '#00C2E8'} />
+                <Icon name="layers" size={18} color={iconAccent} />
               </View>
               <View style={styles.textContainer}>
                 <Text style={styles.title}>{activeOrders.length} Active Orders</Text>
                 <Text style={styles.subtitle}>Tap to track</Text>
               </View>
             </View>
-            <Ionicons name="chevron-up" size={18} color="#fff" />
+            <Icon name="up" size={18} color={tokens.hero.ink} />
           </LinearGradient>
         </TouchableOpacity>
       )}
@@ -370,7 +373,7 @@ export default function ActiveOrderBanner() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   stackWrapper: {
     position: 'absolute',
     alignSelf: 'center',
@@ -379,7 +382,7 @@ const styles = StyleSheet.create({
   },
   touchableCard: {
     borderRadius: 16,
-    shadowColor: '#0088B8',
+    shadowColor: t.brand.dark,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
@@ -393,7 +396,7 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 16,
     elevation: 4,
-    shadowColor: '#0088B8',
+    shadowColor: t.brand.dark,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -413,7 +416,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconContainer: {
-    backgroundColor: '#fff',
+    backgroundColor: t.surface,
     borderRadius: 10,
     padding: 6,
     alignItems: 'center',
@@ -423,12 +426,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    color: '#fff',
+    color: t.hero.ink,
     fontSize: 13,
     fontWeight: 'bold',
   },
   subtitle: {
-    color: 'rgba(255, 255, 255, 0.9)',
+    color: t.hero.muted,
     fontSize: 11,
     fontWeight: '600',
     marginTop: 1,
@@ -437,7 +440,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 12,
     elevation: 8,
-    shadowColor: '#0088B8',
+    shadowColor: t.brand.dark,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
@@ -449,7 +452,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   expandedTitle: {
-    color: '#fff',
+    color: t.hero.ink,
     fontSize: 13,
     fontWeight: 'bold',
   },
@@ -472,12 +475,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   orderItemTitle: {
-    color: '#fff',
+    color: t.hero.ink,
     fontSize: 12,
     fontWeight: '700',
   },
   orderItemSub: {
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: t.hero.muted,
     fontSize: 10,
     fontWeight: '600',
     marginTop: 1,

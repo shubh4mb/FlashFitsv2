@@ -1,4 +1,3 @@
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -8,7 +7,6 @@ import {
     Animated,
     AppState,
     Dimensions,
-    Easing,
     PanResponder,
     Platform,
     StyleSheet,
@@ -20,8 +18,13 @@ import AnimatedReanimated, {
     useSharedValue,
     useAnimatedStyle,
     useFrameCallback,
+    withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Icon from "@/components/common/Icon";
+import { GarlandLights, GiftIcon } from "@/components/seasonal/SeasonalArt";
+import { ThemeTokens } from "@/constants/themes";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CATEGORY_GAP = 16;
@@ -32,21 +35,14 @@ const LOGO_SIZE = CATEGORY_ITEM_WIDTH * 0.95; // Slightly smaller than container
 const KEYWORDS = ['Sneakers', 'Jeans', 'Summer Wear', 'Accessories', 'T-Shirts', 'Jackets'];
 
 import { useCart } from "@/context/CartContext";
-import { useCampaign } from "@/context/CampaignContext";
 import { useCourierCart } from "@/context/CourierCartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { fetchCategories } from "../../api/categories";
-import { BrandColors, GenderThemes, Typography } from "../../constants/theme";
+import { Typography } from "../../constants/theme";
 import { optimizeCloudinaryUrl } from "../../utils/cloudinary";
 import { useAddress } from "../../context/AddressContext";
 import { Gender, useGender } from "../../context/GenderContext";
 import Skeleton from "../common/Skeleton";
-
-const GENDER_CONFIG: Record<Gender, { icon: React.ComponentProps<typeof Ionicons>['name']; label: string }> = {
-    Men: { icon: 'male', label: 'Men' },
-    Women: { icon: 'female', label: 'Women' },
-    Kids: { icon: 'sparkles', label: 'Kids' },
-};
 
 interface MainHeaderProps {
     cartCount?: number;
@@ -101,9 +97,35 @@ export default function MainHeader({
     const fadeAnim = useRef(new Animated.Value(1)).current;
     const slideAnim = useRef(new Animated.Value(0)).current;
     const { selectedGender, setSelectedGender, selectedSubGender, setSelectedSubGender } = useGender();
-    const { activeCampaign, hasCampaign, campaignTheme } = useCampaign();
+    const { tokens, isSeasonal } = useTheme();
+    const styles = useThemedStyles(createStyles);
     const genders: Gender[] = ['Men', 'Women', 'Kids'];
-    const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+    const [genderTrackWidth, setGenderTrackWidth] = useState(0);
+    const genderPillWidth = genderTrackWidth > 8 ? (genderTrackWidth - 8) / 3 : 0;
+    const genderGliderX = useSharedValue(0);
+    const categoryStripProgress = useSharedValue(selectedGender === 'Kids' ? 0 : 1);
+
+    useEffect(() => {
+        if (genderPillWidth <= 0) return;
+        const idx = Math.max(0, genders.indexOf(selectedGender));
+        genderGliderX.value = withTiming(idx * (genderPillWidth + 4), { duration: 220 });
+    }, [selectedGender, genderPillWidth]);
+
+    useEffect(() => {
+        categoryStripProgress.value = withTiming(selectedGender === 'Kids' ? 0 : 1, { duration: 220 });
+    }, [selectedGender]);
+
+    const animatedGenderGliderStyle = useAnimatedStyle(() => ({
+        transform: [{ translateX: genderGliderX.value }],
+    }));
+
+    const animatedCategoryStripStyle = useAnimatedStyle(() => ({
+        maxHeight: categoryStripProgress.value * 96,
+        opacity: categoryStripProgress.value,
+        marginTop: categoryStripProgress.value * 10,
+        marginHorizontal: -16,
+        overflow: 'hidden' as const,
+    }));
 
     const headerLocationDisplay = useMemo(() => {
         // Priority 1: Saved address selected
@@ -117,7 +139,7 @@ export default function MainHeader({
                 title: statusTitle,
                 subtitle: `${typeStr} - ${lineStr}`,
                 showDot: true,
-                dotColor: deliveryAvailable !== false ? '#10B981' : '#F59E0B',
+                dotColor: deliveryAvailable !== false ? tokens.status.okBright : tokens.status.warn,
             };
         }
 
@@ -130,7 +152,7 @@ export default function MainHeader({
                 title: statusTitle,
                 subtitle: locationAddress,
                 showDot: true,
-                dotColor: deliveryAvailable !== false ? '#10B981' : '#F59E0B',
+                dotColor: deliveryAvailable !== false ? tokens.status.okBright : tokens.status.warn,
             };
         }
 
@@ -143,7 +165,7 @@ export default function MainHeader({
                 title: statusTitle,
                 subtitle: locationAddress,
                 showDot: true,
-                dotColor: deliveryAvailable !== false ? '#10B981' : '#F59E0B',
+                dotColor: deliveryAvailable !== false ? tokens.status.okBright : tokens.status.warn,
             };
         }
 
@@ -153,7 +175,7 @@ export default function MainHeader({
                 title: 'FlashFits Delivery',
                 subtitle: 'Detecting location...',
                 showDot: false,
-                dotColor: '#94A3B8',
+                dotColor: tokens.text.faint,
             };
         }
 
@@ -163,7 +185,7 @@ export default function MainHeader({
                 title: 'FlashFits Delivery',
                 subtitle: 'Tap to set delivery location',
                 showDot: true,
-                dotColor: '#F59E0B',
+                dotColor: tokens.status.warn,
             };
         }
 
@@ -173,7 +195,7 @@ export default function MainHeader({
                 title: 'FlashFits Delivery',
                 subtitle: 'Tap to set delivery location',
                 showDot: true,
-                dotColor: '#F59E0B',
+                dotColor: tokens.status.warn,
             };
         }
 
@@ -182,9 +204,9 @@ export default function MainHeader({
             title: 'FlashFits Delivery',
             subtitle: 'Tap to set delivery location',
             showDot: false,
-            dotColor: '#10B981',
+            dotColor: tokens.status.okBright,
         };
-    }, [selectedAddress, isManualLocation, userLocation, locationAddress, locationLoading, isLocationOff, locationPermission, tbAvailable, deliveryAvailable]);
+    }, [selectedAddress, isManualLocation, userLocation, locationAddress, locationLoading, isLocationOff, locationPermission, tbAvailable, deliveryAvailable, tokens.status.okBright, tokens.status.warn, tokens.text.faint]);
 
     const [categories, setCategories] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -449,17 +471,20 @@ export default function MainHeader({
             onLayout={(e) => onHeaderLayout?.(e.nativeEvent.layout.height)}
         >
             <LinearGradient
-                colors={[theme?.primary || '#011441', '#FFFFFF', '#FFFFFF']} // Fade to white
-                locations={[0, 0.7, 1]} // Reaches white by approx 70% height
+                colors={[tokens.header.top, tokens.header.mid, tokens.header.mid]}
+                locations={[0, 0.7, 1]} // Reaches header mid by approx 70% height
                 start={{ x: 0, y: 0 }}
                 end={{ x: 0, y: 1 }}
-                style={[styles.container, { paddingTop: insets.top + 10 }]}
+                style={[
+                    styles.container,
+                    {
+                        paddingTop: insets.top + 10,
+                        paddingBottom: hideCategories || selectedGender === 'Kids' ? 16 : 6,
+                    },
+                ]}
             >
-                {/* Decorative blurred orb */}
-                {/* <View style={styles.decorativeOrb} /> */}
-
                 {/* ── Top Row: Location & Icons ── */}
-                <Animated.View style={[styles.topRow, { opacity: topRowOpacity, elevation: 12, zIndex: 20 }]}>
+                <Animated.View style={[styles.topRow, isSeasonal && styles.topRowSeasonal, { opacity: topRowOpacity, elevation: 12, zIndex: 20 }]}>
                     <TouchableOpacity
                         style={styles.locationContainer}
                         activeOpacity={0.6}
@@ -470,7 +495,7 @@ export default function MainHeader({
                         hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
                     >
                         <View style={styles.locationPin} pointerEvents="none">
-                            <Ionicons name="location" size={18} color={theme.text} />
+                            <Icon name="pin" variant="filled" size={18} color={tokens.header.ink} />
                         </View>
                         <View style={styles.addressInfo} pointerEvents="none">
                             {/* Top row: Status */}
@@ -478,17 +503,17 @@ export default function MainHeader({
                                 {headerLocationDisplay.showDot && (
                                     <View style={[styles.statusDot, { backgroundColor: headerLocationDisplay.dotColor }]} pointerEvents="none" />
                                 )}
-                                <Text style={[styles.addressText, { color: theme.text }]} numberOfLines={1} pointerEvents="none">
+                                <Text style={[styles.addressText, { color: tokens.header.ink }]} numberOfLines={1} pointerEvents="none">
                                     {headerLocationDisplay.title}
                                 </Text>
                             </View>
 
                             {/* Bottom row: Address */}
-                            <Text style={[styles.subText, { color: theme.text }]} numberOfLines={1} pointerEvents="none">
+                            <Text style={[styles.subText, { color: tokens.header.ink }]} numberOfLines={1} pointerEvents="none">
                                 {headerLocationDisplay.subtitle}
                             </Text>
                         </View>
-                        <Ionicons name="chevron-down" size={16} color={theme.text} style={{ marginLeft: 6 }} pointerEvents="none" />
+                        <Icon name="down" size={16} color={tokens.header.ink} style={{ marginLeft: 6 }} />
                     </TouchableOpacity>
 
                     <View style={styles.actionIcons}>
@@ -504,10 +529,10 @@ export default function MainHeader({
                             hitSlop={{ top: 18, bottom: 18, left: 10, right: 10 }}
                         >
                             <View style={styles.iconWrapper} pointerEvents="none">
-                                <MaterialCommunityIcons name="heart-outline" size={20} color={theme.text} />
+                                <Icon name="heart" variant="outline" size={20} color={tokens.header.ink} />
                                 {totalWishlistCount > 0 && (
                                     <View style={[styles.badgeContainer, styles.topRightBadge]} pointerEvents="none">
-                                        <Text style={[styles.badgeText, { color: theme.text }]}>
+                                        <Text style={[styles.badgeText, { color: tokens.header.ink }]}>
                                             {totalWishlistCount > 99 ? '99+' : totalWishlistCount}
                                         </Text>
                                     </View>
@@ -526,15 +551,15 @@ export default function MainHeader({
                             hitSlop={{ top: 18, bottom: 18, left: 10, right: 10 }}
                         >
                             <View style={styles.iconWrapper} pointerEvents="none">
-                                <MaterialCommunityIcons name="shopping-outline" size={20} color={theme.text} />
+                                <Icon name="bag" variant="outline" size={20} color={tokens.header.ink} />
 
                                 {/* Instant Cart Badge (Top Right) */}
                                 {instantCartCount > 0 && (
                                     <View style={[styles.badgeContainer, styles.topRightBadge, { right: -8, paddingLeft: 2 }]} pointerEvents="none">
-                                        <Text style={[styles.badgeText, { color: theme.text }]}>
+                                        <Text style={[styles.badgeText, { color: tokens.header.ink }]}>
                                             {instantCartCount > 99 ? '99+' : instantCartCount}
                                         </Text>
-                                        <Ionicons name="flash" size={8} color={theme.text} style={{ marginLeft: 0.5 }} />
+                                        <Icon name="flash" variant="filled" size={8} color={tokens.header.ink} style={{ marginLeft: 0.5 }} />
                                     </View>
                                 )}
 
@@ -547,7 +572,7 @@ export default function MainHeader({
                                         ]}
                                         pointerEvents="none"
                                     >
-                                        <Text style={[styles.badgeText, { color: theme.text }]}>
+                                        <Text style={[styles.badgeText, { color: tokens.header.ink }]}>
                                             {courierCartCount > 99 ? '99+' : courierCartCount}
                                         </Text>
                                     </View>
@@ -565,11 +590,17 @@ export default function MainHeader({
                             hitSlop={{ top: 18, bottom: 18, left: 10, right: 14 }}
                         >
                             <View style={styles.iconWrapper} pointerEvents="none">
-                                <MaterialCommunityIcons name="menu" size={22} color={theme.text} />
+                                <Icon name="menu" size={22} color={tokens.header.ink} />
                             </View>
                         </TouchableOpacity>
                     </View>
                 </Animated.View>
+
+                {isSeasonal ? (
+                    <View style={styles.garlandWrap}>
+                        <GarlandLights count={9} height={26} />
+                    </View>
+                ) : null}
 
                 {/* ── Sticky Section Header ── */}
                 <Animated.View
@@ -586,14 +617,14 @@ export default function MainHeader({
                             right: -16,
                             opacity: stickyBgOpacity,
                             ...Platform.select({
-                                ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8 },
+                                ios: { shadowColor: tokens.text.matte, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8 },
                                 android: { elevation: 8 }
                             }),
                         }}
                         pointerEvents="none"
                     >
                         <LinearGradient
-                            colors={[theme?.primary || '#011441', '#FFFFFF', '#FFFFFF']}
+                            colors={[tokens.header.top, tokens.header.mid, tokens.header.mid]}
                             locations={[0, 0.7, 1]}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 0, y: 1 }}
@@ -607,9 +638,11 @@ export default function MainHeader({
                         activeOpacity={0.85}
                         onPress={() => router.push("/search" as any)}
                     >
-                        <Ionicons name="search" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
+                        <Icon name="search" size={16} color={tokens.text.faint} style={{ marginRight: 8 }} />
                         <View style={styles.searchTextContainer}>
-                            <Text style={styles.staticSearchText}>Try </Text>
+                            <Text style={styles.staticSearchText}>
+                                {isSeasonal ? 'Gift ' : 'Try '}
+                            </Text>
                             <Animated.Text
                                 style={[
                                     styles.animatedSearchText,
@@ -619,17 +652,32 @@ export default function MainHeader({
                                     },
                                 ]}
                             >
-                                "{KEYWORDS[keywordIndex]}"
+                                &ldquo;{KEYWORDS[keywordIndex]}&rdquo;
                             </Animated.Text>
-                            <Text style={styles.staticSearchText}> at your Home! </Text>
-
+                            <Text style={styles.staticSearchText}>
+                                {isSeasonal ? ' tried at home!' : ' at your Home! '}
+                            </Text>
                         </View>
+                        {isSeasonal ? <GiftIcon size={18} /> : null}
                     </TouchableOpacity>
 
                     {/* ── Compact & Professional Gender Switcher ── */}
                     <View style={styles.genderContainer}>
-                        {/* Primary Segments: MEN | WOMEN | KIDS */}
-                        <View style={styles.mainGenderTrack}>
+                        {/* Primary Segments: MEN | WOMEN | KIDS with gliding indicator */}
+                        <View
+                            style={styles.mainGenderTrack}
+                            onLayout={(e) => setGenderTrackWidth(e.nativeEvent.layout.width)}
+                        >
+                            {genderPillWidth > 0 && (
+                                <AnimatedReanimated.View
+                                    pointerEvents="none"
+                                    style={[
+                                        styles.genderGlider,
+                                        { width: genderPillWidth },
+                                        animatedGenderGliderStyle,
+                                    ]}
+                                />
+                            )}
                             {genders.map((g) => {
                                 const isActive = selectedGender === g;
                                 return (
@@ -639,10 +687,7 @@ export default function MainHeader({
                                             Haptics.selectionAsync();
                                             setSelectedGender(g);
                                         }}
-                                        style={[
-                                            styles.genderButton,
-                                            isActive && styles.genderButtonActive,
-                                        ]}
+                                        style={styles.genderButton}
                                         activeOpacity={0.75}
                                     >
                                         <Text
@@ -657,47 +702,15 @@ export default function MainHeader({
                                 );
                             })}
                         </View>
-
-                        {/* Integrated Sub-Selector for Kids: ALL | BOYS | GIRLS */}
-                        {selectedGender === 'Kids' && (
-                            <View style={styles.subGenderTrack}>
-                                <View style={styles.subGenderDivider} />
-                                <View style={styles.subGenderPillRow}>
-                                    {(['All', 'Boys', 'Girls'] as const).map((sg) => {
-                                        const isSgActive = selectedSubGender === sg;
-                                        return (
-                                            <TouchableOpacity
-                                                key={sg}
-                                                onPress={() => {
-                                                    Haptics.selectionAsync();
-                                                    setSelectedSubGender(sg);
-                                                }}
-                                                style={[
-                                                    styles.subGenderPill,
-                                                    isSgActive && styles.subGenderPillActive,
-                                                ]}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text
-                                                    style={[
-                                                        styles.subGenderText,
-                                                        isSgActive && styles.subGenderTextActive,
-                                                    ]}
-                                                >
-                                                    {sg === 'All' ? 'ALL KIDS' : sg.toUpperCase()}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                            </View>
-                        )}
                     </View>
                 </Animated.View>
 
                 {/* ── Category List with Smooth Manual Scroll & Idle Auto-Glide ── */}
-                {!hideCategories && selectedGender !== 'Kids' && (
-                    <View style={{ marginTop: 10 }}>
+                {!hideCategories && (
+                    <AnimatedReanimated.View
+                        pointerEvents={selectedGender === 'Kids' ? 'none' : 'auto'}
+                        style={animatedCategoryStripStyle}
+                    >
                         {loading ? (
                             <View style={styles.skeletonRow}>
                                 {[1, 2, 3, 4, 5].map((i) => (
@@ -748,7 +761,7 @@ export default function MainHeader({
                                                         </View>
                                                     )}
                                                 </View>
-                                                <Text style={[styles.categoryName, { color: theme.text || '#FFFFFF' }]} numberOfLines={1}>
+                                                <Text style={[styles.categoryName, { color: tokens.header.ink }]} numberOfLines={1}>
                                                     {cat.name}
                                                 </Text>
                                             </TouchableOpacity>
@@ -757,14 +770,14 @@ export default function MainHeader({
                                 </AnimatedReanimated.View>
                             </View>
                         )}
-                    </View>
+                    </AnimatedReanimated.View>
                 )}
             </LinearGradient>
         </Animated.View>
     );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
     stickyWrapper: {
         position: 'absolute',
         top: -4,
@@ -774,32 +787,21 @@ const styles = StyleSheet.create({
     },
     container: {
         paddingHorizontal: 16,
-        // paddingBottom: 20,
         borderBottomLeftRadius: 28,
         borderBottomRightRadius: 28,
-    },
-    decorativeOrb: {
-        position: 'absolute',
-        right: 20,
-        top: 30,
-        width: 120,
-        height: 120,
-        borderRadius: 60,
-        backgroundColor: 'rgba(255,255,255,0.04)',
-        ...Platform.select({
-            ios: {
-                shadowColor: '#fff',
-                shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 0.05,
-                shadowRadius: 40,
-            },
-        }),
     },
     topRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         marginBottom: 18,
+    },
+    topRowSeasonal: {
+        marginBottom: 4,
+    },
+    garlandWrap: {
+        marginHorizontal: -16,
+        marginBottom: 4,
     },
     locationContainer: {
         flexDirection: 'row',
@@ -811,7 +813,7 @@ const styles = StyleSheet.create({
         width: 36,
         height: 36,
         borderRadius: 18,
-        backgroundColor: 'rgba(255,255,255,0.1)',
+        backgroundColor: 'rgba(255,255,255,0.14)',
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 10,
@@ -838,7 +840,7 @@ const styles = StyleSheet.create({
     subText: {
         fontSize: 10.5,
         fontFamily: Typography.fontFamily.medium,
-        opacity: 0.6,
+        opacity: 0.72,
         marginTop: 1,
         letterSpacing: 0.1,
     },
@@ -878,13 +880,15 @@ const styles = StyleSheet.create({
     searchBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(255,255,255,0.93)',
+        backgroundColor: t.surface,
         borderRadius: 12,
+        borderWidth: 1,
+        borderColor: t.border,
         paddingHorizontal: 12,
         height: 40,
         ...Platform.select({
             ios: {
-                shadowColor: '#000',
+                shadowColor: t.text.matte,
                 shadowOffset: { width: 0, height: 2 },
                 shadowOpacity: 0.04,
                 shadowRadius: 6,
@@ -902,12 +906,12 @@ const styles = StyleSheet.create({
     },
     staticSearchText: {
         fontSize: 13,
-        color: '#94A3B8',
+        color: t.text.faint,
         fontFamily: Typography.fontFamily.regular,
     },
     animatedSearchText: {
         fontSize: 13,
-        color: '#1E293B',
+        color: t.text.primary,
         fontFamily: Typography.fontFamily.bold,
         letterSpacing: 0.1,
     },
@@ -922,15 +926,15 @@ const styles = StyleSheet.create({
         letterSpacing: 0.3,
     },
     genderContainer: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: t.surface,
         borderRadius: 12,
         padding: 3,
         marginTop: 8,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: t.border,
         ...Platform.select({
             ios: {
-                shadowColor: '#000',
+                shadowColor: t.text.matte,
                 shadowOffset: { width: 0, height: 1 },
                 shadowOpacity: 0.05,
                 shadowRadius: 3,
@@ -944,6 +948,26 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
+        position: 'relative',
+    },
+    genderGlider: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        borderRadius: 8,
+        backgroundColor: t.cta.primary,
+        ...Platform.select({
+            ios: {
+                shadowColor: t.text.matte,
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.15,
+                shadowRadius: 2,
+            },
+            android: {
+                elevation: 1,
+            },
+        }),
     },
     genderButton: {
         flex: 1,
@@ -951,12 +975,13 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         paddingVertical: 6,
         borderRadius: 8,
+        zIndex: 1,
     },
     genderButtonActive: {
-        backgroundColor: BrandColors.matteBlack,
+        backgroundColor: t.cta.primary,
         ...Platform.select({
             ios: {
-                shadowColor: '#000',
+                shadowColor: t.text.matte,
                 shadowOffset: { width: 0, height: 1 },
                 shadowOpacity: 0.15,
                 shadowRadius: 2,
@@ -971,11 +996,11 @@ const styles = StyleSheet.create({
         letterSpacing: 0.8,
     },
     genderTextActive: {
-        color: '#FFFFFF',
+        color: t.cta.onPrimary,
         fontFamily: Typography.fontFamily.extraBold,
     },
     genderTextInactive: {
-        color: '#64748B',
+        color: t.text.muted,
         fontFamily: Typography.fontFamily.semiBold,
     },
     subGenderTrack: {
@@ -984,7 +1009,7 @@ const styles = StyleSheet.create({
     },
     subGenderDivider: {
         height: 1,
-        backgroundColor: '#F1F5F9',
+        backgroundColor: t.surfaceAlt,
         marginBottom: 4,
         marginHorizontal: 2,
     },
@@ -1000,23 +1025,23 @@ const styles = StyleSheet.create({
         borderRadius: 6,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#F8FAFC',
+        backgroundColor: t.bg,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: t.border,
     },
     subGenderPillActive: {
-        backgroundColor: BrandColors.matteBlack,
-        borderColor: BrandColors.matteBlack,
+        backgroundColor: t.cta.primary,
+        borderColor: t.cta.primary,
     },
     subGenderText: {
         fontSize: 10,
         fontFamily: Typography.fontFamily.bold,
-        color: '#64748B',
+        color: t.text.muted,
         letterSpacing: 0.5,
         textAlign: 'center',
     },
     subGenderTextActive: {
-        color: '#FFFFFF',
+        color: t.cta.onPrimary,
     },
     categoriesWrapper: {
         marginHorizontal: -16,
@@ -1050,7 +1075,7 @@ const styles = StyleSheet.create({
         position: 'relative',
     },
     logoWrapperActive: {
-        // No border or background for active state as per request
+        // No border or background for active state
     },
     categoryLogo: {
         width: '100%',
@@ -1069,7 +1094,7 @@ const styles = StyleSheet.create({
     placeholderText: {
         fontSize: 24,
         fontFamily: Typography.fontFamily.bold,
-        color: '#fff',
+        color: t.header.ink,
         opacity: 0.9,
     },
     categoryName: {

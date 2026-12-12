@@ -1,16 +1,17 @@
 import { fetchCategories } from '@/api/categories';
 import { fetchMerchants } from '@/api/merchants';
 import { fetchAvailableSizes, fetchFilteredProducts } from '@/api/products';
+import Icon from '@/components/common/Icon';
 import Loader from '@/components/common/Loader';
 import ProductCard from '@/components/common/ProductCard';
 import ColorFamilySelector from '@/components/common/ColorFilter';
 import PremiumRefreshWrapper from '@/components/common/PremiumRefreshWrapper';
-import { COLOR_FAMILIES, POPULAR_COLORS } from '@/utils/colors';
+import { COLOR_FAMILIES } from '@/utils/colors';
 import { ALL_STANDARD_SIZES, SIZE_GROUPS } from '@/utils/sizes';
-import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
 import { useAddress } from '@/context/AddressContext';
-import { useGender } from '@/context/GenderContext';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -59,9 +60,9 @@ export default function SearchResultsScreen() {
   const effectiveQuery = query || q;
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { selectedGender } = useGender();
   const { userLocation, selectedAddress } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -575,14 +576,14 @@ export default function SearchResultsScreen() {
         isOnline={merchantId ? item.isOnline : (deliveryMode === 'tryAndBuy' ? item.isOnline : true)}
       />
     </View>
-  ), [deliveryMode, merchantId]);
+  ), [deliveryMode, merchantId, styles.productCard]);
 
   // ── Footer component for FlatList ──
   const renderFooter = () => {
     if (!loadingMore) return null;
     return (
       <View style={styles.footerLoader}>
-        <ActivityIndicator size="small" color={theme.primary} />
+        <ActivityIndicator size="small" color={tokens.brand.dark} />
         <Text style={styles.footerText}>Loading more...</Text>
       </View>
     );
@@ -616,7 +617,7 @@ export default function SearchResultsScreen() {
               onPress={() => setIsSortModalVisible(false)}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="close" size={24} color="#0F172A" />
+              <Icon name="close" size={24} color={tokens.text.primary} />
             </TouchableOpacity>
           </View>
 
@@ -638,11 +639,11 @@ export default function SearchResultsScreen() {
             >
               <Text style={[
                 styles.sortOptionText,
-                sortBy === key && { color: theme.primary, fontFamily: Typography.fontFamily.bold }
+                sortBy === key && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }
               ]}>
                 {label}
               </Text>
-              {sortBy === key && <Ionicons name="checkmark" size={20} color={theme.primary} />}
+              {sortBy === key && <Icon name="check" size={20} color={tokens.brand.dark} />}
             </TouchableOpacity>
           ))}
         </Animated.View>
@@ -705,13 +706,13 @@ export default function SearchResultsScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text style={styles.modalTitle}>Filters</Text>
                 {draftActiveCount > 0 && (
-                  <View style={[styles.filterBadge, { backgroundColor: theme.primary }]}>
+                  <View style={[styles.filterBadge, { backgroundColor: tokens.cta.primary }]}>
                     <Text style={styles.filterBadgeText}>{draftActiveCount}</Text>
                   </View>
                 )}
               </View>
               <TouchableOpacity onPress={closeFilterModal} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Ionicons name="close" size={24} color="#0F172A" />
+                <Icon name="close" size={24} color={tokens.text.primary} />
               </TouchableOpacity>
             </View>
 
@@ -732,18 +733,18 @@ export default function SearchResultsScreen() {
                         }}
                         activeOpacity={0.8}
                       >
-                        {isActive && <View style={[styles.sidebarIndicator, { backgroundColor: theme.primary }]} />}
+                        {isActive && <View style={[styles.sidebarIndicator, { backgroundColor: tokens.brand.dark }]} />}
                         <Text
                           style={[
                             styles.sidebarTabText,
-                            isActive && { color: theme.primary, fontFamily: Typography.fontFamily.bold }
+                            isActive && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }
                           ]}
                           numberOfLines={1}
                         >
                           {tab.label}
                         </Text>
                         {tab.count > 0 && (
-                          <View style={[styles.sidebarBadge, { backgroundColor: theme.primary }]}>
+                          <View style={[styles.sidebarBadge, { backgroundColor: tokens.cta.primary }]}>
                             <Text style={styles.sidebarBadgeText}>{tab.count}</Text>
                           </View>
                         )}
@@ -759,7 +760,7 @@ export default function SearchResultsScreen() {
                 {activeFilterSection === 'collection' && draftCollectionFilter && (
                   <ScrollView style={styles.detailScroll} showsVerticalScrollIndicator={false}>
                     <View style={styles.collectionCard}>
-                      <Ionicons name="sparkles" size={22} color={theme.primary} />
+                      <Icon name="sparkle" size={22} color={tokens.brand.dark} variant="filled" />
                       <View style={{ flex: 1, marginLeft: 12 }}>
                         <Text style={styles.collectionTitle}>{title || 'Curated Collection'}</Text>
                         <Text style={styles.collectionSubtitle}>Currently browsing this collection</Text>
@@ -768,7 +769,7 @@ export default function SearchResultsScreen() {
                         style={styles.collectionRemoveBtn}
                         onPress={() => setDraftCollectionFilter(undefined)}
                       >
-                        <Ionicons name="close-circle" size={20} color="#EF4444" />
+                        <Icon name="close-circle" size={20} color={tokens.status.err} variant="filled" />
                       </TouchableOpacity>
                     </View>
                   </ScrollView>
@@ -778,17 +779,17 @@ export default function SearchResultsScreen() {
                 {activeFilterSection === 'categories' && (
                   <View style={{ flex: 1 }}>
                     <View style={styles.sectionSearchContainer}>
-                      <Ionicons name="search" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
+                      <Icon name="search" size={16} color={tokens.text.faint} style={{ marginRight: 8 }} />
                       <TextInput
                         style={styles.sectionSearchInput}
                         placeholder="Search categories..."
                         value={categorySearchQuery}
                         onChangeText={setCategorySearchQuery}
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor={tokens.text.faint}
                       />
                       {categorySearchQuery.length > 0 && (
                         <TouchableOpacity onPress={() => setCategorySearchQuery('')}>
-                          <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                          <Icon name="close-circle" size={16} color={tokens.text.faint} variant="filled" />
                         </TouchableOpacity>
                       )}
                     </View>
@@ -807,10 +808,10 @@ export default function SearchResultsScreen() {
                               }}
                               activeOpacity={0.7}
                             >
-                              <View style={[styles.checkboxBox, isSelected && { backgroundColor: theme.primary, borderColor: theme.primary }]}>
-                                {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                              <View style={[styles.checkboxBox, isSelected && { backgroundColor: tokens.cta.primary, borderColor: tokens.cta.primary }]}>
+                                {isSelected && <Icon name="check" size={13} color={tokens.cta.onPrimary} />}
                               </View>
-                              <Text style={[styles.filterRowText, isSelected && { color: theme.primary, fontFamily: Typography.fontFamily.bold }]}>
+                              <Text style={[styles.filterRowText, isSelected && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }]}>
                                 {cat.name}
                               </Text>
                             </TouchableOpacity>
@@ -843,10 +844,10 @@ export default function SearchResultsScreen() {
                               }}
                               activeOpacity={0.7}
                             >
-                              <View style={[styles.checkboxBox, isSelected && { backgroundColor: theme.primary, borderColor: theme.primary }]}>
-                                {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                              <View style={[styles.checkboxBox, isSelected && { backgroundColor: tokens.cta.primary, borderColor: tokens.cta.primary }]}>
+                                {isSelected && <Icon name="check" size={13} color={tokens.cta.onPrimary} />}
                               </View>
-                              <Text style={[styles.filterRowText, isSelected && { color: theme.primary, fontFamily: Typography.fontFamily.bold }]}>
+                              <Text style={[styles.filterRowText, isSelected && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }]}>
                                 {cat.name}
                               </Text>
                             </TouchableOpacity>
@@ -856,16 +857,16 @@ export default function SearchResultsScreen() {
                       </ScrollView>
                     ) : (
                       <View style={styles.emptyDetailContainer}>
-                        <Ionicons name="layers-outline" size={38} color="#CBD5E1" />
+                        <Icon name="layers-outline" size={38} color={tokens.borderStrong} />
                         <Text style={styles.emptyDetailTitle}>No Sub-Categories</Text>
                         <Text style={styles.emptyDetailText}>
                           Select a category first to view its available sub-categories.
                         </Text>
                         <TouchableOpacity
-                          style={[styles.emptyDetailAction, { backgroundColor: theme.primary + '15', borderColor: theme.primary + '30' }]}
+                          style={[styles.emptyDetailAction, { backgroundColor: tokens.brand.soft, borderColor: tokens.brand.softLine }]}
                           onPress={() => setActiveFilterSection('categories')}
                         >
-                          <Text style={[styles.emptyDetailActionText, { color: theme.primary }]}>Select Categories</Text>
+                          <Text style={[styles.emptyDetailActionText, { color: tokens.brand.dark }]}>Select Categories</Text>
                         </TouchableOpacity>
                       </View>
                     )}
@@ -876,18 +877,18 @@ export default function SearchResultsScreen() {
                 {activeFilterSection === 'size' && (
                   <View style={{ flex: 1 }}>
                     <View style={styles.sectionSearchContainer}>
-                      <Ionicons name="search" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
+                      <Icon name="search" size={16} color={tokens.text.faint} style={{ marginRight: 8 }} />
                       <TextInput
                         style={styles.sectionSearchInput}
                         placeholder="Search size (e.g. M, 32, XL)..."
                         value={sizeSearchQuery}
                         onChangeText={setSizeSearchQuery}
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor={tokens.text.faint}
                         autoCapitalize="characters"
                       />
                       {sizeSearchQuery.length > 0 && (
                         <TouchableOpacity onPress={() => setSizeSearchQuery('')}>
-                          <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                          <Icon name="close-circle" size={16} color={tokens.text.faint} variant="filled" />
                         </TouchableOpacity>
                       )}
                     </View>
@@ -900,14 +901,14 @@ export default function SearchResultsScreen() {
                             {draftSizes.map(sz => (
                               <TouchableOpacity
                                 key={sz}
-                                style={[styles.selectedMiniBadge, { backgroundColor: theme.primary }]}
+                                style={[styles.selectedMiniBadge, { backgroundColor: tokens.cta.primary }]}
                                 onPress={() => {
                                   Haptics.selectionAsync();
                                   toggleDraftSize(sz);
                                 }}
                               >
                                 <Text style={styles.selectedMiniBadgeText}>{sz}</Text>
-                                <Ionicons name="close" size={12} color="#FFFFFF" style={{ marginLeft: 3 }} />
+                                <Icon name="close" size={12} color={tokens.cta.onPrimary} style={{ marginLeft: 3 }} />
                               </TouchableOpacity>
                             ))}
                           </View>
@@ -939,7 +940,7 @@ export default function SearchResultsScreen() {
                                         key={s}
                                         style={[
                                           styles.sizeChipButton,
-                                          isSelected && { backgroundColor: theme.primary, borderColor: theme.primary }
+                                          isSelected && { backgroundColor: tokens.cta.primary, borderColor: tokens.cta.primary }
                                         ]}
                                         onPress={() => {
                                           Haptics.selectionAsync();
@@ -961,7 +962,7 @@ export default function SearchResultsScreen() {
 
                               {!exactMatch && q.length > 0 && (
                                 <TouchableOpacity
-                                  style={[styles.customSizeOption, { borderColor: theme.primary + '40', backgroundColor: theme.primary + '10' }]}
+                                  style={[styles.customSizeOption, { borderColor: tokens.brand.softLine, backgroundColor: tokens.brand.soft }]}
                                   onPress={() => {
                                     Haptics.selectionAsync();
                                     if (!availableSizes.includes(q)) {
@@ -971,16 +972,16 @@ export default function SearchResultsScreen() {
                                     setSizeSearchQuery('');
                                   }}
                                 >
-                                  <Ionicons name="add-circle" size={18} color={theme.primary} />
-                                  <Text style={[styles.customSizeOptionText, { color: theme.primary }]}>
-                                    Select "{q}"
+                                  <Icon name="add-circle" size={18} color={tokens.brand.dark} variant="filled" />
+                                  <Text style={[styles.customSizeOptionText, { color: tokens.brand.dark }]}>
+                                    Select &quot;{q}&quot;
                                   </Text>
                                 </TouchableOpacity>
                               )}
 
                               {filtered.length === 0 && !exactMatch && (
                                 <View style={styles.emptyDetailContainer}>
-                                  <Text style={styles.emptyDetailText}>No standard sizes match "{sizeSearchQuery}"</Text>
+                                  <Text style={styles.emptyDetailText}>No standard sizes match &quot;{sizeSearchQuery}&quot;</Text>
                                 </View>
                               )}
                             </View>
@@ -999,7 +1000,7 @@ export default function SearchResultsScreen() {
                                       key={s}
                                       style={[
                                         styles.sizeChipButton,
-                                        isSelected && { backgroundColor: theme.primary, borderColor: theme.primary }
+                                        isSelected && { backgroundColor: tokens.cta.primary, borderColor: tokens.cta.primary }
                                       ]}
                                       onPress={() => {
                                         Haptics.selectionAsync();
@@ -1035,7 +1036,7 @@ export default function SearchResultsScreen() {
                                         key={s}
                                         style={[
                                           styles.sizeChipButton,
-                                          isSelected && { backgroundColor: theme.primary, borderColor: theme.primary }
+                                          isSelected && { backgroundColor: tokens.cta.primary, borderColor: tokens.cta.primary }
                                         ]}
                                         onPress={() => {
                                           Haptics.selectionAsync();
@@ -1084,10 +1085,10 @@ export default function SearchResultsScreen() {
                           }}
                           activeOpacity={0.7}
                         >
-                          <View style={[styles.radioCircle, isSelected && { borderColor: theme.primary }]}>
-                            {isSelected && <View style={[styles.radioInner, { backgroundColor: theme.primary }]} />}
+                          <View style={[styles.radioCircle, isSelected && { borderColor: tokens.brand.dark }]}>
+                            {isSelected && <View style={[styles.radioInner, { backgroundColor: tokens.brand.dark }]} />}
                           </View>
-                          <Text style={[styles.filterRowText, isSelected && { color: theme.primary, fontFamily: Typography.fontFamily.bold }]}>
+                          <Text style={[styles.filterRowText, isSelected && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }]}>
                             {label}
                           </Text>
                         </TouchableOpacity>
@@ -1101,17 +1102,17 @@ export default function SearchResultsScreen() {
                 {activeFilterSection === 'shops' && (
                   <View style={{ flex: 1 }}>
                     <View style={styles.sectionSearchContainer}>
-                      <Ionicons name="search" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
+                      <Icon name="search" size={16} color={tokens.text.faint} style={{ marginRight: 8 }} />
                       <TextInput
                         style={styles.sectionSearchInput}
                         placeholder="Search shops..."
                         value={merchantSearchQuery}
                         onChangeText={setMerchantSearchQuery}
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor={tokens.text.faint}
                       />
                       {merchantSearchQuery.length > 0 && (
                         <TouchableOpacity onPress={() => setMerchantSearchQuery('')}>
-                          <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                          <Icon name="close-circle" size={16} color={tokens.text.faint} variant="filled" />
                         </TouchableOpacity>
                       )}
                     </View>
@@ -1133,11 +1134,11 @@ export default function SearchResultsScreen() {
                               }}
                               activeOpacity={0.7}
                             >
-                              <View style={[styles.checkboxBox, isSelected && { backgroundColor: theme.primary, borderColor: theme.primary }]}>
-                                {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                              <View style={[styles.checkboxBox, isSelected && { backgroundColor: tokens.cta.primary, borderColor: tokens.cta.primary }]}>
+                                {isSelected && <Icon name="check" size={13} color={tokens.cta.onPrimary} />}
                               </View>
                               <View style={{ flex: 1 }}>
-                                <Text style={[styles.filterRowText, isSelected && { color: theme.primary, fontFamily: Typography.fontFamily.bold }]}>
+                                <Text style={[styles.filterRowText, isSelected && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }]}>
                                   {merchant.shopName}
                                 </Text>
                                 {location ? (
@@ -1194,15 +1195,15 @@ export default function SearchResultsScreen() {
                                       { 
                                         backgroundColor: c.hex,
                                         borderWidth: c.hex.toLowerCase() === '#ffffff' ? 1 : (isSelected ? 2 : 0),
-                                        borderColor: isSelected ? theme.primary : '#CBD5E1',
+                                        borderColor: isSelected ? tokens.cta.primary : tokens.borderStrong,
                                       }
                                     ]} 
                                   >
                                     {isSelected && (
-                                      <Ionicons
-                                        name="checkmark"
+                                      <Icon
+                                        name="check"
                                         size={14}
-                                        color={c.hex.toLowerCase() === '#ffffff' ? theme.primary : '#FFFFFF'}
+                                        color={c.hex.toLowerCase() === '#ffffff' ? tokens.cta.primary : tokens.text.inverse}
                                       />
                                     )}
                                   </View>
@@ -1210,7 +1211,7 @@ export default function SearchResultsScreen() {
                                     numberOfLines={1}
                                     style={[
                                       styles.colorSwatchName,
-                                      isSelected && { color: theme.primary, fontFamily: Typography.fontFamily.bold }
+                                      isSelected && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }
                                     ]}
                                   >
                                     {c.name}
@@ -1240,7 +1241,7 @@ export default function SearchResultsScreen() {
                 <Text style={styles.resetButtonText}>Reset</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.applyButton, { backgroundColor: theme.primary }]}
+                style={[styles.applyButton, { backgroundColor: tokens.cta.primary }]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                   applyDraftFilters();
@@ -1267,7 +1268,7 @@ export default function SearchResultsScreen() {
         position: 'absolute', 
         top: 0, left: 0, right: 0, 
         height: insets.top, 
-        backgroundColor: '#FFFFFF', 
+        backgroundColor: tokens.surface, 
         zIndex: 1000 
       }} />
 
@@ -1285,7 +1286,7 @@ export default function SearchResultsScreen() {
           style={[styles.header, { paddingTop: insets.top + 10 }]}
         >
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="chevron-back" size={24} color="#0F172A" />
+            <Icon name="back" size={24} color={tokens.text.primary} />
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerLabel}>{collectionFilter ? 'Curated Collection' : 'Search results for'}</Text>
@@ -1294,7 +1295,7 @@ export default function SearchResultsScreen() {
             </Text>
           </View>
           <TouchableOpacity onPress={() => router.push('/search')} style={styles.searchButton}>
-            <Ionicons name="search" size={20} color="#0F172A" />
+            <Icon name="search" size={20} color={tokens.text.primary} />
           </TouchableOpacity>
         </View>
 
@@ -1307,21 +1308,21 @@ export default function SearchResultsScreen() {
             <MaterialCommunityIcons
               name="sort-variant"
               size={20}
-              color={sortBy !== 'relevance' ? theme.primary : '#475569'}
+              color={sortBy !== 'relevance' ? tokens.brand.dark : tokens.text.secondary}
             />
             <Text
               style={[
                 styles.filterBarButtonText,
-                sortBy !== 'relevance' && { color: theme.primary, fontFamily: Typography.fontFamily.bold }
+                sortBy !== 'relevance' && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }
               ]}
               numberOfLines={1}
             >
               {sortLabels[sortBy] || 'Sort'}
             </Text>
-            <Ionicons
-              name="chevron-down"
+            <Icon
+              name="down"
               size={14}
-              color={sortBy !== 'relevance' ? theme.primary : '#94A3B8'}
+              color={sortBy !== 'relevance' ? tokens.brand.dark : tokens.text.faint}
             />
           </TouchableOpacity>
 
@@ -1331,10 +1332,10 @@ export default function SearchResultsScreen() {
             style={styles.filterBarButton}
             onPress={openFilterModal}
           >
-            <Ionicons name="filter-outline" size={18} color="#475569" />
+            <Icon name="filter" size={18} color={tokens.text.secondary} />
             <Text style={styles.filterBarButtonText}>Filter</Text>
             {activeFilterCount > 0 && (
-              <View style={[styles.filterBadge, { backgroundColor: theme.primary }]}>
+              <View style={[styles.filterBadge, { backgroundColor: tokens.cta.primary }]}>
                 <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
               </View>
             )}
@@ -1355,13 +1356,13 @@ export default function SearchResultsScreen() {
                   key={g}
                   style={[
                     styles.genderTab,
-                    isSelected && { backgroundColor: theme.primary, borderColor: theme.primary }
+                    isSelected && { backgroundColor: tokens.cta.primary, borderColor: tokens.cta.primary }
                   ]}
                   onPress={() => setGenderFilter(g === 'ALL' ? '' : g)}
                 >
                   <Text style={[
                     styles.genderTabText,
-                    isSelected && { color: '#FFFFFF', fontFamily: Typography.fontFamily.bold }
+                    isSelected && { color: tokens.cta.onPrimary, fontFamily: Typography.fontFamily.bold }
                   ]}>
                     {label}
                   </Text>
@@ -1382,17 +1383,17 @@ export default function SearchResultsScreen() {
               {appliedFilters.map(filter => (
                 <TouchableOpacity
                   key={filter.id}
-                  style={[styles.appliedFilterChip, { borderColor: theme.primary + '35', backgroundColor: theme.primary + '10' }]}
+                  style={[styles.appliedFilterChip, { borderColor: tokens.brand.softLine, backgroundColor: tokens.brand.soft }]}
                   onPress={() => {
                     Haptics.selectionAsync();
                     filter.onRemove();
                   }}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.appliedFilterChipText, { color: theme.primary }]}>
+                  <Text style={[styles.appliedFilterChipText, { color: tokens.brand.dark }]}>
                     {filter.label}
                   </Text>
-                  <Ionicons name="close" size={14} color={theme.primary} style={{ marginLeft: 4 }} />
+                  <Icon name="close" size={14} color={tokens.brand.dark} style={{ marginLeft: 4 }} />
                 </TouchableOpacity>
               ))}
 
@@ -1449,13 +1450,13 @@ export default function SearchResultsScreen() {
         <View style={styles.centered}>
           {(genderFilter === 'BOYS' || genderFilter === 'GIRLS') ? (
             <>
-              <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#E0F2FE', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-                <Ionicons name="sparkles" size={36} color={BrandColors.primary} />
+              <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: tokens.brand.soft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+                <Icon name="sparkle" size={36} color={tokens.brand.dark} variant="filled" />
               </View>
               <Text style={styles.emptyTitle}>{genderFilter === 'BOYS' ? 'Boys Fits Dropping Soon' : 'Girls Fits Dropping Soon'}</Text>
-              <Text style={styles.emptyText}>We're curating active styles and onboarding partners like E_kid. Coming soon!</Text>
+              <Text style={styles.emptyText}>We&apos;re curating active styles and onboarding partners like E_kid. Coming soon!</Text>
               <TouchableOpacity
-                style={[styles.clearFiltersButton, { backgroundColor: '#0F172A', marginTop: 16 }]}
+                style={[styles.clearFiltersButton, { backgroundColor: tokens.cta.primary, marginTop: 16 }]}
                 onPress={() => setGenderFilter('')}
               >
                 <Text style={styles.clearFiltersButtonText}>View All Collections</Text>
@@ -1463,11 +1464,11 @@ export default function SearchResultsScreen() {
             </>
           ) : (
             <>
-              <Ionicons name="search-outline" size={80} color="#CBD5E1" />
+              <Icon name="search" size={80} color={tokens.borderStrong} />
               <Text style={styles.emptyTitle}>No products found</Text>
               <Text style={styles.emptyText}>Try adjusting your filters or search for something else</Text>
               <TouchableOpacity
-                style={[styles.clearFiltersButton, { backgroundColor: theme.primary }]}
+                style={[styles.clearFiltersButton, { backgroundColor: tokens.cta.primary }]}
                 onPress={clearAllAppliedFilters}
               >
                 <Text style={styles.clearFiltersButtonText}>Clear Filters</Text>
@@ -1489,35 +1490,36 @@ export default function SearchResultsScreen() {
         >
           {/* Outer Glow Ring for Active State */}
           {deliveryMode === 'tryAndBuy' && (
-            <View style={[styles.pulseRing, { borderColor: theme.primary + '40' }]} />
+            <View style={[styles.pulseRing, { borderColor: tokens.brand.softLine }]} />
           )}
 
           <LinearGradient
-            colors={deliveryMode === 'tryAndBuy' ? [theme.primary, theme.primary, theme.primary + 'CC'] : ['#FFFFFF', '#F8FAFC']}
+            colors={deliveryMode === 'tryAndBuy' ? [tokens.cta.primary, tokens.brand.dark] : [tokens.surface, tokens.bg]}
             style={[
               styles.floatingBolt,
               deliveryMode !== 'tryAndBuy' && styles.floatingBoltInactive
             ]}
           >
-            <Ionicons
-              name={deliveryMode === 'tryAndBuy' ? "flash" : "flash-outline"}
+            <Icon
+              name="flash"
               size={32}
-              color={deliveryMode === 'tryAndBuy' ? '#FFFFFF' : '#94A3B8'}
+              color={deliveryMode === 'tryAndBuy' ? tokens.cta.onPrimary : tokens.text.faint}
+              variant={deliveryMode === 'tryAndBuy' ? 'filled' : 'outline'}
             />
           </LinearGradient>
 
           {deliveryMode === 'tryAndBuy' && (
-            <View style={[styles.activeIndicator, { backgroundColor: '#10B981' }]} />
+            <View style={[styles.activeIndicator, { backgroundColor: tokens.status.okBright }]} />
           )}
         </TouchableOpacity>
 
         <View style={[
           styles.floatingLabelContainer,
-          deliveryMode === 'tryAndBuy' && { backgroundColor: theme.primary, borderColor: theme.primary }
+          deliveryMode === 'tryAndBuy' && { backgroundColor: tokens.cta.primary, borderColor: tokens.cta.primary }
         ]}>
           <Text style={[
             styles.floatingLabel,
-            deliveryMode === 'tryAndBuy' && { color: '#FFFFFF' }
+            deliveryMode === 'tryAndBuy' && { color: tokens.cta.onPrimary }
           ]}>
             {deliveryMode === 'tryAndBuy' ? 'TRY & BUY: ON' : 'TRY & BUY: OFF'}
           </Text>
@@ -1530,719 +1532,720 @@ export default function SearchResultsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
-  },
-  animatedHeaderContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 100,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
-  },
-  headerTitleContainer: {
-    flex: 1,
-    marginHorizontal: 12,
-  },
-  headerLabel: {
-    fontSize: 12,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  headerTitle: {
-    fontSize: 16,
-    color: '#0F172A',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  searchButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterBar: {
-    flexDirection: 'row',
-    height: 50,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-  },
-  filterBarButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  filterBarButtonText: {
-    fontSize: 14,
-    color: '#475569',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  filterDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: '#F1F5F9',
-  },
-  filterBadge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  filterBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  resultsCountBar: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: '#F8FAFC',
-  },
-  resultsCountText: {
-    fontSize: 12,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  listContent: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  columnWrapper: {
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  productCard: {
-    marginRight: 0,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 40,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    color: '#0F172A',
-    fontFamily: Typography.fontFamily.bold,
-    marginTop: 16,
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#64748B',
-    textAlign: 'center',
-    marginTop: 8,
-    fontFamily: Typography.fontFamily.medium,
-  },
-  clearFiltersButton: {
-    marginTop: 24,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  clearFiltersButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  footerLoader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 20,
-    gap: 8,
-  },
-  footerText: {
-    fontSize: 13,
-    color: '#94A3B8',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 20,
-  },
-  dragHandleArea: {
-    width: '100%',
-    alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 6,
-  },
-  modalHandle: {
-    width: 44,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#E2E8F0',
-    alignSelf: 'center',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  masterDetailContainer: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  filterSidebar: {
-    width: 126,
-    backgroundColor: '#F8FAFC',
-    borderRightWidth: 1,
-    borderRightColor: '#F1F5F9',
-  },
-  sidebarTab: {
-    position: 'relative',
-    paddingVertical: 15,
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    justifyContent: 'center',
-  },
-  sidebarTabActive: {
-    backgroundColor: '#FFFFFF',
-  },
-  sidebarIndicator: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3.5,
-  },
-  sidebarTabText: {
-    fontSize: 13,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  sidebarBadge: {
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 4,
-  },
-  sidebarBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  filterDetailPane: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  detailScroll: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  sectionSearchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    marginHorizontal: 16,
-    marginTop: 12,
-    marginBottom: 8,
-    height: 40,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  sectionSearchInput: {
-    flex: 1,
-    fontSize: 13,
-    color: '#0F172A',
-    fontFamily: Typography.fontFamily.medium,
-    paddingVertical: 8,
-  },
-  filterRowItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
-  },
-  filterRowItemActive: {
-    backgroundColor: 'transparent',
-  },
-  checkboxBox: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#CBD5E1',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  filterRowText: {
-    fontSize: 14,
-    color: '#334155',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  shopLocationSubtext: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontFamily: Typography.fontFamily.regular,
-    marginTop: 2,
-  },
-  emptyDetailContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 30,
-    marginTop: 30,
-  },
-  emptyDetailTitle: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginTop: 12,
-    marginBottom: 4,
-  },
-  emptyDetailText: {
-    fontSize: 13,
-    color: '#94A3B8',
-    textAlign: 'center',
-    fontFamily: Typography.fontFamily.medium,
-    lineHeight: 18,
-  },
-  emptyDetailAction: {
-    marginTop: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  emptyDetailActionText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  collectionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  collectionTitle: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  collectionSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-    marginTop: 2,
-  },
-  collectionRemoveBtn: {
-    padding: 4,
-  },
-  colorGroupHeader: {
-    fontSize: 13,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.bold,
-    marginBottom: 10,
-    marginTop: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  colorSwatchesContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    paddingTop: 4,
-  },
-  colorSwatchItem: {
-    alignItems: 'center',
-    width: 52,
-  },
-  colorSwatchCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  colorSwatchName: {
-    fontSize: 10,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-    textAlign: 'center',
-  },
-  modalTitle: {
-    fontSize: 20,
-    color: '#0F172A',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  sortOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 20,
-    paddingHorizontal: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
-  },
-  sortOptionText: {
-    fontSize: 16,
-    color: '#475569',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  filterScroll: {
-    padding: 24,
-  },
-  filterSectionTitle: {
-    fontSize: 16,
-    color: '#0F172A',
-    fontFamily: Typography.fontFamily.bold,
-    marginBottom: 16,
-  },
-  floatingToggleContainer: {
-    position: 'absolute',
-    alignSelf: 'center',
-    alignItems: 'center',
-    zIndex: 1000,
-  },
-  floatingButtonWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  floatingBolt: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 10,
-  },
-  pulseRing: {
-    position: 'absolute',
-    width: 82,
-    height: 82,
-    borderRadius: 41,
-    borderWidth: 2,
-  },
-  floatingBoltInactive: {
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-  },
-  activeIndicator: {
-    position: 'absolute',
-    top: 2,
-    right: 2,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    zIndex: 1001,
-  },
-  floatingLabelContainer: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  floatingLabel: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#64748B',
-    letterSpacing: 1.5,
-  },
-  modeToggleContainer: {
-    display: 'none',
-  },
-  categoryFilterContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  filterTag: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
-  },
-  filterTagText: {
-    fontSize: 13,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  filterFooter: {
-    flexDirection: 'row',
-    padding: 24,
-    gap: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-  },
-  resetButton: {
-    flex: 1,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-  },
-  resetButtonText: {
-    fontSize: 16,
-    color: '#475569',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  applyButton: {
-    flex: 2,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-  },
-  applyButtonText: {
-    fontSize: 16,
-    color: '#FFFFFF',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  genderFilterRow: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 12,
-  },
-  genderScrollContent: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  genderTab: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
-  },
-  genderTabText: {
-    fontSize: 14,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-  },
-  appliedFiltersRow: {
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    paddingVertical: 8,
-  },
-  appliedFiltersScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-    alignItems: 'center',
-  },
-  appliedFilterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  appliedFilterChipText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.medium,
-  },
-  clearAllChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-  },
-  clearAllChipText: {
-    fontSize: 12,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  shopFilterHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  merchantSearchContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    marginLeft: 16,
-    height: 40,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  merchantSearchInput: {
-    flex: 1,
-    fontSize: 13,
-    color: '#0F172A',
-    fontFamily: Typography.fontFamily.medium,
-    paddingVertical: 8,
-  },
-  shopTagContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shopLocationText: {
-    fontSize: 10,
-    color: '#94A3B8',
-    fontFamily: Typography.fontFamily.medium,
-    marginTop: 1,
-  },
-  selectedSizesBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 12,
-  },
-  selectedSizesBannerLabel: {
-    fontSize: 12,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-    marginRight: 4,
-  },
-  selectedMiniBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  selectedMiniBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  clearSelectedSizesText: {
-    color: '#EF4444',
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    marginLeft: 8,
-  },
-  sizeSectionHeader: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 8,
-  },
-  sizeChipsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  sizeChipButton: {
-    minWidth: 52,
-    height: 38,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sizeChipButtonText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#334155',
-  },
-  sizeChipButtonTextSelected: {
-    color: '#FFFFFF',
-    fontFamily: Typography.fontFamily.bold,
-  },
-  customSizeOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 12,
-  },
-  customSizeOptionText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: t.surface,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingBottom: 12,
+      backgroundColor: t.surface,
+    },
+    animatedHeaderContainer: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 100,
+      backgroundColor: t.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: t.bg,
+    },
+    backButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.bg,
+    },
+    headerTitleContainer: {
+      flex: 1,
+      marginHorizontal: 12,
+    },
+    headerLabel: {
+      fontSize: 12,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    headerTitle: {
+      fontSize: 16,
+      color: t.text.primary,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    searchButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    filterBar: {
+      flexDirection: 'row',
+      height: 50,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+      backgroundColor: t.surface,
+      alignItems: 'center',
+    },
+    filterBarButton: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    filterBarButtonText: {
+      fontSize: 14,
+      color: t.text.matte,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    filterDivider: {
+      width: 1,
+      height: 24,
+      backgroundColor: t.border,
+    },
+    filterBadge: {
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 4,
+    },
+    filterBadgeText: {
+      color: t.cta.onPrimary,
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    resultsCountBar: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      backgroundColor: t.bg,
+    },
+    resultsCountText: {
+      fontSize: 12,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    listContent: {
+      padding: 16,
+      paddingBottom: 40,
+    },
+    columnWrapper: {
+      justifyContent: 'space-between',
+      marginBottom: 16,
+    },
+    productCard: {
+      marginRight: 0,
+    },
+    centered: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 40,
+    },
+    emptyTitle: {
+      fontSize: 20,
+      color: t.text.primary,
+      fontFamily: Typography.fontFamily.bold,
+      marginTop: 16,
+    },
+    emptyText: {
+      fontSize: 14,
+      color: t.text.secondary,
+      textAlign: 'center',
+      marginTop: 8,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    clearFiltersButton: {
+      marginTop: 24,
+      paddingHorizontal: 24,
+      paddingVertical: 12,
+      borderRadius: 12,
+    },
+    clearFiltersButtonText: {
+      color: t.cta.onPrimary,
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    footerLoader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 20,
+      gap: 8,
+    },
+    footerText: {
+      fontSize: 13,
+      color: t.text.faint,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: t.overlay,
+      justifyContent: 'flex-end',
+    },
+    modalContent: {
+      backgroundColor: t.surface,
+      borderTopLeftRadius: 32,
+      borderTopRightRadius: 32,
+      paddingBottom: Platform.OS === 'ios' ? 40 : 20,
+    },
+    dragHandleArea: {
+      width: '100%',
+      alignItems: 'center',
+      paddingTop: 10,
+      paddingBottom: 6,
+    },
+    modalHandle: {
+      width: 44,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: t.borderStrong,
+      alignSelf: 'center',
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+    },
+    masterDetailContainer: {
+      flex: 1,
+      flexDirection: 'row',
+    },
+    filterSidebar: {
+      width: 126,
+      backgroundColor: t.bg,
+      borderRightWidth: 1,
+      borderRightColor: t.border,
+    },
+    sidebarTab: {
+      position: 'relative',
+      paddingVertical: 15,
+      paddingHorizontal: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+      justifyContent: 'center',
+    },
+    sidebarTabActive: {
+      backgroundColor: t.surface,
+    },
+    sidebarIndicator: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      bottom: 0,
+      width: 3.5,
+    },
+    sidebarTabText: {
+      fontSize: 13,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    sidebarBadge: {
+      minWidth: 16,
+      height: 16,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 4,
+      alignSelf: 'flex-start',
+      paddingHorizontal: 4,
+    },
+    sidebarBadgeText: {
+      color: t.cta.onPrimary,
+      fontSize: 9,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    filterDetailPane: {
+      flex: 1,
+      backgroundColor: t.surface,
+    },
+    detailScroll: {
+      flex: 1,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+    },
+    sectionSearchContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.bg,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      marginHorizontal: 16,
+      marginTop: 12,
+      marginBottom: 8,
+      height: 40,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    sectionSearchInput: {
+      flex: 1,
+      fontSize: 13,
+      color: t.text.primary,
+      fontFamily: Typography.fontFamily.medium,
+      paddingVertical: 8,
+    },
+    filterRowItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 13,
+      borderBottomWidth: 1,
+      borderBottomColor: t.bg,
+    },
+    filterRowItemActive: {
+      backgroundColor: 'transparent',
+    },
+    checkboxBox: {
+      width: 20,
+      height: 20,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: t.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    radioCircle: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: t.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    radioInner: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    filterRowText: {
+      fontSize: 14,
+      color: t.text.matte,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    shopLocationSubtext: {
+      fontSize: 11,
+      color: t.text.faint,
+      fontFamily: Typography.fontFamily.regular,
+      marginTop: 2,
+    },
+    emptyDetailContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 30,
+      marginTop: 30,
+    },
+    emptyDetailTitle: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginTop: 12,
+      marginBottom: 4,
+    },
+    emptyDetailText: {
+      fontSize: 13,
+      color: t.text.faint,
+      textAlign: 'center',
+      fontFamily: Typography.fontFamily.medium,
+      lineHeight: 18,
+    },
+    emptyDetailAction: {
+      marginTop: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+    },
+    emptyDetailActionText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    collectionCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.bg,
+      borderRadius: 16,
+      padding: 16,
+      marginTop: 8,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    collectionTitle: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    collectionSubtitle: {
+      fontSize: 12,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+      marginTop: 2,
+    },
+    collectionRemoveBtn: {
+      padding: 4,
+    },
+    colorGroupHeader: {
+      fontSize: 13,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.bold,
+      marginBottom: 10,
+      marginTop: 6,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    colorSwatchesContainer: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 12,
+      paddingTop: 4,
+    },
+    colorSwatchItem: {
+      alignItems: 'center',
+      width: 52,
+    },
+    colorSwatchCircle: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 4,
+    },
+    colorSwatchName: {
+      fontSize: 10,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+      textAlign: 'center',
+    },
+    modalTitle: {
+      fontSize: 20,
+      color: t.text.primary,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    sortOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 20,
+      paddingHorizontal: 24,
+      borderBottomWidth: 1,
+      borderBottomColor: t.bg,
+    },
+    sortOptionText: {
+      fontSize: 16,
+      color: t.text.matte,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    filterScroll: {
+      padding: 24,
+    },
+    filterSectionTitle: {
+      fontSize: 16,
+      color: t.text.primary,
+      fontFamily: Typography.fontFamily.bold,
+      marginBottom: 16,
+    },
+    floatingToggleContainer: {
+      position: 'absolute',
+      alignSelf: 'center',
+      alignItems: 'center',
+      zIndex: 1000,
+    },
+    floatingButtonWrapper: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    floatingBolt: {
+      width: 70,
+      height: 70,
+      borderRadius: 35,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.25,
+      shadowRadius: 12,
+      elevation: 10,
+    },
+    pulseRing: {
+      position: 'absolute',
+      width: 82,
+      height: 82,
+      borderRadius: 41,
+      borderWidth: 2,
+    },
+    floatingBoltInactive: {
+      borderWidth: 1.5,
+      borderColor: t.border,
+    },
+    activeIndicator: {
+      position: 'absolute',
+      top: 2,
+      right: 2,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      borderWidth: 3,
+      borderColor: t.surface,
+      zIndex: 1001,
+    },
+    floatingLabelContainer: {
+      backgroundColor: t.surface,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 20,
+      marginTop: 12,
+      borderWidth: 1,
+      borderColor: t.border,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 8,
+      elevation: 5,
+    },
+    floatingLabel: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.secondary,
+      letterSpacing: 1.5,
+    },
+    modeToggleContainer: {
+      display: 'none',
+    },
+    categoryFilterContainer: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    filterTag: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: t.border,
+      backgroundColor: t.bg,
+    },
+    filterTagText: {
+      fontSize: 13,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    filterFooter: {
+      flexDirection: 'row',
+      padding: 24,
+      gap: 12,
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+    },
+    resetButton: {
+      flex: 1,
+      height: 52,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 16,
+      backgroundColor: t.surfaceAlt,
+    },
+    resetButtonText: {
+      fontSize: 16,
+      color: t.text.matte,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    applyButton: {
+      flex: 2,
+      height: 52,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 16,
+    },
+    applyButtonText: {
+      fontSize: 16,
+      color: t.cta.onPrimary,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    genderFilterRow: {
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+      backgroundColor: t.surface,
+      paddingVertical: 12,
+    },
+    genderScrollContent: {
+      paddingHorizontal: 16,
+      gap: 8,
+    },
+    genderTab: {
+      paddingHorizontal: 20,
+      paddingVertical: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: t.border,
+      backgroundColor: t.bg,
+    },
+    genderTabText: {
+      fontSize: 14,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    appliedFiltersRow: {
+      backgroundColor: t.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+      paddingVertical: 8,
+    },
+    appliedFiltersScroll: {
+      paddingHorizontal: 16,
+      gap: 8,
+      alignItems: 'center',
+    },
+    appliedFilterChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      borderWidth: 1,
+    },
+    appliedFilterChipText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    clearAllChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      backgroundColor: t.surfaceAlt,
+    },
+    clearAllChipText: {
+      fontSize: 12,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    shopFilterHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 16,
+    },
+    merchantSearchContainer: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.bg,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      marginLeft: 16,
+      height: 40,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    merchantSearchInput: {
+      flex: 1,
+      fontSize: 13,
+      color: t.text.primary,
+      fontFamily: Typography.fontFamily.medium,
+      paddingVertical: 8,
+    },
+    shopTagContent: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    shopLocationText: {
+      fontSize: 10,
+      color: t.text.faint,
+      fontFamily: Typography.fontFamily.medium,
+      marginTop: 1,
+    },
+    selectedSizesBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: t.bg,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 12,
+      padding: 10,
+      marginBottom: 12,
+    },
+    selectedSizesBannerLabel: {
+      fontSize: 12,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+      marginRight: 4,
+    },
+    selectedMiniBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    selectedMiniBadgeText: {
+      color: t.cta.onPrimary,
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    clearSelectedSizesText: {
+      color: t.status.err,
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      marginLeft: 8,
+    },
+    sizeSectionHeader: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.secondary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+      marginBottom: 8,
+    },
+    sizeChipsGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    sizeChipButton: {
+      minWidth: 52,
+      height: 38,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      backgroundColor: t.bg,
+      borderWidth: 1.5,
+      borderColor: t.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sizeChipButtonText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.matte,
+    },
+    sizeChipButtonTextSelected: {
+      color: t.cta.onPrimary,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    customSizeOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      marginTop: 12,
+    },
+    customSizeOptionText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+    },
+  });

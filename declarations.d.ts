@@ -24,3 +24,8 @@ declare module '*.svg' {
   const content: React.FC<SvgProps>;
   export default content;
 }
+
+declare module 'react-native-razorpay' {
+  const RazorpayCheckout: { open(options: Record<string, any>): Promise<any> };
+  export default RazorpayCheckout;
+}

@@ -1,17 +1,17 @@
 import { Address, getAddresses } from '@/api/address';
-import { createRazorpayOrder, initiateCourierOrder, initiateCourierCheckout, verifyCourierOrderPayment, verifyPayment } from '@/api/orders';
+import { createRazorpayOrder, initiateCourierOrder, initiateCourierCheckout, verifyPayment } from '@/api/orders';
 import AddressSelectorModal from '@/components/common/AddressSelectorModal';
 import CouponInput from '@/components/common/CouponInput';
-import RazorpayWebView from '@/components/common/RazorpayWebView';
-import { GenderThemes } from '@/constants/theme';
+import { payUpfront, payCourier } from '@/utils/upfrontPayment';
+import Icon from '@/components/common/Icon';
+import { ThemeTokens } from '@/constants/themes';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { distanceInMeters, useAddress } from '@/context/AddressContext';
 import { useAlert, useToast } from '@/context/AlertContext';
 import { useCart } from '@/context/CartContext';
 import { useCourierCart } from '@/context/CourierCartContext';
-import { useGender } from '@/context/GenderContext';
 import { useOffers } from '@/context/OffersContext';
-import { Ionicons } from '@expo/vector-icons';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { Image } from 'expo-image';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
@@ -42,8 +42,8 @@ export default function CheckoutScreen() {
   const { cart, refreshCart, deliveryTip, setDeliveryTip } = useCart();
   const { courierCart, refreshCart: refreshCourierCart, clearCart: clearCourierCart } = useCourierCart();
   const { selectedAddress, setSelectedAddress, locationAddress, locationLoading, userLocation, tbAvailable } = useAddress();
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const showAlert = useAlert();
   const showToast = useToast();
   const { isOrderPlacementEnabled, maintenanceTitle, maintenanceMessage } = useSystemStatus();
@@ -63,41 +63,10 @@ export default function CheckoutScreen() {
 
 
   // Razorpay WebView State
-  const [razorpayOptions, setRazorpayOptions] = useState<any>(null);
-  const [showRazorpay, setShowRazorpay] = useState(false);
-  const checkoutPromiseRef = useRef<{ resolve: (value: any) => void; reject: (reason?: any) => void } | null>(null);
 
-  const openRazorpayCheckout = (options: any): Promise<any> => {
-    return new Promise((resolve, reject) => {
-      setRazorpayOptions(options);
-      checkoutPromiseRef.current = { resolve, reject };
-      setShowRazorpay(true);
-    });
-  };
 
-  const handleRazorpaySuccess = (data: any) => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.resolve(data);
-      checkoutPromiseRef.current = null;
-    }
-  };
 
-  const handleRazorpayError = (error: any) => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.reject(error);
-      checkoutPromiseRef.current = null;
-    }
-  };
 
-  const handleRazorpayClose = () => {
-    setShowRazorpay(false);
-    if (checkoutPromiseRef.current) {
-      checkoutPromiseRef.current.reject({ code: 'PAYMENT_CANCELLED' });
-      checkoutPromiseRef.current = null;
-    }
-  };
 
   const offerDiscount = appliedOffers?.totalDiscount || 0;
 
@@ -328,18 +297,10 @@ export default function CheckoutScreen() {
             name: result.name,
             email: result.email,
           },
-          theme: { color: '#0F172A' },
+          theme: { color: tokens.cta.primary },
         };
 
-        const paymentData = await openRazorpayCheckout(options);
-
-        // Verify payment with backend
-        const verifyResult = await verifyPayment({
-          razorpay_order_id: paymentData.razorpay_order_id,
-          razorpay_payment_id: paymentData.razorpay_payment_id,
-          razorpay_signature: paymentData.razorpay_signature,
-          orderId: result.orderId,
-        });
+        const verifyResult = await payUpfront(options, result.orderId);
 
         if (verifyResult.success) {
           clearAppliedOffers();
@@ -404,16 +365,10 @@ export default function CheckoutScreen() {
             name: initRes.name,
             email: initRes.email,
           },
-          theme: { color: '#0F172A' },
+          theme: { color: tokens.cta.primary },
         };
 
-        const paymentData = await openRazorpayCheckout(options);
-
-        const verifyResult = await verifyCourierOrderPayment({
-          razorpay_order_id: paymentData.razorpay_order_id,
-          razorpay_payment_id: paymentData.razorpay_payment_id,
-          razorpay_signature: paymentData.razorpay_signature,
-        });
+        const verifyResult = await payCourier(options, initRes.orderId);
 
         if (verifyResult.success) {
           clearAppliedOffers();
@@ -485,7 +440,7 @@ export default function CheckoutScreen() {
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={theme.primary} />
+        <ActivityIndicator size="large" color={tokens.brand.dark} />
       </View>
     );
   }
@@ -497,7 +452,7 @@ export default function CheckoutScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={24} color="#0F172A" />
+          <Icon name="back" size={24} color={tokens.text.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>
           {isTB ? 'Try & Buy Checkout' : 'Courier Checkout'}
@@ -512,9 +467,9 @@ export default function CheckoutScreen() {
         keyboardDismissMode="on-drag"
       >
         {/* Checkout Type Badge */}
-        <View style={[styles.typeBadge, { backgroundColor: isTB ? '#DCFCE7' : '#F3E8FF' }]}>
-          <Ionicons name={isTB ? 'home' : 'cube'} size={16} color={isTB ? '#166534' : '#7C3AED'} />
-          <Text style={[styles.typeBadgeText, { color: isTB ? '#166534' : '#7C3AED' }]}>
+        <View style={[styles.typeBadge, { backgroundColor: isTB ? tokens.status.okSoft : tokens.brand.soft }]}>
+          <Icon name={isTB ? 'home' : 'cube'} size={16} color={isTB ? tokens.status.ok : tokens.brand.dark} variant="filled" />
+          <Text style={[styles.typeBadgeText, { color: isTB ? tokens.status.ok : tokens.brand.dark }]}>
             {isTB ? 'Try & Buy • Platform Delivery' : 'Courier • Flat ₹40 Delivery'}
           </Text>
         </View>
@@ -525,7 +480,7 @@ export default function CheckoutScreen() {
             <Text style={styles.sectionTitle}>Delivery Address</Text>
             {addresses.length > 0 && (
               <TouchableOpacity onPress={() => setModalVisible(true)}>
-                <Text style={[styles.changeText, { color: theme.primary }]}>Change</Text>
+                <Text style={[styles.changeText, { color: tokens.brand.dark }]}>Change</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -536,11 +491,12 @@ export default function CheckoutScreen() {
               activeOpacity={0.7}
               onPress={() => setModalVisible(true)}
             >
-              <View style={[styles.addressIcon, { backgroundColor: theme.primary + '10' }]}>
-                <Ionicons
+              <View style={[styles.addressIcon, { backgroundColor: tokens.brand.soft }]}>
+                <Icon
                   name={chosenAddress.addressType?.toLowerCase() === 'home' ? 'home' : 'briefcase'}
                   size={18}
-                  color={theme.primary}
+                  color={tokens.brand.dark}
+                  variant="filled"
                 />
               </View>
               <View style={styles.addressDetails}>
@@ -553,21 +509,21 @@ export default function CheckoutScreen() {
                   {chosenAddress.city}, {chosenAddress.state} - {chosenAddress.pincode}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+              <Icon name="fwd" size={16} color={tokens.text.faint} />
             </TouchableOpacity>
           ) : (
             <View style={styles.noAddressContainer}>
-              <Ionicons name="location-outline" size={32} color="#CBD5E1" />
+              <Icon name="pin" size={32} color={tokens.borderStrong} />
               <Text style={styles.noAddress}>New to FlashFits? Add your delivery address to continue.</Text>
             </View>
           )}
 
           {!chosenAddress && (
             <TouchableOpacity
-              style={[styles.addAddressMainBtn, { backgroundColor: theme.primary }]}
+              style={[styles.addAddressMainBtn, { backgroundColor: tokens.cta.primary }]}
               onPress={() => router.push({ pathname: '/(app)/select-location', params: { mode: 'add_address' } } as any)}
             >
-              <Ionicons name="add" size={20} color="#fff" />
+              <Icon name="plus" size={20} color={tokens.cta.onPrimary} />
               <Text style={styles.addAddressMainText}>Add Delivery Address</Text>
             </TouchableOpacity>
           )}
@@ -575,12 +531,12 @@ export default function CheckoutScreen() {
 
         {/* Try & Buy Location Unavailable Warning */}
         {isTB && tbAvailable === false && (
-          <View style={[styles.mismatchCard, { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }]}>
+          <View style={[styles.mismatchCard, { backgroundColor: tokens.status.errSoft, borderColor: tokens.status.err }]}>
             <View style={styles.mismatchHeader}>
-              <Ionicons name="warning" size={18} color="#EF4444" />
-              <Text style={[styles.mismatchTitle, { color: '#EF4444' }]}>Try & Buy Unavailable</Text>
+              <Icon name="warning" size={18} color={tokens.status.err} variant="filled" />
+              <Text style={[styles.mismatchTitle, { color: tokens.status.err }]}>Try & Buy Unavailable</Text>
             </View>
-            <Text style={[styles.mismatchText, { color: '#991B1B' }]}>
+            <Text style={[styles.mismatchText, { color: tokens.status.err }]}>
               Try & Buy delivery is not serviceable at the selected address. Please switch to a different address or move items to the Standard cart to proceed.
             </Text>
           </View>
@@ -590,7 +546,7 @@ export default function CheckoutScreen() {
         {showMismatch && (
           <View style={styles.mismatchCard}>
             <View style={styles.mismatchHeader}>
-              <Ionicons name="information-circle" size={20} color="#F59E0B" />
+              <Icon name="info" size={20} color={tokens.status.warn} variant="filled" />
               <Text style={styles.mismatchTitle}>Location Mismatch?</Text>
             </View>
             <Text style={styles.mismatchText}>
@@ -601,7 +557,7 @@ export default function CheckoutScreen() {
               style={styles.switchLocationBtn}
               onPress={() => setSelectedAddress(null)}
             >
-              <Text style={[styles.switchLocationText, { color: theme.primary }]}>Use Current Location</Text>
+              <Text style={[styles.switchLocationText, { color: tokens.brand.dark }]}>Use Current Location</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -634,20 +590,20 @@ export default function CheckoutScreen() {
         {isTB && (
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Final Payment Method</Text>
-            <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 12 }}>
-              Select how you'd like to pay for the items you decide to keep after your trial session.
+            <Text style={{ fontSize: 12, color: tokens.text.secondary, marginBottom: 12 }}>
+              Select how you&apos;d like to pay for the items you decide to keep after your trial session.
             </Text>
             
             <View style={styles.paymentSelectorContainer}>
               <TouchableOpacity
                 style={[
                   styles.paymentOptionBtn,
-                  paymentMethod === 'online' && { borderColor: theme.primary, backgroundColor: theme.primary + '08' }
+                  paymentMethod === 'online' && { borderColor: tokens.brand.dark, backgroundColor: tokens.brand.soft }
                 ]}
                 onPress={() => setPaymentMethod('online')}
               >
-                <Ionicons name="card" size={20} color={paymentMethod === 'online' ? theme.primary : '#64748B'} />
-                <Text style={[styles.paymentOptionText, paymentMethod === 'online' && { color: theme.primary, fontWeight: '700' }]}>
+                <Icon name="card" size={20} color={paymentMethod === 'online' ? tokens.brand.dark : tokens.text.secondary} variant="filled" />
+                <Text style={[styles.paymentOptionText, paymentMethod === 'online' && { color: tokens.brand.dark, fontWeight: '700' }]}>
                   Pay Online
                 </Text>
               </TouchableOpacity>
@@ -655,12 +611,12 @@ export default function CheckoutScreen() {
               <TouchableOpacity
                 style={[
                   styles.paymentOptionBtn,
-                  paymentMethod === 'cod' && { borderColor: theme.primary, backgroundColor: theme.primary + '08' }
+                  paymentMethod === 'cod' && { borderColor: tokens.brand.dark, backgroundColor: tokens.brand.soft }
                 ]}
                 onPress={() => setPaymentMethod('cod')}
               >
-                <Ionicons name="cash" size={20} color={paymentMethod === 'cod' ? theme.primary : '#64748B'} />
-                <Text style={[styles.paymentOptionText, paymentMethod === 'cod' && { color: theme.primary, fontWeight: '700' }]}>
+                <Icon name="cash" size={20} color={paymentMethod === 'cod' ? tokens.brand.dark : tokens.text.secondary} variant="filled" />
+                <Text style={[styles.paymentOptionText, paymentMethod === 'cod' && { color: tokens.brand.dark, fontWeight: '700' }]}>
                   Cash on Delivery (COD)
                 </Text>
               </TouchableOpacity>
@@ -668,7 +624,7 @@ export default function CheckoutScreen() {
 
             {paymentMethod === 'cod' && (
               <View style={styles.paymentInfoNote}>
-                <Ionicons name="information-circle-outline" size={16} color="#B45309" />
+                <Icon name="info" size={16} color={tokens.status.warn} />
                 <Text style={styles.paymentInfoNoteText}>
                   COD is only available for final purchases up to ₹1000. If your kept items exceed ₹1000, you will be required to pay online after trying.
                 </Text>
@@ -688,7 +644,7 @@ export default function CheckoutScreen() {
               return acc;
             }, {}),
           }}
-          themeColor={theme.primary}
+          themeColor={tokens.brand.dark}
           orderType={isTB ? 'try_and_buy' : 'courier'}
           appliedOffersData={isTB ? merchantOffers : courierCart?.appliedOffers}
           onOffersUpdated={async () => {
@@ -716,22 +672,22 @@ export default function CheckoutScreen() {
 
                 {isTB && tbOfferDiscount > 0 && (
                   <View style={styles.billRow}>
-                    <Text style={[styles.billLabel, { color: '#16A34A' }]}>Offer Savings (Applied on Purchase)</Text>
-                    <Text style={[styles.billValue, { color: '#16A34A', fontWeight: '800' }]}>- ₹{tbOfferDiscount}</Text>
+                    <Text style={[styles.billLabel, { color: tokens.status.ok }]}>Offer Savings (Applied on Purchase)</Text>
+                    <Text style={[styles.billValue, { color: tokens.status.ok, fontWeight: '800' }]}>- ₹{tbOfferDiscount}</Text>
                   </View>
                 )}
 
                 <View style={styles.divider} />
                 <View style={[styles.billRow, { marginBottom: 16 }]}>
-                  <Text style={[styles.billLabel, { fontSize: 13, color: '#64748B' }]}>Pay Later (For items you decide to keep)</Text>
-                  <Text style={[styles.billValue, { fontSize: 13, color: '#64748B' }]}>₹{payLaterAmount - tbOfferDiscount}</Text>
+                  <Text style={[styles.billLabel, { fontSize: 13, color: tokens.text.secondary }]}>Pay Later (For items you decide to keep)</Text>
+                  <Text style={[styles.billValue, { fontSize: 13, color: tokens.text.secondary }]}>₹{payLaterAmount - tbOfferDiscount}</Text>
                 </View>
 
                  {isEligible && (
                   <>
                     {/* --- POST-TRIAL SUMMARY --- */}
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: theme.primary, marginBottom: 8, marginTop: 8 }}>Pay After Trial</Text>
-                    <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 10 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: tokens.brand.dark, marginBottom: 8, marginTop: 8 }}>Pay After Trial</Text>
+                    <Text style={{ fontSize: 12, color: tokens.text.secondary, marginBottom: 10 }}>
                       No upfront payment required! Pay for delivery, tip, and kept items after the trial session.
                     </Text>
 
@@ -739,9 +695,9 @@ export default function CheckoutScreen() {
                       <>
                         <View style={styles.billRow}>
                           <Text style={styles.billLabel}>Delivery Fee</Text>
-                          <Text style={[styles.billValue, { color: '#10B981', fontWeight: '700' }]}>FREE</Text>
+                          <Text style={[styles.billValue, { color: tokens.status.ok, fontWeight: '700' }]}>FREE</Text>
                         </View>
-                        <Text style={{ fontSize: 11, color: '#10B981', fontWeight: '700', marginTop: -6, marginBottom: 10 }}>
+                        <Text style={{ fontSize: 11, color: tokens.status.ok, fontWeight: '700', marginTop: -6, marginBottom: 10 }}>
                           Free Delivery applied via Offer!
                         </Text>
                       </>
@@ -765,8 +721,8 @@ export default function CheckoutScreen() {
                     )}
                     <View style={styles.divider} />
                     <View style={[styles.billRow, { marginBottom: 4 }]}>
-                      <Text style={[styles.totalLabel, { color: '#10B981' }]}>Payable Upfront Now</Text>
-                      <Text style={[styles.totalValue, { color: '#10B981' }]}>₹0 (FREE)</Text>
+                      <Text style={[styles.totalLabel, { color: tokens.status.ok }]}>Payable Upfront Now</Text>
+                      <Text style={[styles.totalValue, { color: tokens.status.ok }]}>₹0 (FREE)</Text>
                     </View>
                   </>
                 )}
@@ -781,12 +737,12 @@ export default function CheckoutScreen() {
                 </View>
                 <View style={styles.billRow}>
                   <Text style={styles.billLabel}>Delivery Fee</Text>
-                  <Text style={[styles.billValue, courierFreeDelivery && { color: '#10B981', fontWeight: '700' }]}>
+                  <Text style={[styles.billValue, courierFreeDelivery && { color: tokens.status.ok, fontWeight: '700' }]}>
                     {courierFreeDelivery ? 'FREE' : `₹${deliveryCharge}`}
                   </Text>
                 </View>
                 {courierFreeDelivery && (
-                  <Text style={{ fontSize: 11, color: '#10B981', fontWeight: '700', marginTop: -6, marginBottom: 10 }}>
+                  <Text style={{ fontSize: 11, color: tokens.status.ok, fontWeight: '700', marginTop: -6, marginBottom: 10 }}>
                     Free Delivery applied via Offer!
                   </Text>
                 )}
@@ -798,15 +754,15 @@ export default function CheckoutScreen() {
                 )}
                 {courierOfferDiscount > 0 && (
                   <View style={styles.billRow}>
-                    <Text style={[styles.billLabel, { color: '#16A34A' }]}>Offer Savings</Text>
-                    <Text style={[styles.billValue, { color: '#16A34A', fontWeight: '800' }]}>- ₹{courierOfferDiscount}</Text>
+                    <Text style={[styles.billLabel, { color: tokens.status.ok }]}>Offer Savings</Text>
+                    <Text style={[styles.billValue, { color: tokens.status.ok, fontWeight: '800' }]}>- ₹{courierOfferDiscount}</Text>
                   </View>
                 )}
 
                 <View style={styles.divider} />
                 <View style={styles.billRow}>
                   <Text style={styles.totalLabel}>Total Payable</Text>
-                  <Text style={[styles.totalValue, { color: theme.primary }]}>₹{finalPayable}</Text>
+                  <Text style={[styles.totalValue, { color: tokens.brand.dark }]}>₹{finalPayable}</Text>
                 </View>
               </>
             )}
@@ -825,15 +781,15 @@ export default function CheckoutScreen() {
         <TouchableOpacity
           style={[
             styles.placeOrderBtn,
-            { backgroundColor: theme.primary },
-            (placing || !chosenAddress || (isTB && tbAvailable === false) || isOrderPlacementEnabled === false || hasOutOfStockItems) && { backgroundColor: '#CBD5E1' }
+            { backgroundColor: tokens.cta.primary },
+            (placing || !chosenAddress || (isTB && tbAvailable === false) || isOrderPlacementEnabled === false || hasOutOfStockItems) && { backgroundColor: tokens.borderStrong }
           ]}
           onPress={handlePlaceOrder}
           disabled={placing || !chosenAddress || (isTB && tbAvailable === false) || isOrderPlacementEnabled === false || hasOutOfStockItems}
           activeOpacity={0.8}
         >
           {placing ? (
-            <ActivityIndicator size="small" color="#fff" />
+            <ActivityIndicator size="small" color={tokens.cta.onPrimary} />
           ) : (
             <>
               <Text style={styles.placeOrderText}>
@@ -848,7 +804,7 @@ export default function CheckoutScreen() {
                       : 'Place Courier Order'}
               </Text>
               {isOrderPlacementEnabled !== false && !(isTB && tbAvailable === false) && !hasOutOfStockItems && (
-                <Ionicons name="arrow-forward" size={18} color="#fff" />
+                <Icon name="arrow" size={18} color={tokens.cta.onPrimary} />
               )}
             </>
           )}
@@ -867,9 +823,9 @@ export default function CheckoutScreen() {
             {/* Header */}
             <View style={styles.tbModalHeader}>
               <View style={{ flex: 1 }}>
-                <View style={[styles.tbModalBadge, { backgroundColor: theme.primary + '15', borderColor: theme.primary + '30' }]}>
-                  <View style={[styles.tbModalBadgeDot, { backgroundColor: theme.primary }]} />
-                  <Text style={[styles.tbModalBadgeText, { color: theme.primary }]}>DOORSTEP TRIAL PROTOCOL</Text>
+                <View style={[styles.tbModalBadge, { backgroundColor: tokens.brand.soft, borderColor: tokens.brand.softLine }]}>
+                  <View style={[styles.tbModalBadgeDot, { backgroundColor: tokens.brand.dark }]} />
+                  <Text style={[styles.tbModalBadgeText, { color: tokens.brand.dark }]}>DOORSTEP TRIAL PROTOCOL</Text>
                 </View>
                 <Text style={styles.tbModalTitle}>Doorstep Try-On Rules</Text>
               </View>
@@ -878,7 +834,7 @@ export default function CheckoutScreen() {
                 style={styles.tbModalCloseBtn}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="close" size={22} color="#64748B" />
+                <Icon name="close" size={22} color={tokens.text.secondary} />
               </TouchableOpacity>
             </View>
 
@@ -888,8 +844,8 @@ export default function CheckoutScreen() {
 
             <ScrollView style={styles.tbModalScroll} showsVerticalScrollIndicator={false}>
               <View style={styles.tbRuleItem}>
-                <View style={[styles.tbRuleIcon, { backgroundColor: theme.primary + '15' }]}>
-                  <Ionicons name="timer-outline" size={20} color={theme.primary} />
+                <View style={[styles.tbRuleIcon, { backgroundColor: tokens.brand.soft }]}>
+                  <Icon name="clock" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.tbRuleTextContainer}>
                   <Text style={styles.tbRuleHeading}>Doorstep Fitting Window</Text>
@@ -900,8 +856,8 @@ export default function CheckoutScreen() {
               </View>
 
               <View style={styles.tbRuleItem}>
-                <View style={[styles.tbRuleIcon, { backgroundColor: theme.primary + '15' }]}>
-                  <Ionicons name="pricetag-outline" size={20} color={theme.primary} />
+                <View style={[styles.tbRuleIcon, { backgroundColor: tokens.brand.soft }]}>
+                  <Icon name="tag" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.tbRuleTextContainer}>
                   <Text style={styles.tbRuleHeading}>Keep Tags & Hygiene Seals</Text>
@@ -912,8 +868,8 @@ export default function CheckoutScreen() {
               </View>
 
               <View style={styles.tbRuleItem}>
-                <View style={[styles.tbRuleIcon, { backgroundColor: theme.primary + '15' }]}>
-                  <Ionicons name="card-outline" size={20} color={theme.primary} />
+                <View style={[styles.tbRuleIcon, { backgroundColor: tokens.brand.soft }]}>
+                  <Icon name="card" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.tbRuleTextContainer}>
                   <Text style={styles.tbRuleHeading}>₹0 Upfront • Pay After Trial</Text>
@@ -924,8 +880,8 @@ export default function CheckoutScreen() {
               </View>
 
               <View style={styles.tbRuleItem}>
-                <View style={[styles.tbRuleIcon, { backgroundColor: theme.primary + '15' }]}>
-                  <Ionicons name="shield-checkmark-outline" size={20} color={theme.primary} />
+                <View style={[styles.tbRuleIcon, { backgroundColor: tokens.brand.soft }]}>
+                  <Icon name="shield" size={20} color={tokens.brand.dark} />
                 </View>
                 <View style={styles.tbRuleTextContainer}>
                   <Text style={styles.tbRuleHeading}>Safe Return of Items</Text>
@@ -938,12 +894,12 @@ export default function CheckoutScreen() {
 
             <View style={styles.tbModalActions}>
               <TouchableOpacity
-                style={[styles.tbConfirmBtn, { backgroundColor: theme.primary }]}
+                style={[styles.tbConfirmBtn, { backgroundColor: tokens.cta.primary }]}
                 onPress={executeOrderPlacement}
                 activeOpacity={0.85}
               >
                 <Text style={styles.tbConfirmBtnText}>I Agree & Place Order</Text>
-                <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={{ marginLeft: 6 }} />
+                <Icon name="arrow" size={16} color={tokens.cta.onPrimary} style={{ marginLeft: 6 }} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -964,331 +920,324 @@ export default function CheckoutScreen() {
         requireAddressOnly={true}
       />
 
-      <RazorpayWebView
-        visible={showRazorpay}
-        options={razorpayOptions}
-        onSuccess={handleRazorpaySuccess}
-        onError={handleRazorpayError}
-        onClose={handleRazorpayClose}
-      />
-
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingBottom: 12, backgroundColor: '#fff',
-    borderBottomWidth: 1, borderBottomColor: '#F1F5F9',
-  },
-  backButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F5F9' },
-  headerTitle: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
-  scrollContent: { padding: 16 },
-  typeBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingVertical: 10, paddingHorizontal: 16, borderRadius: 12, marginBottom: 16,
-  },
-  typeBadgeText: { fontSize: 13, fontWeight: '700' },
-  sectionCard: {
-    backgroundColor: '#fff', borderRadius: 20, padding: 20,
-    borderWidth: 1, borderColor: '#F1F5F9', marginBottom: 16,
-  },
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginBottom: 12 },
-  addressDisplay: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  addressIcon: { width: 44, height: 44, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  addressDetails: { flex: 1 },
-  addressType: { fontSize: 14, fontWeight: '700', color: '#0F172A', marginBottom: 2 },
-  contactDetails: { fontSize: 13, color: '#64748B', fontWeight: '500', marginBottom: 2 },
-  addressLine: { fontSize: 13, color: '#475569', lineHeight: 18 },
-  addressCity: { fontSize: 12, color: '#94A3B8', marginTop: 2 },
-  noAddress: { fontSize: 14, color: '#94A3B8', fontStyle: 'italic' },
-  addressList: { marginBottom: 8 },
-  addressChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
-    borderWidth: 1.5, borderColor: '#E2E8F0', marginRight: 8,
-  },
-  addressChipText: { fontSize: 13, color: '#64748B', fontWeight: '500' },
-  addAddressBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  addAddressText: { fontSize: 13, fontWeight: '600' },
-  summaryItem: {
-    paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F8FAFC',
-    flexDirection: 'row', gap: 12, alignItems: 'center'
-  },
-  summaryImage: {
-    width: 50, height: 50, borderRadius: 10, backgroundColor: '#F8FAFC'
-  },
-  summaryItemDetails: {
-    flex: 1,
-  },
-  itemName: { fontSize: 14, fontWeight: '600', color: '#0F172A' },
-  itemMeta: { fontSize: 12, color: '#94A3B8', marginTop: 2 },
-  itemPrice: { fontSize: 14, fontWeight: '700', color: '#0F172A', marginTop: 2 },
-  moreItems: { fontSize: 12, color: '#64748B', fontWeight: '600', marginTop: 8 },
-  tipDesc: { fontSize: 12, color: '#64748B', marginBottom: 12 },
-  tipRow: { flexDirection: 'row', gap: 8 },
-  tipChip: {
-    paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
-    borderWidth: 1.5, borderColor: '#E2E8F0',
-  },
-  tipText: { fontSize: 13, fontWeight: '600', color: '#475569' },
-  billRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  billLabel: { fontSize: 14, color: '#64748B' },
-  billValue: { fontSize: 14, fontWeight: '600', color: '#0F172A' },
-  divider: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 10 },
-  totalLabel: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
-  totalValue: { fontSize: 18, fontWeight: '800' },
-  bottomBar: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: '#fff', paddingTop: 16, paddingHorizontal: 20,
-    borderTopWidth: 1, borderTopColor: '#F1F5F9',
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  bottomTotal: { fontSize: 20, fontWeight: '900', color: '#0F172A' },
-  bottomSub: { fontSize: 11, color: '#94A3B8', fontWeight: '600' },
-  placeOrderBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 24, paddingVertical: 14, borderRadius: 16,
-  },
-  placeOrderText: { color: '#fff', fontSize: 15, fontWeight: '800' },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  changeText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  noAddressContainer: {
-    padding: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    borderRadius: 16,
-    borderStyle: 'dashed',
-    backgroundColor: '#F8FAFC',
-    marginBottom: 16,
-  },
-  addAddressMainBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 14,
-    gap: 8,
-  },
-  addAddressMainText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  mismatchCard: {
-    backgroundColor: '#FFFBEB',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#FEF3C7',
-    marginBottom: 16,
-  },
-  mismatchHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  mismatchTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#92400E',
-  },
-  mismatchText: {
-    fontSize: 13,
-    color: '#92400E',
-    lineHeight: 18,
-    marginBottom: 12,
-  },
-  boldText: {
-    fontWeight: 'bold',
-  },
-  switchLocationBtn: {
-    paddingVertical: 8,
-    alignItems: 'flex-start',
-  },
-  switchLocationText: {
-    fontSize: 13,
-    fontWeight: '700',
-    textDecorationLine: 'underline',
-  },
-  paymentSelectorContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 4,
-  },
-  paymentOptionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  paymentOptionText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  paymentInfoNote: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 12,
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  paymentInfoNoteText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#B45309',
-    lineHeight: 16,
-    fontWeight: '500',
-  },
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: t.bg },
+    centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: t.surface },
+    header: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingHorizontal: 16, paddingBottom: 12, backgroundColor: t.surface,
+      borderBottomWidth: 1, borderBottomColor: t.border,
+    },
+    backButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt },
+    headerTitle: { fontSize: 17, fontWeight: '800', color: t.text.primary },
+    scrollContent: { padding: 16 },
+    typeBadge: {
+      flexDirection: 'row', alignItems: 'center', gap: 8,
+      paddingVertical: 10, paddingHorizontal: 16, borderRadius: 12, marginBottom: 16,
+    },
+    typeBadgeText: { fontSize: 13, fontWeight: '700' },
+    sectionCard: {
+      backgroundColor: t.surface, borderRadius: 20, padding: 20,
+      borderWidth: 1, borderColor: t.border, marginBottom: 16,
+    },
+    sectionTitle: { fontSize: 16, fontWeight: '800', color: t.text.primary, marginBottom: 12 },
+    addressDisplay: { flexDirection: 'row', gap: 12, marginBottom: 12 },
+    addressIcon: { width: 44, height: 44, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+    addressDetails: { flex: 1 },
+    addressType: { fontSize: 14, fontWeight: '700', color: t.text.primary, marginBottom: 2 },
+    contactDetails: { fontSize: 13, color: t.text.secondary, fontWeight: '500', marginBottom: 2 },
+    addressLine: { fontSize: 13, color: t.text.matte, lineHeight: 18 },
+    addressCity: { fontSize: 12, color: t.text.faint, marginTop: 2 },
+    noAddress: { fontSize: 14, color: t.text.faint, fontStyle: 'italic' },
+    addressList: { marginBottom: 8 },
+    addressChip: {
+      flexDirection: 'row', alignItems: 'center', gap: 6,
+      paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+      borderWidth: 1.5, borderColor: t.border, marginRight: 8,
+    },
+    addressChipText: { fontSize: 13, color: t.text.secondary, fontWeight: '500' },
+    addAddressBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+    addAddressText: { fontSize: 13, fontWeight: '600' },
+    summaryItem: {
+      paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.border,
+      flexDirection: 'row', gap: 12, alignItems: 'center'
+    },
+    summaryImage: {
+      width: 50, height: 50, borderRadius: 10, backgroundColor: t.surfaceAlt
+    },
+    summaryItemDetails: {
+      flex: 1,
+    },
+    itemName: { fontSize: 14, fontWeight: '600', color: t.text.primary },
+    itemMeta: { fontSize: 12, color: t.text.faint, marginTop: 2 },
+    itemPrice: { fontSize: 14, fontWeight: '700', color: t.text.primary, marginTop: 2 },
+    moreItems: { fontSize: 12, color: t.text.secondary, fontWeight: '600', marginTop: 8 },
+    tipDesc: { fontSize: 12, color: t.text.secondary, marginBottom: 12 },
+    tipRow: { flexDirection: 'row', gap: 8 },
+    tipChip: {
+      paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
+      borderWidth: 1.5, borderColor: t.border,
+    },
+    tipText: { fontSize: 13, fontWeight: '600', color: t.text.matte },
+    billRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+    billLabel: { fontSize: 14, color: t.text.secondary },
+    billValue: { fontSize: 14, fontWeight: '600', color: t.text.primary },
+    divider: { height: 1, backgroundColor: t.border, marginVertical: 10 },
+    totalLabel: { fontSize: 16, fontWeight: '800', color: t.text.primary },
+    totalValue: { fontSize: 18, fontWeight: '800' },
+    bottomBar: {
+      position: 'absolute', bottom: 0, left: 0, right: 0,
+      backgroundColor: t.surface, paddingTop: 16, paddingHorizontal: 20,
+      borderTopWidth: 1, borderTopColor: t.border,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    },
+    bottomTotal: { fontSize: 20, fontWeight: '900', color: t.text.primary },
+    bottomSub: { fontSize: 11, color: t.text.faint, fontWeight: '600' },
+    placeOrderBtn: {
+      flexDirection: 'row', alignItems: 'center', gap: 8,
+      paddingHorizontal: 24, paddingVertical: 14, borderRadius: 16,
+    },
+    placeOrderText: { color: t.cta.onPrimary, fontSize: 15, fontWeight: '800' },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    changeText: {
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    noAddressContainer: {
+      padding: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 16,
+      borderStyle: 'dashed',
+      backgroundColor: t.bg,
+      marginBottom: 16,
+    },
+    addAddressMainBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      borderRadius: 14,
+      gap: 8,
+    },
+    addAddressMainText: {
+      color: t.cta.onPrimary,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    mismatchCard: {
+      backgroundColor: t.status.warnSoft,
+      borderRadius: 16,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: t.status.warn,
+      marginBottom: 16,
+    },
+    mismatchHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 8,
+    },
+    mismatchTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: t.status.warn,
+    },
+    mismatchText: {
+      fontSize: 13,
+      color: t.text.matte,
+      lineHeight: 18,
+      marginBottom: 12,
+    },
+    boldText: {
+      fontWeight: 'bold',
+    },
+    switchLocationBtn: {
+      paddingVertical: 8,
+      alignItems: 'flex-start',
+    },
+    switchLocationText: {
+      fontSize: 13,
+      fontWeight: '700',
+      textDecorationLine: 'underline',
+    },
+    paymentSelectorContainer: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 4,
+    },
+    paymentOptionBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderWidth: 1.5,
+      borderColor: t.border,
+      borderRadius: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+    },
+    paymentOptionText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: t.text.matte,
+    },
+    paymentInfoNote: {
+      flexDirection: 'row',
+      backgroundColor: t.status.warnSoft,
+      borderColor: t.status.warn,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 12,
+      marginTop: 12,
+      alignItems: 'flex-start',
+      gap: 8,
+    },
+    paymentInfoNoteText: {
+      flex: 1,
+      fontSize: 12,
+      color: t.status.warn,
+      lineHeight: 16,
+      fontWeight: '500',
+    },
 
-  /* ── TRY & BUY AGREEMENT MODAL ── */
-  tbModalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    justifyContent: 'flex-end',
-  },
-  tbModalCard: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 20,
-    paddingHorizontal: 20,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-    maxHeight: '85%',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: -6 },
-    elevation: 12,
-  },
-  tbModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  tbModalBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1,
-    marginBottom: 6,
-    gap: 5,
-  },
-  tbModalBadgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  tbModalBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  tbModalTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  tbModalCloseBtn: {
-    padding: 4,
-  },
-  tbModalSubtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    marginBottom: 16,
-    lineHeight: 18,
-  },
-  tbModalScroll: {
-    maxHeight: 280,
-  },
-  tbRuleItem: {
-    flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 10,
-    gap: 12,
-  },
-  tbRuleIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tbRuleTextContainer: {
-    flex: 1,
-  },
-  tbRuleHeading: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 3,
-  },
-  tbRuleBody: {
-    fontSize: 12,
-    color: '#475569',
-    lineHeight: 17,
-  },
-  tbModalActions: {
-    marginTop: 16,
-    gap: 8,
-  },
-  tbConfirmBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
-  },
-  tbConfirmBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  tbCancelBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-  },
-  tbCancelBtnText: {
-    color: '#64748B',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-});
+    /* ── TRY & BUY AGREEMENT MODAL ── */
+    tbModalBackdrop: {
+      flex: 1,
+      backgroundColor: t.overlay,
+      justifyContent: 'flex-end',
+    },
+    tbModalCard: {
+      backgroundColor: t.surface,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      paddingTop: 20,
+      paddingHorizontal: 20,
+      paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+      maxHeight: '85%',
+      shadowColor: t.shadow,
+      shadowOpacity: 0.25,
+      shadowRadius: 24,
+      shadowOffset: { width: 0, height: -6 },
+      elevation: 12,
+    },
+    tbModalHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+    },
+    tbModalBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+      borderRadius: 999,
+      borderWidth: 1,
+      marginBottom: 6,
+      gap: 5,
+    },
+    tbModalBadgeDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    tbModalBadgeText: {
+      fontSize: 9,
+      fontWeight: '800',
+      letterSpacing: 1,
+    },
+    tbModalTitle: {
+      fontSize: 19,
+      fontWeight: '800',
+      color: t.text.primary,
+    },
+    tbModalCloseBtn: {
+      padding: 4,
+    },
+    tbModalSubtitle: {
+      fontSize: 13,
+      color: t.text.secondary,
+      marginBottom: 16,
+      lineHeight: 18,
+    },
+    tbModalScroll: {
+      maxHeight: 280,
+    },
+    tbRuleItem: {
+      flexDirection: 'row',
+      backgroundColor: t.bg,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 14,
+      padding: 12,
+      marginBottom: 10,
+      gap: 12,
+    },
+    tbRuleIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tbRuleTextContainer: {
+      flex: 1,
+    },
+    tbRuleHeading: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: t.text.primary,
+      marginBottom: 3,
+    },
+    tbRuleBody: {
+      fontSize: 12,
+      color: t.text.matte,
+      lineHeight: 17,
+    },
+    tbModalActions: {
+      marginTop: 16,
+      gap: 8,
+    },
+    tbConfirmBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      borderRadius: 16,
+      shadowColor: t.shadow,
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 3,
+    },
+    tbConfirmBtnText: {
+      color: t.cta.onPrimary,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    tbCancelBtn: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 10,
+    },
+    tbCancelBtnText: {
+      color: t.text.secondary,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+  });

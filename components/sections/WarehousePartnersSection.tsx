@@ -1,11 +1,12 @@
 import { fetchMerchants } from '@/api/merchants';
 import { fetchWarehouseMerchants } from '@/api/products';
+import Icon from '@/components/common/Icon';
 import Skeleton from '@/components/common/Skeleton';
-import { SectionHeaderStyles, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { DEFAULT_FALLBACK_COORDS, useAddress } from '@/context/AddressContext';
 import { useGender } from '@/context/GenderContext';
-import { Ionicons } from '@expo/vector-icons';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,27 +37,30 @@ export interface WarehousePartner {
   assignedWarehouseIds?: string[];
 }
 
-const ExpressBoutiquesSkeleton = () => (
-  <View style={styles.container}>
-    <View style={styles.header}>
-      <View style={styles.headerLeftRow}>
-        <Skeleton width={34} height={34} borderRadius={17} />
-        <View>
-          <Skeleton width={140} height={18} style={{ marginBottom: 4 }} />
-          <Skeleton width={180} height={12} />
+const ExpressBoutiquesSkeleton = () => {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <View style={styles.headerLeftRow}>
+          <Skeleton width={34} height={34} borderRadius={17} />
+          <View>
+            <Skeleton width={140} height={18} style={{ marginBottom: 4 }} />
+            <Skeleton width={180} height={12} />
+          </View>
         </View>
       </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <View key={i} style={styles.logoItem}>
+            <Skeleton width={68} height={68} borderRadius={34} />
+            <Skeleton width={56} height={11} style={{ marginTop: 8 }} />
+          </View>
+        ))}
+      </ScrollView>
     </View>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <View key={i} style={styles.logoItem}>
-          <Skeleton width={68} height={68} borderRadius={34} />
-          <Skeleton width={56} height={11} style={{ marginTop: 8 }} />
-        </View>
-      ))}
-    </ScrollView>
-  </View>
-);
+  );
+};
 
 export default function WarehousePartnersSection({
   refreshKey = 0,
@@ -70,6 +74,8 @@ export default function WarehousePartnersSection({
   const router = useRouter();
   const { selectedGender } = useGender();
   const { userLocation, selectedAddress } = useAddress();
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [partners, setPartners] = useState<WarehousePartner[]>(initialPartners || []);
   const [loading, setLoading] = useState(initialPartners === undefined);
@@ -155,7 +161,7 @@ export default function WarehousePartnersSection({
       <View style={styles.header}>
         <View style={styles.headerLeftRow}>
           <View style={styles.headerIconCircle}>
-            <Ionicons name="flash" size={16} color="#0284C7" />
+            <Icon name="flash" variant="filled" size={16} color={tokens.brand.deep} />
           </View>
           <View style={styles.headerTextContainer}>
             <Text style={styles.title} numberOfLines={1}>FlashMart</Text>
@@ -180,7 +186,7 @@ export default function WarehousePartnersSection({
           }}
         >
           <Text style={styles.hubPillText}>All Hub</Text>
-          <Ionicons name="chevron-forward" size={13} color="#0F172A" />
+          <Icon name="fwd" size={13} color={tokens.text.primary} />
         </TouchableOpacity>
       </View>
 
@@ -230,7 +236,7 @@ export default function WarehousePartnersSection({
                   />
                 ) : (
                   <LinearGradient
-                    colors={['#1E293B', '#0F172A']}
+                    colors={[tokens.hero.b, tokens.hero.a]}
                     style={styles.fallbackAvatar}
                   >
                     <Text style={styles.fallbackText}>{initial}</Text>
@@ -238,7 +244,7 @@ export default function WarehousePartnersSection({
                 )}
 
                 <View style={styles.expressBadge}>
-                  <Ionicons name="flash" size={10} color="#FFFFFF" />
+                  <Icon name="flash" variant="filled" size={10} color={tokens.cta.onPrimary} />
                 </View>
               </View>
 
@@ -253,7 +259,7 @@ export default function WarehousePartnersSection({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     marginBottom: 16,
   },
@@ -275,7 +281,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#E0F2FE',
+    backgroundColor: t.brand.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -283,12 +289,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    ...SectionHeaderStyles.title,
     fontSize: 17,
+    fontFamily: Typography.fontFamily.extraBold,
+    letterSpacing: -0.2,
+    color: t.text.primary,
   },
   subtitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.muted,
     fontFamily: Typography.fontFamily.medium,
     marginTop: 1,
   },
@@ -296,17 +304,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.surfaceAlt,
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
   },
   hubPillText: {
     fontSize: 12,
     fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
+    color: t.text.primary,
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -320,13 +328,13 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
     padding: 3,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#0F172A',
+    shadowColor: t.text.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 6,
@@ -348,7 +356,7 @@ const styles = StyleSheet.create({
   fallbackText: {
     fontSize: 22,
     fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
+    color: t.hero.ink,
   },
   expressBadge: {
     position: 'absolute',
@@ -357,9 +365,9 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#0284C7',
+    backgroundColor: t.cta.secondary,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: t.surface,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -367,7 +375,7 @@ const styles = StyleSheet.create({
     marginTop: 7,
     fontSize: 12,
     fontFamily: Typography.fontFamily.medium,
-    color: '#0F172A',
+    color: t.text.primary,
     textAlign: 'center',
   },
 });

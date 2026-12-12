@@ -1,4 +1,3 @@
-import { AntDesign, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -7,13 +6,14 @@ import {
   Text,
   TouchableOpacity,
   View,
-  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCart } from "@/context/CartContext";
 import { useCourierCart } from "@/context/CourierCartContext";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
+import { ThemeTokens } from "@/constants/themes";
+import Icon from "@/components/common/Icon";
 import * as Haptics from "expo-haptics";
-import { BrandColors } from "@/constants/theme";
 
 const KEYWORDS = ['Sneakers', 'Jeans', 'Summer Wear', 'Accessories', 'T-Shirts', 'Jackets'];
 
@@ -29,6 +29,8 @@ export default function HomeHeader({
 }: HomeHeaderProps) {
   const { cart } = useCart();
   const { courierCart } = useCourierCart();
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const instantCartCount = cart?.merchantCarts?.length || 0;
   const courierCartCount = courierCart?.items?.length || 0;
@@ -70,12 +72,12 @@ export default function HomeHeader({
           hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
         >
           <View style={styles.locationPin} pointerEvents="none">
-            <Ionicons name="location" size={18} color={BrandColors.primary} />
+            <Icon name="pin" variant="filled" size={18} color={tokens.brand.primary} />
           </View>
           <View style={styles.addressInfo} pointerEvents="none">
             <View style={styles.addressRow} pointerEvents="none">
               <Text style={styles.addressText} numberOfLines={1} pointerEvents="none">{address}</Text>
-              <AntDesign name="down" size={12} color="#666" style={styles.chevron} pointerEvents="none" />
+              <Icon name="down" size={12} color={tokens.text.secondary} style={styles.chevron} />
             </View>
             <Text style={styles.subText} pointerEvents="none">30 mins Try at Home</Text>
           </View>
@@ -93,7 +95,7 @@ export default function HomeHeader({
             hitSlop={{ top: 18, bottom: 18, left: 10, right: 10 }}
           >
             <View style={styles.iconWrapper} pointerEvents="none">
-              <MaterialCommunityIcons name="heart-outline" size={22} color={BrandColors.matteBlack} />
+              <Icon name="heart" size={22} color={tokens.text.matte} />
               {wishlistCount > 0 && (
                 <View style={[styles.badgeContainer, styles.topRightBadge]} pointerEvents="none">
                   <Text style={styles.badgeText}>
@@ -115,15 +117,15 @@ export default function HomeHeader({
             hitSlop={{ top: 18, bottom: 18, left: 10, right: 10 }}
           >
             <View style={styles.iconWrapper} pointerEvents="none">
-              <MaterialCommunityIcons name="shopping-outline" size={22} color={BrandColors.matteBlack} />
+              <Icon name="bag" size={22} color={tokens.text.matte} />
 
               {/* Instant Cart Badge (Top Right) */}
               {instantCartCount > 0 && (
-                <View style={[styles.badgeContainer, styles.topRightBadge, { right:-8, paddingHorizontal: 4 }]} pointerEvents="none">
+                <View style={[styles.badgeContainer, styles.topRightBadge, { right: -8, paddingHorizontal: 4 }]} pointerEvents="none">
                   <Text style={styles.badgeText}>
                     {instantCartCount > 99 ? '99+' : instantCartCount}
                   </Text>
-                  <Ionicons name="flash" size={8} color="#FFFFFF" style={{ marginLeft: 0.5 }} />
+                  <Icon name="flash" variant="filled" size={8} color={tokens.cta.onPrimary} style={{ marginLeft: 0.5 }} />
                 </View>
               )}
 
@@ -155,7 +157,7 @@ export default function HomeHeader({
             hitSlop={{ top: 18, bottom: 18, left: 10, right: 14 }}
           >
             <View style={styles.iconWrapper} pointerEvents="none">
-              <MaterialCommunityIcons name="menu" size={24} color={BrandColors.matteBlack} />
+              <Icon name="menu" size={24} color={tokens.text.matte} />
             </View>
           </TouchableOpacity>
         </View>
@@ -165,13 +167,13 @@ export default function HomeHeader({
       <TouchableOpacity
         style={styles.searchBar}
         activeOpacity={0.9}
-        onPress={() => {/* TODO: Search Screen */ }}
+        onPress={() => router.push("/search" as any)}
       >
-        <Ionicons name="search" size={17} color="#94A3B8" style={styles.searchIcon} />
+        <Icon name="search" size={17} color={tokens.text.faint} style={styles.searchIcon} />
         <View style={styles.searchTextContainer}>
           <Text style={styles.staticSearchText}>Search </Text>
           <Animated.Text style={[styles.animatedSearchText, { opacity: fadeAnim }]}>
-            "{KEYWORDS[keywordIndex]}"
+            &ldquo;{KEYWORDS[keywordIndex]}&rdquo;
           </Animated.Text>
         </View>
       </TouchableOpacity>
@@ -179,14 +181,14 @@ export default function HomeHeader({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
-    backgroundColor: BrandColors.surface,
+    backgroundColor: t.surface,
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
-    shadowColor: "#000",
+    shadowColor: t.text.matte,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
@@ -208,7 +210,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: BrandColors.softCyan,
+    backgroundColor: t.brand.soft,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -223,7 +225,7 @@ const styles = StyleSheet.create({
   addressText: {
     fontSize: 15,
     fontWeight: "700",
-    color: BrandColors.matteBlack,
+    color: t.text.matte,
     flexShrink: 1,
   },
   chevron: {
@@ -231,7 +233,7 @@ const styles = StyleSheet.create({
   },
   subText: {
     fontSize: 11,
-    color: BrandColors.textMuted,
+    color: t.text.muted,
     marginTop: 1,
   },
   actionIcons: {
@@ -255,7 +257,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: BrandColors.primary,
+    backgroundColor: t.cta.primary,
     borderRadius: 10,
     paddingHorizontal: 4,
     paddingVertical: 1,
@@ -263,7 +265,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: {
-    color: "#FFFFFF",
+    color: t.cta.onPrimary,
     fontSize: 9,
     fontWeight: "800",
     letterSpacing: -0.2,
@@ -280,10 +282,10 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: BrandColors.offWhiteAlt,
+    backgroundColor: t.surfaceAlt,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: BrandColors.border,
+    borderColor: t.border,
     paddingHorizontal: 14,
     height: 44,
   },
@@ -297,11 +299,11 @@ const styles = StyleSheet.create({
   },
   staticSearchText: {
     fontSize: 13,
-    color: "#94A3B8",
+    color: t.text.faint,
   },
   animatedSearchText: {
     fontSize: 13,
-    color: BrandColors.matteBlack,
+    color: t.text.matte,
     fontWeight: "600",
   },
 });

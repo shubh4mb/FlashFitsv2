@@ -11,7 +11,8 @@ import { Image } from 'expo-image';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { useOffers } from '../../context/OffersContext';
 import { useRouter } from 'expo-router';
-import Skeleton from '../common/Skeleton';
+import { ThemeTokens } from '@/constants/themes';
+import { useThemedStyles } from '@/context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CAROUSEL_HEIGHT = 200;
@@ -19,6 +20,7 @@ const CAROUSEL_HEIGHT = 200;
 export default function PromotionalCarousel() {
   const { promotionalBanners } = useOffers();
   const router = useRouter();
+  const styles = useThemedStyles(createStyles);
   const scrollRef = useRef<ScrollView>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -103,44 +105,45 @@ export default function PromotionalCarousel() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    width: SCREEN_WIDTH,
-    height: CAROUSEL_HEIGHT,
-    marginBottom: 20,
-  },
-  bannerWrapper: {
-    width: SCREEN_WIDTH,
-    height: CAROUSEL_HEIGHT,
-  },
-  bannerImage: {
-    width: '100%',
-    height: '100%',
-  },
-  placeholder: {
-    backgroundColor: '#f3f4f6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  placeholderText: {
-    color: '#9ca3af',
-    fontWeight: 'bold',
-  },
-  indicatorContainer: {
-    flexDirection: 'row',
-    position: 'absolute',
-    bottom: 12,
-    alignSelf: 'center',
-    gap: 6,
-  },
-  indicator: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-  },
-  activeIndicator: {
-    backgroundColor: '#fff',
-    width: 16,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      width: SCREEN_WIDTH,
+      height: CAROUSEL_HEIGHT,
+      marginBottom: 20,
+    },
+    bannerWrapper: {
+      width: SCREEN_WIDTH,
+      height: CAROUSEL_HEIGHT,
+    },
+    bannerImage: {
+      width: '100%',
+      height: '100%',
+    },
+    placeholder: {
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    placeholderText: {
+      color: t.text.muted,
+      fontWeight: 'bold',
+    },
+    indicatorContainer: {
+      flexDirection: 'row',
+      position: 'absolute',
+      bottom: 12,
+      alignSelf: 'center',
+      gap: 6,
+    },
+    indicator: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: t.borderStrong,
+    },
+    activeIndicator: {
+      backgroundColor: t.surface,
+      width: 16,
+    },
+  });

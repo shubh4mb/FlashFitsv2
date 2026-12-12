@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 
 export interface CampaignTheme {
   primaryColor: string;
@@ -49,6 +49,7 @@ interface CampaignContextType {
   campaignTheme: CampaignTheme | null;
   setCampaignFromCollections: (collections: any[]) => void;
   hasCampaign: boolean;
+  hasLoadedCampaigns: boolean;
 }
 
 const CampaignContext = createContext<CampaignContextType>({
@@ -57,12 +58,15 @@ const CampaignContext = createContext<CampaignContextType>({
   campaignTheme: null,
   setCampaignFromCollections: () => {},
   hasCampaign: false,
+  hasLoadedCampaigns: false,
 });
 
 export function CampaignProvider({ children }: { children: React.ReactNode }) {
   const [activeCampaigns, setActiveCampaigns] = useState<ActiveCampaign[]>([]);
+  const [hasLoadedCampaigns, setHasLoadedCampaigns] = useState(false);
 
   const setCampaignFromCollections = useCallback((collections: any[]) => {
+    setHasLoadedCampaigns(true);
     if (!Array.isArray(collections) || collections.length === 0) {
       setActiveCampaigns([]);
       return;
@@ -103,7 +107,8 @@ export function CampaignProvider({ children }: { children: React.ReactNode }) {
     campaignTheme,
     setCampaignFromCollections,
     hasCampaign,
-  }), [activeCampaign, activeCampaigns, campaignTheme, setCampaignFromCollections, hasCampaign]);
+    hasLoadedCampaigns,
+  }), [activeCampaign, activeCampaigns, campaignTheme, setCampaignFromCollections, hasCampaign, hasLoadedCampaigns]);
 
   return (
     <CampaignContext.Provider value={contextValue}>

@@ -1,8 +1,10 @@
 
 import { AddressProvider } from '@/context/AddressContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { CampaignProvider } from '@/context/CampaignContext';
 import { CartProvider } from '@/context/CartContext';
 import { CourierCartProvider } from '@/context/CourierCartContext';
+import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import { WishlistProvider } from '@/context/WishlistContext';
 import { OffersProvider } from '@/context/OffersContext';
 import { AlertProvider } from '@/context/AlertContext';
@@ -84,31 +86,35 @@ export default function RootLayout() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <AlertProvider>
-        <AuthProvider>
-          <AddressProvider>
-            <WishlistProvider>
-              <CartProvider>
-                <CourierCartProvider>
-                  <OffersProvider>
-                    <RootNavigator fontsLoaded={fontsLoaded} />
-                    <GlobalAlert />
-                    <OtaUpdateGatekeeper isSplashVisible={showCustomSplash} />
-                    <SeasonalAppIconGatekeeper isSplashVisible={showCustomSplash} />
-                    <AppUpdateGatekeeper />
-                    <RateAppGatekeeper />
-                    <StatusBar style="dark" />
-                    {showCustomSplash && (
-                      <CustomSplashScreen onFinish={() => setShowCustomSplash(false)} />
-                    )}
-                  </OffersProvider>
-                </CourierCartProvider>
-              </CartProvider>
-            </WishlistProvider>
-          </AddressProvider>
-        </AuthProvider>
-      </AlertProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <CampaignProvider>
+        <ThemeProvider>
+          <AlertProvider>
+            <AuthProvider>
+              <AddressProvider>
+                <WishlistProvider>
+                  <CartProvider>
+                    <CourierCartProvider>
+                      <OffersProvider>
+                        <RootNavigator fontsLoaded={fontsLoaded} />
+                        <GlobalAlert />
+                        <OtaUpdateGatekeeper isSplashVisible={showCustomSplash} />
+                        <SeasonalAppIconGatekeeper isSplashVisible={showCustomSplash} />
+                        <AppUpdateGatekeeper />
+                        <RateAppGatekeeper />
+                        <StatusBar style="dark" />
+                        {showCustomSplash && (
+                          <CustomSplashScreen onFinish={() => setShowCustomSplash(false)} />
+                        )}
+                      </OffersProvider>
+                    </CourierCartProvider>
+                  </CartProvider>
+                </WishlistProvider>
+              </AddressProvider>
+            </AuthProvider>
+          </AlertProvider>
+        </ThemeProvider>
+      </CampaignProvider>
     </GestureHandlerRootView>
   );
 }
@@ -190,6 +196,7 @@ function RateAppGatekeeper() {
 
 function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
   const { isAuthenticated, isLoading, signOut } = useAuth();
+  const { tokens } = useTheme();
 
   useEffect(() => {
     const handleUnauthorized = () => {
@@ -215,7 +222,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: '#FFFFFF' },
+        contentStyle: { backgroundColor: tokens.bg },
         gestureEnabled: true,
       }}
     >

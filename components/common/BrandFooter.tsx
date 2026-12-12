@@ -2,13 +2,17 @@ import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import logo from '@/assets/images/logo/logo.png';
-import { Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 
 interface BrandFooterProps {
   style?: StyleProp<ViewStyle>;
 }
 
 export default function BrandFooter({ style }: BrandFooterProps) {
+  const { isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={[styles.container, style]}>
       <Image
@@ -16,13 +20,15 @@ export default function BrandFooter({ style }: BrandFooterProps) {
         style={styles.footerLogo}
         contentFit="contain"
       />
-      <Text style={styles.taglineText}>JUST MINUTES, JUST FASHION</Text>
+      <Text style={styles.taglineText}>
+        {isSeasonal ? 'MERRY CHRISTMAS FROM FLASHFITS' : 'JUST MINUTES, JUST FASHION'}
+      </Text>
       <Text style={styles.versionText}>MADE IN KERALA 🌴</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -38,7 +44,7 @@ const styles = StyleSheet.create({
   taglineText: {
     fontSize: 11,
     fontFamily: Typography.fontFamily.bold,
-    color: '#94A3B8',
+    color: t.text.faint,
     letterSpacing: 2.2,
     marginTop: 6,
     textAlign: 'center',
@@ -46,7 +52,7 @@ const styles = StyleSheet.create({
   versionText: {
     fontSize: 8.5,
     fontFamily: Typography.fontFamily.bold,
-    color: '#94A3B8',
+    color: t.text.faint,
     letterSpacing: 2,
     marginTop: 4,
     textAlign: 'center',

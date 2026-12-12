@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View, ViewStyle, Platform } from 'react-native';
+import { Animated, Easing, StyleSheet, ViewStyle } from 'react-native';
+import { ThemeTokens } from '@/constants/themes';
+import { useThemedStyles } from '@/context/ThemeContext';
 
 interface SkeletonProps {
   width?: number | string;
@@ -10,6 +12,7 @@ interface SkeletonProps {
 
 const Skeleton = ({ width, height, borderRadius = 4, style }: SkeletonProps) => {
   const shimmerAnim = useRef(new Animated.Value(0)).current;
+  const styles = useThemedStyles(createStyles);
 
   useEffect(() => {
     const animation = Animated.loop(
@@ -54,11 +57,12 @@ const Skeleton = ({ width, height, borderRadius = 4, style }: SkeletonProps) => 
   );
 };
 
-const styles = StyleSheet.create({
-  skeleton: {
-    backgroundColor: '#E2E8F0',
-    overflow: 'hidden',
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    skeleton: {
+      backgroundColor: t.border,
+      overflow: 'hidden',
+    },
+  });
 
 export default Skeleton;

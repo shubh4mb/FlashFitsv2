@@ -10,17 +10,14 @@ import {
   ScrollView,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
+import { GiftIcon } from '@/components/seasonal/SeasonalArt';
 import { useToast } from '@/context/AlertContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-const INK = '#0B0B0F';
-const MUTED = '#64748B';
-const LIGHT_BG = '#F8FAFC';
-const LINE = '#E2E8F0';
 
 interface CouponDetailModalProps {
   visible: boolean;
@@ -40,11 +37,13 @@ export default function CouponDetailModal({
   isApplied = false,
 }: CouponDetailModalProps) {
   const showToast = useToast();
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [copied, setCopied] = useState(false);
 
   if (!offer) return null;
 
-  const primaryColor = theme?.primary || '#10B981';
+  const primaryColor = theme?.primary || tokens.cta.primary;
   const code = offer.couponCode || offer.code;
 
   const handleCopyCode = async () => {
@@ -121,7 +120,7 @@ export default function CouponDetailModal({
                 activeOpacity={0.7}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="close" size={20} color={INK} />
+                <Icon name="close" size={20} color={tokens.text.primary} />
               </TouchableOpacity>
 
               <ScrollView
@@ -136,20 +135,24 @@ export default function CouponDetailModal({
                       { backgroundColor: primaryColor + '18' },
                     ]}
                   >
-                    <Ionicons name="pricetag" size={24} color={primaryColor} />
+                    {isSeasonal ? (
+                      <GiftIcon size={24} color={primaryColor} />
+                    ) : (
+                      <Icon name="pricetag" size={24} color={primaryColor} />
+                    )}
                   </View>
                   <Text style={styles.offerTitle}>{offer.title}</Text>
                   {(offer.merchantName || offer.storeName || offer.merchantId?.shopName) ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: '#FEF3C7', borderRadius: 6, borderWidth: 1, borderColor: '#FDE68A' }}>
-                      <Ionicons name="storefront" size={13} color="#B45309" />
-                      <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: '#B45309' }}>
+                    <View style={styles.storeTagBadge}>
+                      <Icon name="storefront" size={13} color={tokens.status.warn} />
+                      <Text style={styles.storeTagText}>
                         {offer.merchantName || offer.storeName || offer.merchantId?.shopName}
                       </Text>
                     </View>
                   ) : offer.scope === 'admin' ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: '#EFF6FF', borderRadius: 6, borderWidth: 1, borderColor: '#BFDBFE' }}>
-                      <Ionicons name="shield-checkmark" size={13} color="#1D4ED8" />
-                      <Text style={{ fontSize: 11, fontFamily: Typography.fontFamily.bold, color: '#1D4ED8' }}>
+                    <View style={styles.platformTagBadge}>
+                      <Icon name="shield-checkmark" size={13} color={tokens.brand.dark} />
+                      <Text style={styles.platformTagText}>
                         FlashFits Platform Offer
                       </Text>
                     </View>
@@ -188,13 +191,13 @@ export default function CouponDetailModal({
                     <View
                       style={[
                         styles.copyBtn,
-                        { backgroundColor: copied ? '#10B981' : primaryColor },
+                        { backgroundColor: copied ? tokens.status.ok : primaryColor },
                       ]}
                     >
-                      <Ionicons
-                        name={copied ? 'checkmark' : 'copy-outline'}
+                      <Icon
+                        name={copied ? 'check' : 'copy-outline'}
                         size={14}
-                        color="#FFF"
+                        color={tokens.text.inverse}
                       />
                       <Text style={styles.copyBtnText}>
                         {copied ? 'COPIED' : 'COPY'}
@@ -217,7 +220,7 @@ export default function CouponDetailModal({
 
                   {(offer.merchantName || offer.storeName || offer.merchantId?.shopName) ? (
                     <View style={styles.termRow}>
-                      <Ionicons
+                      <Icon
                         name="storefront-outline"
                         size={16}
                         color={primaryColor}
@@ -231,7 +234,7 @@ export default function CouponDetailModal({
                     </View>
                   ) : offer.scope === 'admin' ? (
                     <View style={styles.termRow}>
-                      <Ionicons
+                      <Icon
                         name="shield-checkmark-outline"
                         size={16}
                         color={primaryColor}
@@ -245,7 +248,7 @@ export default function CouponDetailModal({
 
                   {minSpend ? (
                     <View style={styles.termRow}>
-                      <Ionicons
+                      <Icon
                         name="checkmark-circle-outline"
                         size={16}
                         color={primaryColor}
@@ -257,7 +260,7 @@ export default function CouponDetailModal({
                     </View>
                   ) : (
                     <View style={styles.termRow}>
-                      <Ionicons
+                      <Icon
                         name="checkmark-circle-outline"
                         size={16}
                         color={primaryColor}
@@ -268,7 +271,7 @@ export default function CouponDetailModal({
 
                   {formattedEndDate && (
                     <View style={styles.termRow}>
-                      <Ionicons
+                      <Icon
                         name="calendar-outline"
                         size={16}
                         color={primaryColor}
@@ -281,7 +284,7 @@ export default function CouponDetailModal({
 
                   {offer.applicableTo && (
                     <View style={styles.termRow}>
-                      <Ionicons
+                      <Icon
                         name="flash-outline"
                         size={16}
                         color={primaryColor}
@@ -301,7 +304,7 @@ export default function CouponDetailModal({
 
                   {offer.conditions?.firstTimeUserOnly && (
                     <View style={styles.termRow}>
-                      <Ionicons
+                      <Icon
                         name="person-outline"
                         size={16}
                         color={primaryColor}
@@ -312,7 +315,7 @@ export default function CouponDetailModal({
 
                   {offer.freeDelivery && (
                     <View style={styles.termRow}>
-                      <Ionicons
+                      <Icon
                         name="bicycle-outline"
                         size={16}
                         color={primaryColor}
@@ -330,14 +333,14 @@ export default function CouponDetailModal({
                     styles.primaryCta,
                     {
                       backgroundColor: isApplied
-                        ? '#10B981'
+                        ? tokens.status.ok
                         : primaryColor,
                     },
                   ]}
                   activeOpacity={0.85}
                   onPress={handleApply}
                 >
-                  <Ionicons
+                  <Icon
                     name={
                       isApplied
                         ? 'checkmark-circle'
@@ -346,7 +349,7 @@ export default function CouponDetailModal({
                         : 'pricetag'
                     }
                     size={18}
-                    color="#FFF"
+                    color={tokens.text.inverse}
                   />
                   <Text style={styles.primaryCtaText}>
                     {isApplied
@@ -365,175 +368,210 @@ export default function CouponDetailModal({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(11, 11, 15, 0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  modalCard: {
-    width: Math.min(SCREEN_WIDTH - 40, 380),
-    maxHeight: '80%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
-    shadowRadius: 20,
-    elevation: 12,
-  },
-  topAccent: {
-    height: 5,
-    width: '100%',
-  },
-  closeBtn: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    zIndex: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: LIGHT_BG,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: LINE,
-  },
-  scrollBody: {
-    padding: 24,
-    paddingTop: 28,
-  },
-  headerArea: {
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  iconCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  offerTitle: {
-    fontSize: 18,
-    fontFamily: Typography.fontFamily.bold,
-    color: INK,
-    textAlign: 'center',
-    marginBottom: 6,
-    letterSpacing: -0.3,
-  },
-  discountBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 100,
-    marginTop: 4,
-  },
-  discountBadgeText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  codeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: LIGHT_BG,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 20,
-  },
-  codeLeft: {
-    flex: 1,
-  },
-  codeLabel: {
-    fontSize: 9.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: MUTED,
-    letterSpacing: 1.2,
-    marginBottom: 2,
-  },
-  codeValue: {
-    fontSize: 17,
-    fontFamily: Typography.fontFamily.bold,
-    color: INK,
-    letterSpacing: 1,
-  },
-  copyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  copyBtnText: {
-    color: '#FFF',
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.5,
-  },
-  descSection: {
-    marginBottom: 20,
-    backgroundColor: LIGHT_BG,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: LINE,
-  },
-  sectionHeaderTitle: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-    color: MUTED,
-    letterSpacing: 1.2,
-    marginBottom: 8,
-  },
-  descriptionText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.medium,
-    color: INK,
-    lineHeight: 19,
-  },
-  termsSection: {
-    gap: 10,
-  },
-  termRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  termText: {
-    fontSize: 12.5,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#334155',
-    flex: 1,
-  },
-  boldText: {
-    fontFamily: Typography.fontFamily.bold,
-    color: INK,
-  },
-  bottomBar: {
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: LINE,
-    backgroundColor: '#FFFFFF',
-  },
-  primaryCta: {
-    height: 48,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  primaryCtaText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: t.overlay,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+    },
+    modalCard: {
+      width: Math.min(SCREEN_WIDTH - 40, 380),
+      maxHeight: '80%',
+      backgroundColor: t.surface,
+      borderRadius: 24,
+      overflow: 'hidden',
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.25,
+      shadowRadius: 20,
+      elevation: 12,
+    },
+    topAccent: {
+      height: 5,
+      width: '100%',
+    },
+    closeBtn: {
+      position: 'absolute',
+      top: 14,
+      right: 14,
+      zIndex: 10,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    scrollBody: {
+      padding: 24,
+      paddingTop: 28,
+    },
+    headerArea: {
+      alignItems: 'center',
+      marginBottom: 20,
+    },
+    iconCircle: {
+      width: 54,
+      height: 54,
+      borderRadius: 27,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+    },
+    offerTitle: {
+      fontSize: 18,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      textAlign: 'center',
+      marginBottom: 6,
+      letterSpacing: -0.3,
+    },
+    storeTagBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      marginTop: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      backgroundColor: t.status.warnSoft,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: t.status.warn,
+    },
+    storeTagText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.warn,
+    },
+    platformTagBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      marginTop: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      backgroundColor: t.brand.soft,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: t.brand.softLine,
+    },
+    platformTagText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.brand.dark,
+    },
+    discountBadge: {
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      borderRadius: 100,
+      marginTop: 4,
+    },
+    discountBadgeText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    codeContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: t.surfaceAlt,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderRadius: 14,
+      padding: 14,
+      marginBottom: 20,
+    },
+    codeLeft: {
+      flex: 1,
+    },
+    codeLabel: {
+      fontSize: 9.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.muted,
+      letterSpacing: 1.2,
+      marginBottom: 2,
+    },
+    codeValue: {
+      fontSize: 17,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      letterSpacing: 1,
+    },
+    copyBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    copyBtnText: {
+      color: t.text.inverse,
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 0.5,
+    },
+    descSection: {
+      marginBottom: 20,
+      backgroundColor: t.surfaceAlt,
+      padding: 14,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    sectionHeaderTitle: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.muted,
+      letterSpacing: 1.2,
+      marginBottom: 8,
+    },
+    descriptionText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.primary,
+      lineHeight: 19,
+    },
+    termsSection: {
+      gap: 10,
+    },
+    termRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    termText: {
+      fontSize: 12.5,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.secondary,
+      flex: 1,
+    },
+    boldText: {
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    bottomBar: {
+      padding: 16,
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+      backgroundColor: t.surface,
+    },
+    primaryCta: {
+      height: 48,
+      borderRadius: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    primaryCtaText: {
+      color: t.text.inverse,
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+    },
+  });

@@ -9,14 +9,15 @@ import {
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useGender } from '@/context/GenderContext';
 import { useAddress, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
 import { fetchCourierProducts } from '@/api/products';
-import { GenderThemes, Typography, BrandColors } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 
 interface Merchant {
@@ -46,7 +47,8 @@ export default function AvailableBrandsSection({
   const router = useRouter();
   const { selectedGender, selectedSubGender } = useGender();
   const { userLocation, selectedAddress } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const isWarehouseEntity = (item: any) => {
     if (!item) return true;
@@ -124,7 +126,7 @@ export default function AvailableBrandsSection({
             />
           ) : (
             <LinearGradient
-              colors={['#1E293B', '#0F172A']}
+              colors={[tokens.hero.a, tokens.hero.b]}
               style={styles.fallbackAvatar}
             >
               <Text style={styles.fallbackText}>{initial}</Text>
@@ -134,7 +136,7 @@ export default function AvailableBrandsSection({
 
         {/* Verified Badge Overlay */}
         <View style={styles.verifiedBadge}>
-          <Ionicons name="checkmark-circle" size={15} color="#10B981" />
+          <Icon name="checkmark-circle" size={15} color={tokens.status.okBright} />
         </View>
 
         <Text style={styles.merchantName} numberOfLines={1}>
@@ -142,12 +144,12 @@ export default function AvailableBrandsSection({
         </Text>
       </TouchableOpacity>
     );
-  }, [router]);
+  }, [router, styles, tokens]);
 
   if (loading && !initialMerchants) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="small" color={theme.primary} />
+        <ActivityIndicator size="small" color={tokens.cta.primary} />
       </View>
     );
   }
@@ -159,8 +161,8 @@ export default function AvailableBrandsSection({
       {/* Premium Header */}
       <View style={styles.sectionHeader}>
         <View style={styles.headerLeftRow}>
-          <View style={[styles.headerIconCircle, { backgroundColor: '#EEF2FF' }]}>
-            <Ionicons name="sparkles" size={16} color={theme.primary || '#4F46E5'} />
+          <View style={[styles.headerIconCircle, { backgroundColor: tokens.brand.soft }]}>
+            <Icon name="sparkle" size={16} color={tokens.brand.dark} />
           </View>
           <View style={styles.headerTextContainer}>
             <Text style={styles.sectionTitle} numberOfLines={1}>{sectionTitle}</Text>
@@ -177,8 +179,8 @@ export default function AvailableBrandsSection({
             }}
             activeOpacity={0.7}
           >
-            <Text style={[styles.explorePillText, { color: BrandColors.matteBlack }]}>View All</Text>
-            <Ionicons name="chevron-forward" size={14} color={BrandColors.matteBlack} />
+            <Text style={[styles.explorePillText, { color: tokens.text.primary }]}>View All</Text>
+            <Icon name="fwd" size={14} color={tokens.text.primary} />
           </TouchableOpacity>
         )}
       </View>
@@ -195,138 +197,139 @@ export default function AvailableBrandsSection({
   );
 }
 
-const styles = StyleSheet.create({
-  loaderContainer: {
-    paddingVertical: 24,
-    alignItems: 'center',
-  },
-  merchantsSection: {
-    marginVertical: 12,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 16,
-    gap: 12,
-  },
-  headerLeftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  headerTextContainer: {
-    flex: 1,
-  },
-  headerIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: Typography.fontFamily.bold,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.2,
-  },
-  sectionSubtitle: {
-    fontSize: 11,
-    color: '#64748B',
-    fontFamily: Typography.fontFamily.medium,
-    marginTop: 1,
-  },
-  explorePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    flexShrink: 0,
-  },
-  explorePillText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  merchantsList: {
-    paddingHorizontal: 20,
-  },
-  merchantItem: {
-    alignItems: 'center',
-    marginRight: 16,
-    width: 76,
-    position: 'relative',
-  },
-  merchantLogoContainer: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  merchantLogo: {
-    width: '100%',
-    height: '100%',
-  },
-  fallbackAvatar: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  fallbackText: {
-    fontSize: 22,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-  },
-  verifiedBadge: {
-    position: 'absolute',
-    bottom: 20,
-    right: 2,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    padding: 1,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  merchantName: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#1E293B',
-    textAlign: 'center',
-    width: '100%',
-    marginTop: 8,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    loaderContainer: {
+      paddingVertical: 24,
+      alignItems: 'center',
+    },
+    merchantsSection: {
+      marginVertical: 12,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      marginBottom: 16,
+      gap: 12,
+    },
+    headerLeftRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+    },
+    headerTextContainer: {
+      flex: 1,
+    },
+    headerIconCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sectionTitle: {
+      fontSize: 16,
+      fontFamily: Typography.fontFamily.bold,
+      fontWeight: '800',
+      color: t.text.primary,
+      letterSpacing: -0.2,
+    },
+    sectionSubtitle: {
+      fontSize: 11,
+      color: t.text.muted,
+      fontFamily: Typography.fontFamily.medium,
+      marginTop: 1,
+    },
+    explorePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      backgroundColor: t.surfaceAlt,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: t.border,
+      flexShrink: 0,
+    },
+    explorePillText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    merchantsList: {
+      paddingHorizontal: 20,
+    },
+    merchantItem: {
+      alignItems: 'center',
+      marginRight: 16,
+      width: 76,
+      position: 'relative',
+    },
+    merchantLogoContainer: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.border,
+      justifyContent: 'center',
+      alignItems: 'center',
+      overflow: 'hidden',
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.08,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
+    merchantLogo: {
+      width: '100%',
+      height: '100%',
+    },
+    fallbackAvatar: {
+      width: '100%',
+      height: '100%',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    fallbackText: {
+      fontSize: 22,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.hero.ink,
+    },
+    verifiedBadge: {
+      position: 'absolute',
+      bottom: 20,
+      right: 2,
+      backgroundColor: t.surface,
+      borderRadius: 10,
+      padding: 1,
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
+    merchantName: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      textAlign: 'center',
+      width: '100%',
+      marginTop: 8,
+    },
+  });

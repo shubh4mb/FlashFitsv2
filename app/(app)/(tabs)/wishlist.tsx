@@ -1,15 +1,16 @@
 import { getMyWishlist } from '@/api/wishlist';
 import { fetchRecommendedProductsData, fetchTrendingProductsData, productDetailPage } from '@/api/products';
+import Icon from '@/components/common/Icon';
 import ProductCard from '@/components/common/ProductCard';
 import { ThemedText } from '@/components/common/themed-text';
 import { ThemedView } from '@/components/common/themed-view';
 import MainHeader from '@/components/layout/MainHeader';
-import { GenderThemes } from '@/constants/theme';
-import { useGender } from '@/context/GenderContext';
+import { HangerTree, SnowflakeIcon } from '@/components/seasonal/SeasonalArt';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { useAddress } from '@/context/AddressContext';
 import { useAuth } from '@/context/AuthContext';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Loader from '@/components/common/Loader';
@@ -31,10 +32,10 @@ const COLUMN_WIDTH = (width - 48) / 2;
 export default function WishlistTabScreen() {
   const router = useRouter();
   const { wishlistIds, toggleWishlist } = useWishlist();
-  const { selectedGender } = useGender();
   const { isAuthenticated } = useAuth();
   const { userLocation, selectedAddress } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [headerHeight, setHeaderHeight] = useState(0);
   const [wishlistItems, setWishlistItems] = useState<any[]>([]);
@@ -204,7 +205,7 @@ export default function WishlistTabScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {router.canGoBack() && (
                 <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7} style={styles.backBtn}>
-                  <Ionicons name="chevron-back" size={22} color="#0F172A" />
+                  <Icon name="back" size={22} color={tokens.text.primary} />
                 </TouchableOpacity>
               )}
               <ThemedText type="title" style={styles.title}>My Wishlist</ThemedText>
@@ -216,7 +217,7 @@ export default function WishlistTabScreen() {
           {unavailableItems.length > 0 && (
             <View style={styles.unavailableBanner}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, marginRight: 8 }}>
-                <Ionicons name="alert-circle" size={18} color="#D97706" />
+                <Icon name="alert" variant="filled" size={18} color={tokens.status.warn} />
                 <ThemedText style={styles.unavailableBannerText} numberOfLines={1}>
                   {unavailableItems.length} {unavailableItems.length === 1 ? 'item is' : 'items are'} out of stock or unavailable
                 </ThemedText>
@@ -230,16 +231,24 @@ export default function WishlistTabScreen() {
           {/* Wishlist Items Grid or Empty Banner */}
           {wishlistItems.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <View style={[styles.emptyIconContainer, { backgroundColor: theme.primary + '10' }]}>
-                <Ionicons name="heart-outline" size={54} color={theme.primary} />
-              </View>
+              {isSeasonal ? (
+                <View style={{ marginBottom: 16 }}>
+                  <HangerTree width={110} />
+                </View>
+              ) : (
+                <View style={[styles.emptyIconContainer, { backgroundColor: tokens.brand.soft }]}>
+                  <Icon name="heart" variant="outline" size={54} color={tokens.cta.primary} />
+                </View>
+              )}
               <ThemedText type="subtitle" style={styles.emptyTitle}>
                 Your wishlist is empty
               </ThemedText>
               <ThemedText style={styles.emptyText}>
-                {isAuthenticated
-                  ? 'Explore suggested styles below and tap the heart icon to save your favorite fits!'
-                  : 'Explore suggested styles below and tap the heart icon to save items. Sign in anytime to sync across devices.'}
+                {isSeasonal
+                  ? 'Save the fits you would love to unwrap.'
+                  : isAuthenticated
+                    ? 'Explore suggested styles below and tap the heart icon to save your favorite fits!'
+                    : 'Explore suggested styles below and tap the heart icon to save items. Sign in anytime to sync across devices.'}
               </ThemedText>
             </View>
           ) : (
@@ -263,7 +272,11 @@ export default function WishlistTabScreen() {
             <View style={styles.suggestionsContainer}>
               <View style={styles.sectionHeader}>
                 <View style={styles.sectionTitleRow}>
-                  <Ionicons name="sparkles" size={18} color={theme.primary} />
+                  {isSeasonal ? (
+                    <SnowflakeIcon size={18} color={tokens.accent.primary} />
+                  ) : (
+                    <Icon name="sparkle" variant="filled" size={18} color={tokens.cta.primary} />
+                  )}
                   <ThemedText style={styles.sectionTitle}>Recommended For You</ThemedText>
                 </View>
                 <ThemedText style={styles.sectionSubtitle}>
@@ -273,7 +286,7 @@ export default function WishlistTabScreen() {
 
               {loadingSuggestions ? (
                 <View style={styles.suggestionsLoading}>
-                  <ActivityIndicator size="small" color={theme.primary} />
+                  <ActivityIndicator size="small" color={tokens.cta.primary} />
                   <ThemedText style={styles.loadingText}>Curating suggestions...</ThemedText>
                 </View>
               ) : (
@@ -297,7 +310,11 @@ export default function WishlistTabScreen() {
               <View style={styles.carouselContainer}>
                 <View style={styles.sectionHeader}>
                   <View style={styles.sectionTitleRow}>
-                    <Ionicons name="sparkles" size={18} color={theme.primary} />
+                    {isSeasonal ? (
+                      <SnowflakeIcon size={18} color={tokens.accent.primary} />
+                    ) : (
+                      <Icon name="sparkle" variant="filled" size={18} color={tokens.cta.primary} />
+                    )}
                     <ThemedText style={styles.sectionTitle}>You May Also Like</ThemedText>
                   </View>
                   <ThemedText style={styles.sectionSubtitle}>
@@ -331,16 +348,16 @@ export default function WishlistTabScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.bg,
   },
   scrollContent: {
     padding: 16,
@@ -359,20 +376,20 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   count: {
     fontSize: 14,
-    color: '#64748B',
+    color: t.text.muted,
     fontWeight: '600',
   },
   unavailableBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFBEB',
+    backgroundColor: t.status.warnSoft,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: t.border,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -381,21 +398,21 @@ const styles = StyleSheet.create({
   unavailableBannerText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#92400E',
+    color: t.status.warn,
     flex: 1,
   },
   cleanBtn: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: t.surface,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#FCD34D',
+    borderColor: t.status.warn,
   },
   cleanBtnText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#B45309',
+    color: t.status.warn,
   },
   grid: {
     flexDirection: 'row',
@@ -429,7 +446,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    color: '#64748B',
+    color: t.text.muted,
     textAlign: 'center',
     lineHeight: 18,
     maxWidth: 280,
@@ -450,11 +467,11 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   sectionSubtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.muted,
   },
   suggestionsLoading: {
     flexDirection: 'row',
@@ -465,7 +482,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 13,
-    color: '#64748B',
+    color: t.text.muted,
   },
   carouselContainer: {
     marginTop: 28,
