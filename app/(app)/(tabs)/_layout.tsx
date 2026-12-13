@@ -161,6 +161,8 @@ function TabsContainer() {
         screenOptions={({ route }) => ({
           headerShown: false,
           animation: 'none',
+          freezeOnBlur: false,
+          sceneStyle: { backgroundColor: tokens.bg },
           tabBarHideOnKeyboard: true,
           tabBarShowLabel: false,
           tabBarStyle: {

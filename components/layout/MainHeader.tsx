@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
 import {
     Animated,
@@ -33,6 +33,54 @@ const CATEGORY_ITEM_WIDTH = (SCREEN_WIDTH - 32 - (CATEGORY_GAP * 4)) / 4.3;
 const LOGO_SIZE = CATEGORY_ITEM_WIDTH * 0.95; // Slightly smaller than container
 
 const KEYWORDS = ['Sneakers', 'Jeans', 'Summer Wear', 'Accessories', 'T-Shirts', 'Jackets'];
+
+/**
+ * Isolated rotating search keyword component so 3s timer ticks do NOT re-render
+ * MainHeader or its UI-thread category marquee track.
+ */
+const RotatingSearchTicker = memo(({
+    isSeasonal,
+    staticStyle,
+    animatedStyle,
+    containerStyle,
+}: {
+    isSeasonal: boolean;
+    staticStyle: any;
+    animatedStyle: any;
+    containerStyle: any;
+}) => {
+    const [keywordIndex, setKeywordIndex] = useState(0);
+    const fadeAnim = useRef(new Animated.Value(1)).current;
+    const slideAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        const interval = setInterval(() => {
+            Animated.parallel([
+                Animated.timing(fadeAnim, { toValue: 0, duration: 250, useNativeDriver: true }),
+                Animated.timing(slideAnim, { toValue: -12, duration: 250, useNativeDriver: true }),
+            ]).start(() => {
+                setKeywordIndex((prev) => (prev + 1) % KEYWORDS.length);
+                slideAnim.setValue(12);
+                Animated.parallel([
+                    Animated.timing(fadeAnim, { toValue: 1, duration: 350, useNativeDriver: true }),
+                    Animated.spring(slideAnim, { toValue: 0, tension: 80, friction: 12, useNativeDriver: true }),
+                ]).start();
+            });
+        }, 3000);
+        return () => clearInterval(interval);
+    }, [fadeAnim, slideAnim]);
+
+    return (
+        <View style={containerStyle}>
+            <Text style={staticStyle}>{isSeasonal ? 'Gift ' : 'Try '}</Text>
+            <Animated.Text style={[animatedStyle, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+                &ldquo;{KEYWORDS[keywordIndex]}&rdquo;
+            </Animated.Text>
+            <Text style={staticStyle}>{isSeasonal ? ' tried at home!' : ' at your Home! '}</Text>
+        </View>
+    );
+});
+RotatingSearchTicker.displayName = 'RotatingSearchTicker';
 
 import { useCart } from "@/context/CartContext";
 import { useCourierCart } from "@/context/CourierCartContext";
@@ -93,10 +141,7 @@ export default function MainHeader({
 
     const insets = useSafeAreaInsets();
 
-    const [keywordIndex, setKeywordIndex] = useState(0);
-    const fadeAnim = useRef(new Animated.Value(1)).current;
-    const slideAnim = useRef(new Animated.Value(0)).current;
-    const { selectedGender, setSelectedGender, selectedSubGender, setSelectedSubGender } = useGender();
+    const { selectedGender, setSelectedGender } = useGender();
     const { tokens, isSeasonal } = useTheme();
     const styles = useThemedStyles(createStyles);
     const genders: Gender[] = ['Men', 'Women', 'Kids'];
@@ -392,43 +437,6 @@ export default function MainHeader({
         }).start();
     }, [selectedGender]);
 
-    useEffect(() => {
-        const interval = setInterval(() => {
-            // Slide out + fade out
-            Animated.parallel([
-                Animated.timing(fadeAnim, {
-                    toValue: 0,
-                    duration: 250,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(slideAnim, {
-                    toValue: -12,
-                    duration: 250,
-                    useNativeDriver: true,
-                }),
-            ]).start(() => {
-                setKeywordIndex((prev) => (prev + 1) % KEYWORDS.length);
-                // Reset position below
-                slideAnim.setValue(12);
-                // Slide in + fade in
-                Animated.parallel([
-                    Animated.timing(fadeAnim, {
-                        toValue: 1,
-                        duration: 350,
-                        useNativeDriver: true,
-                    }),
-                    Animated.spring(slideAnim, {
-                        toValue: 0,
-                        tension: 80,
-                        friction: 12,
-                        useNativeDriver: true,
-                    }),
-                ]).start();
-            });
-        }, 3000);
-        return () => clearInterval(interval);
-    }, [fadeAnim, slideAnim]);
-
     const TOP_OFFSET = 54;
 
     const headerTranslate = scrollY ? scrollY.interpolate({
@@ -639,25 +647,12 @@ export default function MainHeader({
                         onPress={() => router.push("/search" as any)}
                     >
                         <Icon name="search" size={16} color={tokens.text.faint} style={{ marginRight: 8 }} />
-                        <View style={styles.searchTextContainer}>
-                            <Text style={styles.staticSearchText}>
-                                {isSeasonal ? 'Gift ' : 'Try '}
-                            </Text>
-                            <Animated.Text
-                                style={[
-                                    styles.animatedSearchText,
-                                    {
-                                        opacity: fadeAnim,
-                                        transform: [{ translateY: slideAnim }],
-                                    },
-                                ]}
-                            >
-                                &ldquo;{KEYWORDS[keywordIndex]}&rdquo;
-                            </Animated.Text>
-                            <Text style={styles.staticSearchText}>
-                                {isSeasonal ? ' tried at home!' : ' at your Home! '}
-                            </Text>
-                        </View>
+                        <RotatingSearchTicker
+                            isSeasonal={isSeasonal}
+                            staticStyle={styles.staticSearchText}
+                            animatedStyle={styles.animatedSearchText}
+                            containerStyle={styles.searchTextContainer}
+                        />
                         {isSeasonal ? <GiftIcon size={18} /> : null}
                     </TouchableOpacity>
 
@@ -678,14 +673,20 @@ export default function MainHeader({
                                     ]}
                                 />
                             )}
-                            {genders.map((g) => {
+                            {genders.map((g, idx) => {
                                 const isActive = selectedGender === g;
                                 return (
                                     <TouchableOpacity
                                         key={g}
                                         onPress={() => {
                                             Haptics.selectionAsync();
-                                            setSelectedGender(g);
+                                            if (genderPillWidth > 0) {
+                                                genderGliderX.value = withTiming(idx * (genderPillWidth + 4), { duration: 180 });
+                                            }
+                                            categoryStripProgress.value = withTiming(g === 'Kids' ? 0 : 1, { duration: 200 });
+                                            startTransition(() => {
+                                                setSelectedGender(g);
+                                            });
                                         }}
                                         style={styles.genderButton}
                                         activeOpacity={0.75}

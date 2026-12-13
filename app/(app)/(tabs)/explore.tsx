@@ -249,27 +249,6 @@ export default function ExploreScreen() {
               {/* Slim Free Delivery & Referral Banner */}
               <SlimFreeDeliveryBanner breakoutPadding={12} style={{ marginTop: 4, marginBottom: 6 }} />
 
-              {/* Courier Info Banner */}
-              <View style={styles.infoBanner}>
-                <View style={[styles.infoBannerIcon, { backgroundColor: tokens.brand.soft }]}>
-                  {isSeasonal ? (
-                    <SleighIcon size={28} />
-                  ) : (
-                    <Icon name="compass" variant="outline" size={28} color={tokens.brand.deep} />
-                  )}
-                </View>
-                <View style={styles.infoBannerText}>
-                  <Text style={styles.infoBannerTitle}>
-                    {isSeasonal ? 'Send a gift anywhere in India' : 'Explore Curated Fits & Drops'}
-                  </Text>
-                  <Text style={styles.infoBannerSubtitle}>
-                    {isSeasonal
-                      ? 'Order early for Christmas delivery • Flat ₹40 delivery'
-                      : 'Shop from anywhere • Flat ₹40 delivery • Delivery across Country'}
-                  </Text>
-                </View>
-              </View>
-
               {/* ── Featured Collections Section ── */}
               {collections.length > 0 && (
                 <FeaturedCollectionsSection collections={collections} fromExplore={true} />
