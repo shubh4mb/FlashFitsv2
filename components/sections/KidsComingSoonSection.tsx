@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,13 +8,20 @@ import {
   Platform,
   Animated,
 } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import api from '@/api/axiosConfig';
 import { ThemeTokens, Typography } from '@/constants/themes';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import Icon from '@/components/common/Icon';
 import { useGender, SubGender } from '@/context/GenderContext';
+import { useAddress } from '@/context/AddressContext';
+import { useToast } from '@/context/AlertContext';
+
+const KIDS_WAITLIST_NOTIFIED_KEY = 'kids_waitlist_notified';
+const KIDS_WAITLIST_DEVICE_KEY = 'kids_waitlist_device_key';
 
 const { width } = Dimensions.get('window');
 
@@ -28,15 +35,68 @@ export default function KidsComingSoonSection({
   tabType = 'tryAndBuy',
 }: KidsComingSoonSectionProps) {
   const { selectedGender, setSelectedGender, selectedSubGender, setSelectedSubGender } = useGender();
+  const { selectedAddress } = useAddress();
+  const showToast = useToast();
   const [isNotified, setIsNotified] = useState(false);
+  const [submittingNotify, setSubmittingNotify] = useState(false);
   const { tokens, isSeasonal } = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const handleNotifyPress = () => {
+  const getOrCreateDeviceKey = async () => {
+    let key = await SecureStore.getItemAsync(KIDS_WAITLIST_DEVICE_KEY);
+    if (!key) {
+      key = `dev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      await SecureStore.setItemAsync(KIDS_WAITLIST_DEVICE_KEY, key);
+    }
+    return key;
+  };
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const localSaved = await SecureStore.getItemAsync(KIDS_WAITLIST_NOTIFIED_KEY);
+        if (active && localSaved === '1') {
+          setIsNotified(true);
+        }
+        const deviceKey = await getOrCreateDeviceKey();
+        const res = await api.get('/user/kids-waitlist/status', { params: { deviceKey } });
+        if (active && res?.data?.subscribed) {
+          setIsNotified(true);
+          await SecureStore.setItemAsync(KIDS_WAITLIST_NOTIFIED_KEY, '1');
+        }
+      } catch {
+        // Silent fallback to local state
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleNotifyPress = async () => {
+    if (submittingNotify) return;
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {}
-    setIsNotified(prev => !prev);
+
+    setSubmittingNotify(true);
+    try {
+      const deviceKey = await getOrCreateDeviceKey();
+      await api.post('/user/kids-waitlist', {
+        subGender: selectedSubGender,
+        tabType,
+        city: selectedAddress?.city || '',
+        deviceKey,
+      });
+      setIsNotified(true);
+      await SecureStore.setItemAsync(KIDS_WAITLIST_NOTIFIED_KEY, '1');
+      showToast({ message: "You're on the Kids VIP Launch List!", type: 'success' });
+    } catch {
+      showToast({ message: 'Could not save waitlist request. Please try again.', type: 'error' });
+    } finally {
+      setSubmittingNotify(false);
+    }
   };
 
   const handleSubGenderSelect = (sub: SubGender) => {

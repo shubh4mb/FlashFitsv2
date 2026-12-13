@@ -704,8 +704,8 @@ export const AddressProvider = ({ children }: { children: ReactNode }) => {
         const subscription = AppState.addEventListener('change', async (nextState) => {
             if (nextState === 'active') {
                 try {
-                    // Do not override user's manual pinned location
-                    if (isManualLocationRef.current) return;
+                    // Do not override user's manually selected location or saved address on background resume
+                    if (isManualLocationRef.current || selectedAddressRef.current) return;
                     if (isDetectingRef.current) return;
 
                     const servicesEnabled = await Location.hasServicesEnabledAsync();
