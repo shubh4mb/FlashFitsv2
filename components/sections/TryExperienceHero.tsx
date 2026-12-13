@@ -15,9 +15,9 @@ import * as Haptics from 'expo-haptics';
 import Animated, {
   FadeInDown,
 } from 'react-native-reanimated';
-import { useGender } from '@/context/GenderContext';
-import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
-import { useRouter } from 'expo-router';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -83,9 +83,9 @@ const PERKS = [
 ];
 
 export default function TryExperienceHero() {
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
-  const router = useRouter();
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const heroAccent = isSeasonal ? tokens.deco.gold : tokens.brand.electric;
 
   const [activeStep, setActiveStep] = useState<number | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -108,17 +108,13 @@ export default function TryExperienceHero() {
   return (
     <View style={styles.outerContainer}>
       <LinearGradient
-        colors={[
-          theme.dark || '#0B1120',
-          '#0F172A',
-          '#020617',
-        ]}
+        colors={[tokens.hero.a, tokens.hero.b]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.gradientCard}
       >
         {/* Subtle Decorative Ambient Ring */}
-        <View style={[styles.ambientGlow, { backgroundColor: theme.accent || '#38BDF8' }]} />
+        <View style={[styles.ambientGlow, { backgroundColor: heroAccent }]} />
         <View style={styles.ambientGlowSecondary} />
 
         {/* ── Top Header Row ── */}
@@ -129,7 +125,7 @@ export default function TryExperienceHero() {
               <Text style={styles.liveBadgeText}>30-MIN DOORSTEP FITTING</Text>
             </View>
             <View style={styles.brandPill}>
-              <Ionicons name="sparkles" size={11} color="#F59E0B" />
+              <Icon name="sparkle" size={11} color={tokens.deco.gold} />
               <Text style={styles.brandPillText}>FlashFits Lounge</Text>
             </View>
           </View>
@@ -140,14 +136,14 @@ export default function TryExperienceHero() {
             style={styles.howItWorksBtn}
           >
             <Text style={styles.howItWorksText}>How it works</Text>
-            <Ionicons name="chevron-forward" size={13} color="#94A3B8" />
+            <Icon name="fwd" size={13} color={tokens.hero.muted} />
           </TouchableOpacity>
         </View>
 
         {/* ── Headline & Tagline ── */}
         <View style={styles.titleContainer}>
           <Text style={styles.mainTitle}>
-            Experience <Text style={{ color: theme.accent || '#38BDF8' }}>Try & Buy</Text>
+            Experience <Text style={{ color: heroAccent }}>Try & Buy</Text>
           </Text>
           <Text style={styles.subTitle}>
             Your personal fitting room delivered to your doorstep in 30 mins. Keep what you love, hand back the rest instantly.
@@ -166,17 +162,17 @@ export default function TryExperienceHero() {
                 style={[
                   styles.stepCard,
                   isSelected && {
-                    borderColor: theme.accent || '#38BDF8',
-                    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                    borderColor: heroAccent,
+                    backgroundColor: tokens.brand.soft + '1E',
                   },
                 ]}
               >
                 <View style={styles.stepCardTop}>
-                  <View style={[styles.iconCircle, { backgroundColor: isSelected ? (theme.primary || '#1E293B') : 'rgba(255,255,255,0.08)' }]}>
+                  <View style={[styles.iconCircle, { backgroundColor: isSelected ? tokens.cta.primary : 'rgba(255,255,255,0.08)' }]}>
                     <Ionicons
                       name={item.icon}
                       size={18}
-                      color={isSelected ? (theme.accent || '#38BDF8') : '#FFFFFF'}
+                      color={isSelected ? heroAccent : tokens.hero.ink}
                     />
                   </View>
                   <Text style={styles.stepNumber}>{item.step}</Text>
@@ -185,8 +181,8 @@ export default function TryExperienceHero() {
                 <Text style={styles.stepTitle} numberOfLines={1}>{item.title}</Text>
                 <Text style={styles.stepSubtitle} numberOfLines={1}>{item.subtitle}</Text>
 
-                <View style={[styles.microBadge, isSelected && { backgroundColor: 'rgba(56, 189, 248, 0.2)' }]}>
-                  <Text style={[styles.microBadgeText, isSelected && { color: theme.accent || '#38BDF8' }]}>
+                <View style={[styles.microBadge, isSelected && { backgroundColor: heroAccent + '33' }]}>
+                  <Text style={[styles.microBadgeText, isSelected && { color: heroAccent }]}>
                     {item.badge}
                   </Text>
                 </View>
@@ -199,17 +195,17 @@ export default function TryExperienceHero() {
         {activeStep !== null && (
           <Animated.View
             entering={FadeInDown.duration(250)}
-            style={styles.detailCallout}
+            style={[styles.detailCallout, { borderColor: heroAccent + '4D' }]}
           >
             <View style={styles.detailHeader}>
               <View style={styles.detailHeaderLeft}>
-                <Ionicons name="information-circle" size={16} color={theme.accent || '#38BDF8'} />
+                <Icon name="info" variant="filled" size={16} color={heroAccent} />
                 <Text style={styles.detailHeading}>
                   {STEPS.find(s => s.id === activeStep)?.title} Breakdown
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setActiveStep(null)}>
-                <Ionicons name="close" size={16} color="#94A3B8" />
+                <Icon name="close" size={16} color={tokens.hero.muted} />
               </TouchableOpacity>
             </View>
             <Text style={styles.detailText}>
@@ -225,7 +221,7 @@ export default function TryExperienceHero() {
         <View style={styles.perksRow}>
           {PERKS.map((perk, index) => (
             <View key={index} style={styles.perkItem}>
-              <Ionicons name={perk.icon as any} size={12} color="#10B981" />
+              <Ionicons name={perk.icon as any} size={12} color={tokens.status.okBright} />
               <Text style={styles.perkText}>{perk.label}</Text>
             </View>
           ))}
@@ -260,7 +256,7 @@ export default function TryExperienceHero() {
                 style={styles.modalCloseBtn}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="close" size={20} color="#475569" />
+                <Icon name="close" size={20} color={tokens.text.secondary} />
               </TouchableOpacity>
             </View>
 
@@ -272,8 +268,8 @@ export default function TryExperienceHero() {
               {STEPS.map((step, idx) => (
                 <View key={step.id} style={styles.modalStepCard}>
                   <View style={styles.modalStepLeft}>
-                    <View style={[styles.modalStepIconBg, { backgroundColor: theme.primary || '#0F172A' }]}>
-                      <Ionicons name={step.icon} size={20} color={theme.accent || '#38BDF8'} />
+                    <View style={[styles.modalStepIconBg, { backgroundColor: tokens.cta.primary }]}>
+                      <Ionicons name={step.icon} size={20} color={heroAccent} />
                     </View>
                     {idx < STEPS.length - 1 && <View style={styles.modalConnectorLine} />}
                   </View>
@@ -297,7 +293,7 @@ export default function TryExperienceHero() {
               {/* Guarantees Box */}
               <View style={styles.guaranteeBox}>
                 <View style={styles.guaranteeHeader}>
-                  <Ionicons name="shield-checkmark" size={18} color="#10B981" />
+                  <Icon name="shield-checkmark" size={18} color={tokens.status.okBright} />
                   <Text style={styles.guaranteeTitle}>The FlashFits Promise</Text>
                 </View>
                 <Text style={styles.guaranteeText}>
@@ -313,10 +309,10 @@ export default function TryExperienceHero() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={closeModal}
-                style={[styles.modalCtaBtn, { backgroundColor: BrandColors.primary }]}
+                style={[styles.modalCtaBtn, { backgroundColor: tokens.cta.primary }]}
               >
                 <Text style={styles.modalCtaText}>START SHOPPING</Text>
-                <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                <Icon name="arrow" size={16} color={tokens.cta.onPrimary} />
               </TouchableOpacity>
             </View>
           </View>
@@ -326,421 +322,421 @@ export default function TryExperienceHero() {
   );
 }
 
-const styles = StyleSheet.create({
-  outerContainer: {
-    marginHorizontal: 16,
-    marginVertical: 10,
-    borderRadius: 24,
-    overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.2,
-        shadowRadius: 16,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
-  },
-  gradientCard: {
-    padding: 18,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  ambientGlow: {
-    position: 'absolute',
-    top: -60,
-    right: -40,
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    opacity: 0.15,
-  },
-  ambientGlowSecondary: {
-    position: 'absolute',
-    bottom: -50,
-    left: -30,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: '#F59E0B',
-    opacity: 0.08,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  pulseLiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10B981',
-  },
-  liveBadgeText: {
-    fontSize: 9.5,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#34D399',
-    letterSpacing: 0.6,
-  },
-  brandPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 14,
-  },
-  brandPillText: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#F1F5F9',
-  },
-  howItWorksBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  howItWorksText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#CBD5E1',
-  },
-  titleContainer: {
-    marginBottom: 16,
-  },
-  mainTitle: {
-    fontSize: 21,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
-  },
-  subTitle: {
-    fontSize: 11.5,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#94A3B8',
-    marginTop: 4,
-    lineHeight: 16.5,
-  },
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    outerContainer: {
+      marginHorizontal: 16,
+      marginVertical: 10,
+      borderRadius: 24,
+      overflow: 'hidden',
+      ...Platform.select({
+        ios: {
+          shadowColor: t.shadow,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.2,
+          shadowRadius: 16,
+        },
+        android: {
+          elevation: 8,
+        },
+      }),
+    },
+    gradientCard: {
+      padding: 18,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.12)',
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    ambientGlow: {
+      position: 'absolute',
+      top: -60,
+      right: -40,
+      width: 180,
+      height: 180,
+      borderRadius: 90,
+      opacity: 0.15,
+    },
+    ambientGlowSecondary: {
+      position: 'absolute',
+      bottom: -50,
+      left: -30,
+      width: 140,
+      height: 140,
+      borderRadius: 70,
+      backgroundColor: t.deco.gold,
+      opacity: 0.08,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 12,
+    },
+    badgeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    pulseLiveBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: 'rgba(16, 185, 129, 0.18)',
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: 'rgba(16, 185, 129, 0.35)',
+    },
+    liveDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: t.status.okBright,
+    },
+    liveBadgeText: {
+      fontSize: 9.5,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.status.okBright,
+      letterSpacing: 0.6,
+    },
+    brandPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 14,
+    },
+    brandPillText: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.hero.ink,
+    },
+    howItWorksBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+      borderRadius: 12,
+      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    },
+    howItWorksText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.hero.muted,
+    },
+    titleContainer: {
+      marginBottom: 16,
+    },
+    mainTitle: {
+      fontSize: 21,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.hero.ink,
+      letterSpacing: -0.4,
+    },
+    subTitle: {
+      fontSize: 11.5,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.hero.muted,
+      marginTop: 4,
+      lineHeight: 16.5,
+    },
 
-  /* 4-Step Grid */
-  stepsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    justifyContent: 'space-between',
-  },
-  stepCard: {
-    width: (SCREEN_WIDTH - 32 - 36 - 8) / 2, // 2-column layout inside card
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  stepCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  iconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepNumber: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: 'rgba(255, 255, 255, 0.35)',
-    letterSpacing: 0.5,
-  },
-  stepTitle: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-    marginBottom: 2,
-  },
-  stepSubtitle: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#94A3B8',
-    marginBottom: 8,
-  },
-  microBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-  },
-  microBadgeText: {
-    fontSize: 9,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#E2E8F0',
-  },
+    /* 4-Step Grid */
+    stepsGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      justifyContent: 'space-between',
+    },
+    stepCard: {
+      width: (SCREEN_WIDTH - 32 - 36 - 8) / 2, // 2-column layout inside card
+      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+      borderRadius: 14,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.08)',
+    },
+    stepCardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+    },
+    iconCircle: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stepNumber: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: 'rgba(255, 255, 255, 0.35)',
+      letterSpacing: 0.5,
+    },
+    stepTitle: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.hero.ink,
+      marginBottom: 2,
+    },
+    stepSubtitle: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.hero.muted,
+      marginBottom: 8,
+    },
+    microBadge: {
+      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+      paddingHorizontal: 6,
+      paddingVertical: 3,
+      borderRadius: 6,
+      alignSelf: 'flex-start',
+    },
+    microBadgeText: {
+      fontSize: 9,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.hero.ink,
+    },
 
-  /* Detail Callout */
-  detailCallout: {
-    marginTop: 12,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.3)',
-  },
-  detailHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  detailHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  detailHeading: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-  },
-  detailText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#CBD5E1',
-    lineHeight: 16,
-    marginBottom: 6,
-  },
-  detailTip: {
-    fontSize: 10.5,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#F59E0B',
-  },
+    /* Detail Callout */
+    detailCallout: {
+      marginTop: 12,
+      backgroundColor: t.hero.b,
+      borderRadius: 14,
+      padding: 12,
+      borderWidth: 1,
+    },
+    detailHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 6,
+    },
+    detailHeaderLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    detailHeading: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.hero.ink,
+    },
+    detailText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.hero.muted,
+      lineHeight: 16,
+      marginBottom: 6,
+    },
+    detailTip: {
+      fontSize: 10.5,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.deco.gold,
+    },
 
-  /* Perks Row */
-  perksRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  perkItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  perkText: {
-    fontSize: 9.5,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#94A3B8',
-  },
+    /* Perks Row */
+    perksRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 14,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    },
+    perkItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    perkText: {
+      fontSize: 9.5,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.hero.muted,
+    },
 
-  /* Modal */
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-  },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    maxHeight: '85%',
-    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
-    overflow: 'hidden',
-  },
-  sheetHandle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#CBD5E1',
-    alignSelf: 'center',
-    marginTop: 10,
-    marginBottom: 4,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  modalHeaderTitle: {
-    fontSize: 18,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#0F172A',
-  },
-  modalHeaderSub: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalScroll: {
-    padding: 20,
-  },
-  modalStepCard: {
-    flexDirection: 'row',
-    marginBottom: 20,
-  },
-  modalStepLeft: {
-    alignItems: 'center',
-    marginRight: 14,
-  },
-  modalStepIconBg: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalConnectorLine: {
-    width: 2,
-    flex: 1,
-    backgroundColor: '#E2E8F0',
-    marginTop: 8,
-    marginBottom: -8,
-  },
-  modalStepRight: {
-    flex: 1,
-    paddingTop: 2,
-  },
-  modalStepTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 2,
-  },
-  modalStepNumber: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#94A3B8',
-    letterSpacing: 1,
-  },
-  modalBadge: {
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  modalBadgeText: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#2563EB',
-  },
-  modalStepTitle: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  modalStepDetail: {
-    fontSize: 12.5,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#475569',
-    lineHeight: 18,
-    marginBottom: 8,
-  },
-  modalTipBox: {
-    backgroundColor: '#FFFBEB',
-    padding: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FEF3C7',
-  },
-  modalTipText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.medium,
-    color: '#B45309',
-  },
-  guaranteeBox: {
-    backgroundColor: '#F0FDF4',
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
-    marginTop: 8,
-    marginBottom: 10,
-  },
-  guaranteeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  guaranteeTitle: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#166534',
-  },
-  guaranteeText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#15803D',
-    lineHeight: 18,
-  },
-  modalFooter: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-  },
-  modalCtaBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 16,
-  },
-  modalCtaText: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-  },
-});
+    /* Modal */
+    modalOverlay: {
+      flex: 1,
+      justifyContent: 'flex-end',
+      backgroundColor: t.overlay,
+    },
+    modalBackdrop: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    modalContent: {
+      backgroundColor: t.surface,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      maxHeight: '85%',
+      paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+      overflow: 'hidden',
+    },
+    sheetHandle: {
+      width: 38,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: t.borderStrong,
+      alignSelf: 'center',
+      marginTop: 10,
+      marginBottom: 4,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+    },
+    modalHeaderTitle: {
+      fontSize: 18,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.text.primary,
+    },
+    modalHeaderSub: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.text.muted,
+      marginTop: 2,
+    },
+    modalCloseBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalScroll: {
+      padding: 20,
+    },
+    modalStepCard: {
+      flexDirection: 'row',
+      marginBottom: 20,
+    },
+    modalStepLeft: {
+      alignItems: 'center',
+      marginRight: 14,
+    },
+    modalStepIconBg: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalConnectorLine: {
+      width: 2,
+      flex: 1,
+      backgroundColor: t.border,
+      marginTop: 8,
+      marginBottom: -8,
+    },
+    modalStepRight: {
+      flex: 1,
+      paddingTop: 2,
+    },
+    modalStepTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 2,
+    },
+    modalStepNumber: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.faint,
+      letterSpacing: 1,
+    },
+    modalBadge: {
+      backgroundColor: t.brand.soft,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    modalBadgeText: {
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.brand.dark,
+    },
+    modalStepTitle: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 4,
+    },
+    modalStepDetail: {
+      fontSize: 12.5,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.secondary,
+      lineHeight: 18,
+      marginBottom: 8,
+    },
+    modalTipBox: {
+      backgroundColor: t.status.warnSoft,
+      padding: 8,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: t.status.warnSoft,
+    },
+    modalTipText: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.medium,
+      color: t.status.warn,
+    },
+    guaranteeBox: {
+      backgroundColor: t.status.okSoft,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: t.status.okSoft,
+      marginTop: 8,
+      marginBottom: 10,
+    },
+    guaranteeHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 8,
+    },
+    guaranteeTitle: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.status.ok,
+    },
+    guaranteeText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.status.ok,
+      lineHeight: 18,
+    },
+    modalFooter: {
+      paddingHorizontal: 20,
+      paddingTop: 10,
+    },
+    modalCtaBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 14,
+      borderRadius: 16,
+    },
+    modalCtaText: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.cta.onPrimary,
+    },
+  });

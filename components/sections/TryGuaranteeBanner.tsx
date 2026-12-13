@@ -3,45 +3,48 @@ import {
   View,
   Text,
   StyleSheet,
-  Dimensions,
   Platform,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Typography } from '@/constants/theme';
+import Icon, { SemanticIconName } from '@/components/common/Icon';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 
-const GUARANTEES = [
+const GUARANTEES: { icon: SemanticIconName; title: string; sub: string }[] = [
   {
-    icon: 'flash-outline',
+    icon: 'flash',
     title: '30-Min Blitz',
     sub: 'Fast doorstep drop',
   },
   {
-    icon: 'shirt-outline',
+    icon: 'shirt',
     title: '10-Min Trial',
     sub: 'Try in your room',
   },
   {
-    icon: 'swap-horizontal-outline',
+    icon: 'refresh',
     title: 'Instant Return',
     sub: 'Handback to rider',
   },
   {
-    icon: 'shield-checkmark-outline',
+    icon: 'shield',
     title: '100% Genuine',
     sub: 'Verified stores',
   },
 ];
 
 export default function TryGuaranteeBanner() {
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.container}>
       <View style={styles.card}>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <View style={styles.shieldBg}>
-              <Ionicons name="shield-checkmark" size={14} color="#10B981" />
+              <Icon name="shield" variant="filled" size={14} color={tokens.status.ok} />
             </View>
-            <Text style={styles.title}>The FlashFits Try & Buy Promise</Text>
+            <Text style={styles.title}>The FlashFits Try &amp; Buy Promise</Text>
           </View>
           <Text style={styles.tag}>₹0 RETURN HASSLE</Text>
         </View>
@@ -50,7 +53,7 @@ export default function TryGuaranteeBanner() {
           {GUARANTEES.map((g, idx) => (
             <View key={idx} style={styles.item}>
               <View style={styles.iconCircle}>
-                <Ionicons name={g.icon as any} size={16} color="#0F172A" />
+                <Icon name={g.icon} variant="outline" size={16} color={tokens.text.primary} />
               </View>
               <View>
                 <Text style={styles.itemTitle}>{g.title}</Text>
@@ -64,20 +67,20 @@ export default function TryGuaranteeBanner() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     marginHorizontal: 16,
     marginVertical: 12,
   },
   card: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
     ...Platform.select({
       ios: {
-        shadowColor: '#0F172A',
+        shadowColor: t.text.primary,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.04,
         shadowRadius: 8,
@@ -94,7 +97,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#EDF2F7',
+    borderBottomColor: t.surfaceAlt,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -105,21 +108,21 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: t.status.okSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontSize: 13,
     fontFamily: Typography.fontFamily.extraBold,
-    color: '#0F172A',
+    color: t.text.primary,
     letterSpacing: -0.2,
   },
   tag: {
     fontSize: 9,
     fontFamily: Typography.fontFamily.extraBold,
-    color: '#059669',
-    backgroundColor: '#ECFDF5',
+    color: t.status.ok,
+    backgroundColor: t.status.okSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -141,21 +144,21 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.bg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   itemTitle: {
     fontSize: 11.5,
     fontFamily: Typography.fontFamily.bold,
-    color: '#1E293B',
+    color: t.text.primary,
   },
   itemSub: {
     fontSize: 9.5,
     fontFamily: Typography.fontFamily.medium,
-    color: '#64748B',
+    color: t.text.muted,
     marginTop: 1,
   },
 });

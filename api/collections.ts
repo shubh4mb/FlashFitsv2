@@ -56,8 +56,10 @@ export const fetchCollectionDetails = async (
     });
 
     return response.data?.data || response.data || null;
-  } catch (error) {
-    console.error(`Error fetching collection details for ${slugOrId}:`, error);
+  } catch (error: any) {
+    if (error?.response?.status !== 404) {
+      console.error(`Error fetching collection details for ${slugOrId}:`, error);
+    }
     throw error;
   }
 };

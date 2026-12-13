@@ -2,20 +2,23 @@ import { fetchMerchantById } from '@/api/merchants';
 import { fetchProductsByMerchant, fetchWarehouseProducts, fetchWarehouseMerchants } from '@/api/products';
 import { getMerchantOffers } from '@/api/offers';
 import { Image } from 'expo-image';
+import Icon from '@/components/common/Icon';
 import ProductCard from '@/components/common/ProductCard';
 import ViewAllCard from '@/components/common/ViewAllCard';
 import MerchantCollectionBanners from '@/components/sections/MerchantCollectionBanners';
 import MerchantCouponCarousel from '@/components/common/MerchantCouponCarousel';
-import { GenderThemes, Typography } from '@/constants/theme';
+import { GarlandLights } from '@/components/seasonal/SeasonalArt';
+import { ThemeTokens, Typography } from '@/constants/themes';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { useCart } from '@/context/CartContext';
 import { useCourierCart } from '@/context/CourierCartContext';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useGender } from '@/context/GenderContext';
 import { useAddress, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -39,11 +42,6 @@ import * as Haptics from 'expo-haptics';
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 44) / 2;
 const PAGE_SIZE = 20;
-
-const INK = '#0B0B0F';
-const MUTED = '#8A8F98';
-const LINE = '#ECECEF';
-const CANVAS = '#FFFFFF';
 
 const GENDER_ICON_MAP: Record<string, any> = {
   MEN: 'male',
@@ -76,7 +74,8 @@ export default function MerchantDetailScreen() {
   const { selectedGender, setSelectedGender } = useGender();
   const { selectedAddress, userLocation, locationPermission } = useAddress();
   const hasLocation = Boolean(selectedAddress || userLocation);
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [loading, setLoading] = useState(true);
   const [merchant, setMerchant] = useState<any>(null);
@@ -896,7 +895,7 @@ export default function MerchantDetailScreen() {
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Sort By</Text>
             <TouchableOpacity onPress={() => setIsSortModalVisible(false)}>
-              <Ionicons name="close" size={22} color="#0F172A" />
+              <Icon name="close" size={22} color={tokens.text.primary} />
             </TouchableOpacity>
           </View>
 
@@ -917,12 +916,12 @@ export default function MerchantDetailScreen() {
                   <Text
                     style={[
                       styles.sortOptionText,
-                      isSelected && { color: '#0F172A', fontFamily: Typography.fontFamily.bold },
+                      isSelected && { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold },
                     ]}
                   >
                     {opt.label}
                   </Text>
-                  {isSelected && <Ionicons name="checkmark-circle" size={20} color="#0F172A" />}
+                  {isSelected && <Icon name="checkmark-circle" size={20} color={tokens.brand.dark} />}
                 </TouchableOpacity>
               );
             })}
@@ -960,7 +959,7 @@ export default function MerchantDetailScreen() {
               onPress={() => setIsFilterModalVisible(false)}
               activeOpacity={0.7}
             >
-              <Ionicons name="close" size={18} color="#0F172A" />
+              <Icon name="close" size={18} color={tokens.text.primary} />
             </TouchableOpacity>
           </View>
 
@@ -988,10 +987,10 @@ export default function MerchantDetailScreen() {
                         }}
                         activeOpacity={0.75}
                       >
-                        <Ionicons
-                          name={GENDER_ICON_MAP[gender] || 'person'}
+                        <Icon
+                          name={GENDER_ICON_MAP[gender] || 'user'}
                           size={14}
-                          color={isSelected ? '#FFFFFF' : '#475569'}
+                          color={isSelected ? tokens.cta.onPrimary : tokens.text.secondary}
                         />
                         <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
                           {gender.charAt(0) + gender.slice(1).toLowerCase()}
@@ -1157,7 +1156,7 @@ export default function MerchantDetailScreen() {
         onPress={() => setIsSortModalVisible(true)}
         activeOpacity={0.7}
       >
-        <MaterialCommunityIcons name="sort-variant" size={17} color="#0F172A" />
+        <MaterialCommunityIcons name="sort-variant" size={17} color={tokens.text.primary} />
         <Text style={styles.filterBarButtonText} numberOfLines={1}>
           {sortBy === 'price_low_high'
             ? 'Price: Low-High'
@@ -1176,7 +1175,7 @@ export default function MerchantDetailScreen() {
         onPress={() => setIsFilterModalVisible(true)}
         activeOpacity={0.7}
       >
-        <Ionicons name="options-outline" size={16} color="#0F172A" />
+        <Icon name="options-outline" size={16} color={tokens.text.primary} />
         <Text style={styles.filterBarButtonText}>Filter</Text>
         {activeFilterCount > 0 && (
           <View style={styles.filterBadge}>
@@ -1193,7 +1192,7 @@ export default function MerchantDetailScreen() {
             onPress={handleClearAllFilters}
             activeOpacity={0.7}
           >
-            <Ionicons name="close-circle" size={15} color="#DC2626" />
+            <Icon name="close-circle" size={15} color={tokens.status.err} variant="filled" />
             <Text style={styles.clearBarButtonText}>Clear</Text>
           </TouchableOpacity>
         </>
@@ -1232,7 +1231,7 @@ export default function MerchantDetailScreen() {
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Text style={styles.viewAllText}>All</Text>
-            <Ionicons name="chevron-forward" size={12} color={MUTED} />
+            <Icon name="fwd" size={12} color={tokens.text.faint} />
           </TouchableOpacity>
         </View>
         <FlatList
@@ -1267,7 +1266,7 @@ export default function MerchantDetailScreen() {
         />
       </View>
     ),
-    [fromExplore, merchant?.isOnline, handleViewAll]
+    [fromExplore, merchant?.isOnline, handleViewAll, styles, tokens.text.faint]
   );
 
   if (loading) {
@@ -1283,7 +1282,7 @@ export default function MerchantDetailScreen() {
       <View style={styles.errorContainer}>
         <Text style={styles.errorText}>Merchant not found</Text>
         <TouchableOpacity onPress={handleBack} style={styles.errorBtn}>
-          <Text style={[styles.errorBtnText, { color: INK }]}>Go back</Text>
+          <Text style={[styles.errorBtnText, { color: tokens.text.primary }]}>Go back</Text>
         </TouchableOpacity>
       </View>
     );
@@ -1310,7 +1309,7 @@ export default function MerchantDetailScreen() {
       {/* Floating actions */}
       <View style={[styles.topActionBar, { paddingTop: insets.top + 6 }]}>
         <TouchableOpacity onPress={handleBack} style={styles.iconBtn} activeOpacity={0.75}>
-          <Ionicons name="chevron-back" size={19} color={INK} />
+          <Icon name="back" size={19} color={tokens.text.primary} />
         </TouchableOpacity>
         <View style={styles.topRightActions}>
           <TouchableOpacity
@@ -1318,19 +1317,19 @@ export default function MerchantDetailScreen() {
             activeOpacity={0.75}
             onPress={() => router.push('/search' as any)}
           >
-            <Ionicons name="search-outline" size={17} color={INK} />
+            <Icon name="search" size={17} color={tokens.text.primary} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.iconBtn}
             activeOpacity={0.75}
             onPress={() => router.push('/cart' as any)}
           >
-            <Ionicons name="bag-outline" size={17} color={INK} />
+            <Icon name="bag" size={17} color={tokens.text.primary} />
             {cartCount > 0 && (
-              <View style={[styles.badge, { backgroundColor: theme.primary, flexDirection: 'row', alignItems: 'center', paddingLeft: 4 }]}>
+              <View style={[styles.badge, { backgroundColor: tokens.cta.primary, flexDirection: 'row', alignItems: 'center', paddingLeft: 4 }]}>
                 <Text style={styles.badgeText}>{cartCount > 9 ? '9+' : cartCount}</Text>
                 {instantCartCount > 0 && (
-                  <Ionicons name="flash" size={8} color="#fff" style={{ marginLeft: 0.5 }} />
+                  <Icon name="flash" size={8} color={tokens.cta.onPrimary} variant="filled" style={{ marginLeft: 0.5 }} />
                 )}
               </View>
             )}
@@ -1357,7 +1356,7 @@ export default function MerchantDetailScreen() {
           { useNativeDriver: true }
         )}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={MUTED} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tokens.text.faint} />
         }
         onEndReached={isGridMode ? loadMore : undefined}
         onEndReachedThreshold={0.4}
@@ -1385,8 +1384,15 @@ export default function MerchantDetailScreen() {
                 colors={['rgba(0,0,0,0.35)', 'transparent']}
                 style={styles.heroTopScrim}
               />
+              {isSeasonal && (
+                <GarlandLights
+                  count={9}
+                  height={26}
+                  style={{ position: 'absolute', top: insets.top, left: 0, right: 0, zIndex: 2 }}
+                />
+              )}
               <LinearGradient
-                colors={['transparent', 'rgba(255,255,255,0.85)', CANVAS]}
+                colors={['transparent', tokens.surface + 'D9', tokens.surface]}
                 locations={[0, 0.65, 1]}
                 style={styles.heroBottomScrim}
               />
@@ -1401,26 +1407,27 @@ export default function MerchantDetailScreen() {
                 <Image source={{ uri: optimizeCloudinaryUrl(merchant.logo.url, 'THUMB') }} style={styles.storeLogo} contentFit="contain" />
               ) : (
                 <View style={styles.logoFallback}>
-                  <Ionicons
-                    name={isWhStore ? 'flash' : isMultiBrand ? 'sparkles' : 'storefront-outline'}
+                  <Icon
+                    name={isWhStore ? 'flash' : isMultiBrand ? 'sparkle' : 'store'}
                     size={20}
-                    color={INK}
+                    color={tokens.text.primary}
+                    variant={isWhStore || isMultiBrand ? 'filled' : 'outline'}
                   />
                 </View>
               )}
             </View>
 
             {isWhStore ? (
-              <View style={[styles.livePill, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-                <Ionicons name="flash" size={10} color="#059669" style={{ marginRight: 3 }} />
-                <Text style={[styles.liveText, { color: '#059669', fontFamily: Typography.fontFamily.bold }]}>
+              <View style={[styles.livePill, { backgroundColor: tokens.status.okSoft, borderColor: tokens.status.okSoft }]}>
+                <Icon name="flash" size={10} color={tokens.status.ok} variant="filled" style={{ marginRight: 3 }} />
+                <Text style={[styles.liveText, { color: tokens.status.ok, fontFamily: Typography.fontFamily.bold }]}>
                   FLASHFITS HUB
                 </Text>
               </View>
             ) : isMultiBrand ? (
-              <View style={[styles.livePill, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
-                <Ionicons name="sparkles" size={10} color="#4F46E5" style={{ marginRight: 3 }} />
-                <Text style={[styles.liveText, { color: '#4F46E5', fontFamily: Typography.fontFamily.bold }]}>
+              <View style={[styles.livePill, { backgroundColor: tokens.brand.soft, borderColor: tokens.brand.softLine }]}>
+                <Icon name="sparkle" size={10} color={tokens.brand.dark} variant="filled" style={{ marginRight: 3 }} />
+                <Text style={[styles.liveText, { color: tokens.brand.dark, fontFamily: Typography.fontFamily.bold }]}>
                   MULTI-BRAND STORE
                 </Text>
               </View>
@@ -1430,9 +1437,9 @@ export default function MerchantDetailScreen() {
                 <Text style={styles.liveText}>OPEN NOW</Text>
               </View>
             ) : (
-              <View style={[styles.livePill, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}>
-                <View style={[styles.liveDot, { backgroundColor: '#EF4444' }]} />
-                <Text style={[styles.liveText, { color: '#B91C1C' }]}>CLOSED NOW</Text>
+              <View style={[styles.livePill, { backgroundColor: tokens.status.errSoft, borderColor: tokens.status.err }]}>
+                <View style={[styles.liveDot, { backgroundColor: tokens.status.err }]} />
+                <Text style={[styles.liveText, { color: tokens.status.err }]}>CLOSED NOW</Text>
               </View>
             )}
           </View>
@@ -1441,8 +1448,8 @@ export default function MerchantDetailScreen() {
 
           {isWhStore ? (
             <View style={styles.locationRow}>
-              <Ionicons name="cube-outline" size={13} color="#059669" style={{ marginRight: 4 }} />
-              <Text style={[styles.locationText, { color: '#059669', fontFamily: Typography.fontFamily.medium }]}>
+              <Icon name="box" size={13} color={tokens.status.ok} style={{ marginRight: 4 }} />
+              <Text style={[styles.locationText, { color: tokens.status.ok, fontFamily: Typography.fontFamily.medium }]}>
                 Dispatched from {merchant.warehouseName || resolvedShopName}{hasLocation && distanceInfo.km ? ` · ${distanceInfo.km} km` : ''}
               </Text>
             </View>
@@ -1451,7 +1458,7 @@ export default function MerchantDetailScreen() {
               <Text style={styles.locationText}>
                 {merchant.address?.area || merchant.address?.city || 'Location'}{hasLocation && distanceInfo.km ? ` · ${distanceInfo.km} km` : ''}
               </Text>
-              <Ionicons name="arrow-forward" size={11} color={MUTED} />
+              <Icon name="arrow" size={11} color={tokens.text.faint} />
             </TouchableOpacity>
           )}
 
@@ -1459,7 +1466,7 @@ export default function MerchantDetailScreen() {
           <View style={styles.statStrip}>
             <View style={styles.stat}>
               <View style={styles.statValueRow}>
-                <Ionicons name="star" size={10} color={INK} />
+                <Icon name="star" size={10} color={tokens.text.primary} variant="filled" />
                 <Text style={styles.statValue}>{ratingValue}</Text>
               </View>
               <Text style={styles.statLabel}>Rating</Text>
@@ -1498,11 +1505,11 @@ export default function MerchantDetailScreen() {
 
         {merchantOffers.length > 0 && (
           <View style={styles.offersWrap}>
-            <MerchantCouponCarousel offers={merchantOffers} theme={theme} />
+            <MerchantCouponCarousel offers={merchantOffers} />
           </View>
         )}
 
-        <MerchantCollectionBanners merchantId={id as string} theme={theme} />
+        <MerchantCollectionBanners merchantId={id as string} />
 
         {/* Gender switcher — segmented pill bar */}
         {availableGenders.length > 1 && (
@@ -1521,13 +1528,13 @@ export default function MerchantDetailScreen() {
                   }}
                   style={[
                     styles.tab,
-                    isActive && [styles.tabActive, { backgroundColor: theme.primary || INK }],
+                    isActive && [styles.tabActive, { backgroundColor: tokens.cta.primary }],
                   ]}
                 >
-                  <Ionicons
-                    name={GENDER_ICON_MAP[gender] || 'person'}
+                  <Icon
+                    name={GENDER_ICON_MAP[gender] || 'user'}
                     size={13}
-                    color={isActive ? '#FFFFFF' : '#475569'}
+                    color={isActive ? tokens.cta.onPrimary : tokens.text.secondary}
                   />
                   <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
                     {gender.charAt(0) + gender.slice(1).toLowerCase()}
@@ -1565,7 +1572,7 @@ export default function MerchantDetailScreen() {
               >
                 <View style={[styles.hubLogoRing, !selectedBrandId && styles.hubLogoRingActive]}>
                   <View style={[styles.hubAllCircle, !selectedBrandId && styles.hubAllCircleActive]}>
-                    <Ionicons name="apps" size={22} color={!selectedBrandId ? '#FFFFFF' : '#475569'} />
+                    <Icon name="apps" size={22} color={!selectedBrandId ? tokens.cta.onPrimary : tokens.text.secondary} />
                   </View>
                 </View>
                 <Text
@@ -1599,7 +1606,7 @@ export default function MerchantDetailScreen() {
                         <Image source={{ uri: optimizeCloudinaryUrl(b.logo, 'THUMB') }} style={styles.hubLogoImg} contentFit="cover" />
                       ) : (
                         <LinearGradient
-                          colors={isSelected ? ['#0F172A', '#1E293B'] : ['#334155', '#1E293B']}
+                          colors={isSelected ? [tokens.hero.a, tokens.hero.b] : [tokens.text.matte, tokens.hero.b]}
                           style={styles.hubLogoFallback}
                         >
                           <Text style={styles.hubLogoInitial}>{initial}</Text>
@@ -1607,7 +1614,7 @@ export default function MerchantDetailScreen() {
                       )}
                       {isSelected && (
                         <View style={styles.hubSelectedBadge}>
-                          <Ionicons name="checkmark" size={10} color="#FFFFFF" />
+                          <Icon name="check" size={10} color={tokens.cta.onPrimary} />
                         </View>
                       )}
                     </View>
@@ -1650,16 +1657,16 @@ export default function MerchantDetailScreen() {
                   style={[
                     styles.subCatLogoBox,
                     activeCategoryFilter === 'All Items' && {
-                      borderColor: theme.primary || INK,
+                      borderColor: tokens.cta.primary,
                       borderWidth: 2,
-                      backgroundColor: '#0F172A',
+                      backgroundColor: tokens.cta.primary,
                     },
                   ]}
                 >
-                  <Ionicons
-                    name="grid-outline"
+                  <Icon
+                    name="grid"
                     size={22}
-                    color={activeCategoryFilter === 'All Items' ? '#FFFFFF' : '#475569'}
+                    color={activeCategoryFilter === 'All Items' ? tokens.cta.onPrimary : tokens.text.secondary}
                   />
                 </View>
                 <Text
@@ -1689,7 +1696,7 @@ export default function MerchantDetailScreen() {
                       style={[
                         styles.subCatLogoBox,
                         isSelected && {
-                          borderColor: theme.primary || INK,
+                          borderColor: tokens.cta.primary,
                           borderWidth: 2,
                         },
                       ]}
@@ -1729,9 +1736,9 @@ export default function MerchantDetailScreen() {
                 {selectedBrandId && (
                   <View style={styles.activeBrandBanner}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                      <Ionicons name="pricetag-outline" size={14} color="#0F172A" />
+                      <Icon name="tag" size={14} color={tokens.text.primary} />
                       <Text style={styles.activeBrandBannerText} numberOfLines={1}>
-                        Showing <Text style={{ fontWeight: '800', color: '#0F172A' }}>{selectedBrandName}</Text>
+                        Showing <Text style={{ fontWeight: '800', color: tokens.text.primary }}>{selectedBrandName}</Text>
                       </Text>
                     </View>
                     <TouchableOpacity
@@ -1744,7 +1751,7 @@ export default function MerchantDetailScreen() {
                       activeOpacity={0.7}
                     >
                       <Text style={styles.clearBrandChipText}>Clear</Text>
-                      <Ionicons name="close" size={13} color="#475569" />
+                      <Icon name="close" size={13} color={tokens.text.secondary} />
                     </TouchableOpacity>
                   </View>
                 )}
@@ -1825,7 +1832,7 @@ export default function MerchantDetailScreen() {
                       activeOpacity={0.7}
                     >
                       <Text style={styles.clearBrandChipText}>Clear</Text>
-                      <Ionicons name="close" size={13} color="#475569" />
+                      <Icon name="close" size={13} color={tokens.text.secondary} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1847,13 +1854,13 @@ export default function MerchantDetailScreen() {
         ListEmptyComponent={
           filtering ? (
             <View style={{ paddingVertical: 48, alignItems: 'center', justifyContent: 'center' }}>
-              <ActivityIndicator size="small" color={INK} />
+              <ActivityIndicator size="small" color={tokens.brand.dark} />
             </View>
           ) : isGridMode ? (
             <View style={{ paddingHorizontal: 20 }}>
               <View style={styles.emptyGrid}>
                 <View style={styles.emptyIconCircle}>
-                  <Ionicons name="cube-outline" size={32} color="#94A3B8" />
+                  <Icon name="box" size={32} color={tokens.text.faint} />
                 </View>
                 <Text style={styles.emptyGridTitle}>No Products Found</Text>
                 <Text style={styles.emptyGridText}>
@@ -1871,7 +1878,7 @@ export default function MerchantDetailScreen() {
           ) : (
             <View style={styles.emptyState}>
               <View style={styles.emptyIcon}>
-                <Ionicons name="bag-outline" size={20} color={MUTED} />
+                <Icon name="bag" size={20} color={tokens.text.faint} />
               </View>
               <Text style={styles.emptyTitle}>Nothing here yet</Text>
               <Text style={styles.emptyText}>
@@ -1885,7 +1892,7 @@ export default function MerchantDetailScreen() {
         ListFooterComponent={
           isGridMode && loadingMore ? (
             <View style={{ paddingVertical: 18, alignItems: 'center', justifyContent: 'center' }}>
-              <ActivityIndicator size="small" color={INK} />
+              <ActivityIndicator size="small" color={tokens.brand.dark} />
             </View>
           ) : null
         }
@@ -1904,9 +1911,9 @@ export default function MerchantDetailScreen() {
         activeOpacity={0.85}
         accessibilityLabel="Filter products"
       >
-        <Ionicons name="options-outline" size={22} color="#FFFFFF" />
+        <Icon name="options-outline" size={22} color={tokens.cta.onPrimary} />
         {activeFilterCount > 0 && (
-          <View style={[styles.floatingFilterBadge, { backgroundColor: theme.primary }]}>
+          <View style={[styles.floatingFilterBadge, { backgroundColor: tokens.accent.primary }]}>
             <Text style={styles.floatingFilterBadgeText}>{activeFilterCount}</Text>
           </View>
         )}
@@ -1919,477 +1926,478 @@ export default function MerchantDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: CANVAS },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: CANVAS },
-  errorContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: CANVAS, gap: 14 },
-  errorText: { fontSize: 13, color: MUTED, fontFamily: Typography.fontFamily.medium },
-  errorBtn: { borderWidth: 1, borderColor: LINE, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 100 },
-  errorBtnText: { fontSize: 12, fontFamily: Typography.fontFamily.semiBold },
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: t.surface },
+    loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: t.surface },
+    errorContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: t.surface, gap: 14 },
+    errorText: { fontSize: 13, color: t.text.faint, fontFamily: Typography.fontFamily.medium },
+    errorBtn: { borderWidth: 1, borderColor: t.border, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 100 },
+    errorBtnText: { fontSize: 12, fontFamily: Typography.fontFamily.semiBold },
 
-  stickyHeader: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0,
-    zIndex: 9,
-    height: 96,
-    backgroundColor: 'rgba(255,255,255,0.94)',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: LINE,
-    justifyContent: 'flex-end',
-    paddingBottom: 12,
-    paddingHorizontal: 68,
-  },
-  stickyTitle: {
-    fontSize: 13,
-    textAlign: 'center',
-    color: INK,
-    fontFamily: Typography.fontFamily.semiBold,
-    letterSpacing: -0.1,
-  },
+    stickyHeader: {
+      position: 'absolute',
+      top: 0, left: 0, right: 0,
+      zIndex: 9,
+      height: 96,
+      backgroundColor: t.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.border,
+      justifyContent: 'flex-end',
+      paddingBottom: 12,
+      paddingHorizontal: 68,
+    },
+    stickyTitle: {
+      fontSize: 13,
+      textAlign: 'center',
+      color: t.text.primary,
+      fontFamily: Typography.fontFamily.semiBold,
+      letterSpacing: -0.1,
+    },
 
-  topActionBar: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0,
-    zIndex: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-  },
-  iconBtn: {
-    width: 34, height: 34, borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.06)',
-  },
-  topRightActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  badge: {
-    position: 'absolute', top: -1, right: -1,
-    minWidth: 15, height: 15, borderRadius: 8,
-    alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 3,
-    borderWidth: 1.5, borderColor: CANVAS,
-  },
-  badgeText: { color: '#fff', fontSize: 8, fontFamily: Typography.fontFamily.bold },
+    topActionBar: {
+      position: 'absolute',
+      top: 0, left: 0, right: 0,
+      zIndex: 10,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+    },
+    iconBtn: {
+      width: 34, height: 34, borderRadius: 17,
+      backgroundColor: t.surface,
+      alignItems: 'center', justifyContent: 'center',
+      borderWidth: StyleSheet.hairlineWidth, borderColor: t.border,
+    },
+    topRightActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    badge: {
+      position: 'absolute', top: -1, right: -1,
+      minWidth: 15, height: 15, borderRadius: 8,
+      alignItems: 'center', justifyContent: 'center',
+      paddingHorizontal: 3,
+      borderWidth: 1.5, borderColor: t.surface,
+    },
+    badgeText: { color: t.cta.onPrimary, fontSize: 8, fontFamily: Typography.fontFamily.bold },
 
-  scrollContent: { paddingBottom: 104 },
+    scrollContent: { paddingBottom: 104 },
 
-  heroContainer: { height: 190, width: '100%', overflow: 'hidden', backgroundColor: '#15161A' },
-  heroFill: { width: '100%', height: '100%' },
-  heroTopScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 90 },
-  heroBottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 100 },
+    heroContainer: { height: 190, width: '100%', overflow: 'hidden', backgroundColor: t.hero.a },
+    heroFill: { width: '100%', height: '100%' },
+    heroTopScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 90 },
+    heroBottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 100 },
 
-  identity: { paddingHorizontal: 22, marginTop: -34 },
-  logoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  logoWrapper: {
-    width: 56, height: 56, borderRadius: 18,
-    backgroundColor: CANVAS, padding: 4,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: LINE,
-  },
-  storeLogo: { width: '100%', height: '100%', borderRadius: 14 },
-  logoFallback: {
-    width: '100%', height: '100%', borderRadius: 14,
-    backgroundColor: '#F5F5F7', alignItems: 'center', justifyContent: 'center',
-  },
-  livePill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 9, paddingVertical: 4,
-    borderRadius: 100,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: LINE,
-  },
-  liveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#22C55E' },
-  liveText: { fontSize: 8.5, letterSpacing: 0.8, color: INK, fontFamily: Typography.fontFamily.bold },
+    identity: { paddingHorizontal: 22, marginTop: -34 },
+    logoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    logoWrapper: {
+      width: 56, height: 56, borderRadius: 18,
+      backgroundColor: t.surface, padding: 4,
+      borderWidth: StyleSheet.hairlineWidth, borderColor: t.border,
+    },
+    storeLogo: { width: '100%', height: '100%', borderRadius: 14 },
+    logoFallback: {
+      width: '100%', height: '100%', borderRadius: 14,
+      backgroundColor: t.surfaceAlt, alignItems: 'center', justifyContent: 'center',
+    },
+    livePill: {
+      flexDirection: 'row', alignItems: 'center', gap: 5,
+      paddingHorizontal: 9, paddingVertical: 4,
+      borderRadius: 100,
+      backgroundColor: t.surface,
+      borderWidth: StyleSheet.hairlineWidth, borderColor: t.border,
+    },
+    liveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: t.status.okBright },
+    liveText: { fontSize: 8.5, letterSpacing: 0.8, color: t.text.primary, fontFamily: Typography.fontFamily.bold },
 
-  storeName: {
-    fontSize: 25,
-    lineHeight: 30,
-    marginTop: 16,
-    color: INK,
-    letterSpacing: -0.7,
-    fontFamily: Typography.fontFamily.serifBold,
-  },
-  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
-  locationText: { fontSize: 11.5, color: MUTED, fontFamily: Typography.fontFamily.medium, letterSpacing: -0.1 },
+    storeName: {
+      fontSize: 25,
+      lineHeight: 30,
+      marginTop: 16,
+      color: t.text.primary,
+      letterSpacing: -0.7,
+      fontFamily: Typography.fontFamily.serifBold,
+    },
+    locationRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
+    locationText: { fontSize: 11.5, color: t.text.faint, fontFamily: Typography.fontFamily.medium, letterSpacing: -0.1 },
 
-  statStrip: {
-    flexDirection: 'row', alignItems: 'center',
-    marginTop: 22, paddingTop: 16,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE,
-  },
-  stat: { flex: 1, alignItems: 'flex-start', gap: 3 },
-  statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  statValue: { fontSize: 12.5, color: INK, fontFamily: Typography.fontFamily.semiBold, letterSpacing: -0.2 },
-  statLabel: { fontSize: 9, color: MUTED, letterSpacing: 0.5, fontFamily: Typography.fontFamily.medium },
-  statDivider: { width: StyleSheet.hairlineWidth, height: 22, backgroundColor: LINE, marginRight: 12 },
+    statStrip: {
+      flexDirection: 'row', alignItems: 'center',
+      marginTop: 22, paddingTop: 16,
+      borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border,
+    },
+    stat: { flex: 1, alignItems: 'flex-start', gap: 3 },
+    statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+    statValue: { fontSize: 12.5, color: t.text.primary, fontFamily: Typography.fontFamily.semiBold, letterSpacing: -0.2 },
+    statLabel: { fontSize: 9, color: t.text.faint, letterSpacing: 0.5, fontFamily: Typography.fontFamily.medium },
+    statDivider: { width: StyleSheet.hairlineWidth, height: 22, backgroundColor: t.border, marginRight: 12 },
 
-  offersWrap: { marginTop: 22, paddingHorizontal: 22 },
+    offersWrap: { marginTop: 22, paddingHorizontal: 22 },
 
-  tabRow: {
-    flexDirection: 'row',
-    marginTop: 12,
-    marginHorizontal: 20,
-    padding: 3,
-    gap: 4,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 11,
-  },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  tabActive: {
-    backgroundColor: INK,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  tabText: { fontSize: 12.5, color: '#475569', fontFamily: Typography.fontFamily.semiBold, letterSpacing: -0.1 },
-  tabTextActive: { color: '#FFFFFF', fontFamily: Typography.fontFamily.bold },
-  tabUnderline: {
-    display: 'none',
-  },
+    tabRow: {
+      flexDirection: 'row',
+      marginTop: 12,
+      marginHorizontal: 20,
+      padding: 3,
+      gap: 4,
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 11,
+    },
+    tab: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 5,
+      paddingVertical: 7,
+      borderRadius: 8,
+    },
+    tabActive: {
+      backgroundColor: t.cta.primary,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 3,
+      elevation: 2,
+    },
+    tabText: { fontSize: 12.5, color: t.text.secondary, fontFamily: Typography.fontFamily.semiBold, letterSpacing: -0.1 },
+    tabTextActive: { color: t.cta.onPrimary, fontFamily: Typography.fontFamily.bold },
+    tabUnderline: {
+      display: 'none',
+    },
 
-  /* ── Multi-Brand & Warehouse Styles ── */
-  stickyFilterBarWrap: {
-    backgroundColor: CANVAS,
-    paddingTop: 6,
-    paddingBottom: 6,
-    zIndex: 10,
-  },
-  brandsSection: { marginTop: 8 },
-  brandsSectionHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
-    paddingHorizontal: 22, marginBottom: 12,
-  },
-  brandsSectionTitle: {
-    fontSize: 10, letterSpacing: 1.4, color: MUTED, fontFamily: Typography.fontFamily.bold,
-  },
-  brandsSectionCount: {
-    fontSize: 11, color: MUTED, fontFamily: Typography.fontFamily.medium,
-  },
-  brandsScroll: { paddingHorizontal: 20, gap: 8, paddingBottom: 4 },
-  hubLogoScroll: { paddingHorizontal: 20, gap: 14, paddingBottom: 4 },
-  hubLogoItem: { width: 70, alignItems: 'center' },
-  hubLogoRing: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    padding: 3,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  hubLogoRingActive: {
-    borderColor: '#0F172A',
-    borderWidth: 2,
-  },
-  hubAllCircle: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 28,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  hubAllCircleActive: {
-    backgroundColor: '#0F172A',
-  },
-  hubLogoImg: { width: '100%', height: '100%', borderRadius: 28 },
-  hubLogoFallback: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  hubLogoInitial: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
-  hubSelectedBadge: {
-    position: 'absolute',
-    bottom: -1,
-    right: -1,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#0F172A',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  hubLogoName: {
-    marginTop: 6,
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#475569',
-    textAlign: 'center',
-  },
-  hubLogoNameActive: {
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  brandChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingLeft: 5,
-    paddingRight: 14,
-    paddingVertical: 5,
-    borderRadius: 100,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  brandChipActive: { backgroundColor: '#0F172A', borderColor: '#0F172A' },
-  brandLogoCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  brandLogoCircleActive: { backgroundColor: '#1E293B' },
-  brandLogoImg: { width: '100%', height: '100%' },
-  brandLogoInitial: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  brandLogoInitialActive: { color: '#FFFFFF' },
-  brandChipText: { fontSize: 12, color: '#475569', fontFamily: Typography.fontFamily.medium },
-  brandChipTextActive: { color: '#FFFFFF', fontFamily: Typography.fontFamily.bold },
+    /* ── Multi-Brand & Warehouse Styles ── */
+    stickyFilterBarWrap: {
+      backgroundColor: t.surface,
+      paddingTop: 6,
+      paddingBottom: 6,
+      zIndex: 10,
+    },
+    brandsSection: { marginTop: 8 },
+    brandsSectionHeader: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
+      paddingHorizontal: 22, marginBottom: 12,
+    },
+    brandsSectionTitle: {
+      fontSize: 10, letterSpacing: 1.4, color: t.text.faint, fontFamily: Typography.fontFamily.bold,
+    },
+    brandsSectionCount: {
+      fontSize: 11, color: t.text.faint, fontFamily: Typography.fontFamily.medium,
+    },
+    brandsScroll: { paddingHorizontal: 20, gap: 8, paddingBottom: 4 },
+    hubLogoScroll: { paddingHorizontal: 20, gap: 14, paddingBottom: 4 },
+    hubLogoItem: { width: 70, alignItems: 'center' },
+    hubLogoRing: {
+      width: 62,
+      height: 62,
+      borderRadius: 31,
+      backgroundColor: t.surface,
+      borderWidth: 1.5,
+      borderColor: t.border,
+      padding: 3,
+      justifyContent: 'center',
+      alignItems: 'center',
+      position: 'relative',
+    },
+    hubLogoRingActive: {
+      borderColor: t.cta.primary,
+      borderWidth: 2,
+    },
+    hubAllCircle: {
+      width: '100%',
+      height: '100%',
+      borderRadius: 28,
+      backgroundColor: t.surfaceAlt,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    hubAllCircleActive: {
+      backgroundColor: t.cta.primary,
+    },
+    hubLogoImg: { width: '100%', height: '100%', borderRadius: 28 },
+    hubLogoFallback: {
+      width: '100%',
+      height: '100%',
+      borderRadius: 28,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    hubLogoInitial: { fontSize: 20, fontWeight: '800', color: t.hero.ink },
+    hubSelectedBadge: {
+      position: 'absolute',
+      bottom: -1,
+      right: -1,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: t.cta.primary,
+      borderWidth: 2,
+      borderColor: t.surface,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    hubLogoName: {
+      marginTop: 6,
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: t.text.secondary,
+      textAlign: 'center',
+    },
+    hubLogoNameActive: {
+      fontWeight: '800',
+      color: t.text.primary,
+    },
+    brandChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      paddingLeft: 5,
+      paddingRight: 14,
+      paddingVertical: 5,
+      borderRadius: 100,
+      backgroundColor: t.bg,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    brandChipActive: { backgroundColor: t.cta.primary, borderColor: t.cta.primary },
+    brandLogoCircle: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: t.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    brandLogoCircleActive: { backgroundColor: t.hero.b },
+    brandLogoImg: { width: '100%', height: '100%' },
+    brandLogoInitial: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    brandLogoInitialActive: { color: t.hero.ink },
+    brandChipText: { fontSize: 12, color: t.text.secondary, fontFamily: Typography.fontFamily.medium },
+    brandChipTextActive: { color: t.cta.onPrimary, fontFamily: Typography.fontFamily.bold },
 
-  subCatSection: { marginTop: 14 },
-  subCatScroll: { paddingHorizontal: 20, gap: 14, paddingBottom: 4 },
-  subCatItem: { alignItems: 'center', width: 64 },
-  subCatLogoBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  subCatLogoImg: { width: '100%', height: '100%' },
-  subCatLogoFallback: {
-    fontSize: 18,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  subCatLabel: {
-    marginTop: 6,
-    fontSize: 11,
-    color: '#475569',
-    fontFamily: Typography.fontFamily.medium,
-    textAlign: 'center',
-  },
-  subCatLabelActive: {
-    color: '#0F172A',
-    fontFamily: Typography.fontFamily.bold,
-  },
+    subCatSection: { marginTop: 14 },
+    subCatScroll: { paddingHorizontal: 20, gap: 14, paddingBottom: 4 },
+    subCatItem: { alignItems: 'center', width: 64 },
+    subCatLogoBox: {
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      backgroundColor: t.bg,
+      borderWidth: 1,
+      borderColor: t.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    subCatLogoImg: { width: '100%', height: '100%' },
+    subCatLogoFallback: {
+      fontSize: 18,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    subCatLabel: {
+      marginTop: 6,
+      fontSize: 11,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.medium,
+      textAlign: 'center',
+    },
+    subCatLabelActive: {
+      color: t.text.primary,
+      fontFamily: Typography.fontFamily.bold,
+    },
 
-  filterBar: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#FFFFFF', borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0',
-    paddingVertical: 8, paddingHorizontal: 12,
-    marginHorizontal: 20,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.03, shadowRadius: 4, elevation: 1,
-  },
-  filterBarButton: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-  },
-  filterBarButtonText: {
-    fontSize: 12, color: '#0F172A', fontFamily: Typography.fontFamily.medium,
-  },
-  filterDivider: { width: 1, height: 18, backgroundColor: '#E2E8F0', marginHorizontal: 8 },
-  filterBadge: {
-    width: 17, height: 17, borderRadius: 9, backgroundColor: '#0F172A',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  filterBadgeText: { color: '#fff', fontSize: 9.5, fontWeight: '700' },
-  clearBarButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
-  clearBarButtonText: { fontSize: 11.5, color: '#DC2626', fontFamily: Typography.fontFamily.semiBold },
+    filterBar: {
+      flexDirection: 'row', alignItems: 'center',
+      backgroundColor: t.surface, borderRadius: 12, borderWidth: 1, borderColor: t.border,
+      paddingVertical: 8, paddingHorizontal: 12,
+      marginHorizontal: 20,
+      shadowColor: t.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.03, shadowRadius: 4, elevation: 1,
+    },
+    filterBarButton: {
+      flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    },
+    filterBarButtonText: {
+      fontSize: 12, color: t.text.primary, fontFamily: Typography.fontFamily.medium,
+    },
+    filterDivider: { width: 1, height: 18, backgroundColor: t.border, marginHorizontal: 8 },
+    filterBadge: {
+      width: 17, height: 17, borderRadius: 9, backgroundColor: t.cta.primary,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    filterBadgeText: { color: t.cta.onPrimary, fontSize: 9.5, fontWeight: '700' },
+    clearBarButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
+    clearBarButtonText: { fontSize: 11.5, color: t.status.err, fontFamily: Typography.fontFamily.semiBold },
 
-  activeBrandBanner: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#F1F5F9', marginHorizontal: 20, marginTop: 12, paddingHorizontal: 14, paddingVertical: 8,
-    borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0',
-  },
-  activeBrandBannerText: { fontSize: 12, color: '#475569', fontFamily: Typography.fontFamily.medium },
-  clearBrandChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#E2E8F0',
-    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6,
-  },
-  clearBrandChipText: { fontSize: 11, color: '#334155', fontFamily: Typography.fontFamily.semiBold },
+    activeBrandBanner: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      backgroundColor: t.surfaceAlt, marginHorizontal: 20, marginTop: 12, paddingHorizontal: 14, paddingVertical: 8,
+      borderRadius: 10, borderWidth: 1, borderColor: t.border,
+    },
+    activeBrandBannerText: { fontSize: 12, color: t.text.secondary, fontFamily: Typography.fontFamily.medium },
+    clearBrandChip: {
+      flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: t.border,
+      paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6,
+    },
+    clearBrandChipText: { fontSize: 11, color: t.text.matte, fontFamily: Typography.fontFamily.semiBold },
 
-  bestsellerSection: { marginTop: 22 },
-  bestsellerHeader: { paddingHorizontal: 22, marginBottom: 12 },
-  bestsellerTitle: { fontSize: 15, color: INK, fontFamily: Typography.fontFamily.semiBold },
-  bestsellerSubtitle: { fontSize: 11, color: MUTED, fontFamily: Typography.fontFamily.medium, marginTop: 2 },
-  bestsellerScroll: { paddingHorizontal: 20, gap: 12, paddingBottom: 6 },
+    bestsellerSection: { marginTop: 22 },
+    bestsellerHeader: { paddingHorizontal: 22, marginBottom: 12 },
+    bestsellerTitle: { fontSize: 15, color: t.text.primary, fontFamily: Typography.fontFamily.semiBold },
+    bestsellerSubtitle: { fontSize: 11, color: t.text.faint, fontFamily: Typography.fontFamily.medium, marginTop: 2 },
+    bestsellerScroll: { paddingHorizontal: 20, gap: 12, paddingBottom: 6 },
 
-  gridSection: { marginTop: 22, paddingHorizontal: 20 },
-  gridHeaderRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14,
-  },
-  gridTitle: { fontSize: 15, color: INK, fontFamily: Typography.fontFamily.semiBold },
-  gridSubtitle: { fontSize: 11, color: MUTED, fontFamily: Typography.fontFamily.medium, marginTop: 2 },
-  liveStockBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0',
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 100,
-  },
-  liveStockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#059669' },
-  liveStockText: { fontSize: 8.5, color: '#059669', fontFamily: Typography.fontFamily.bold, letterSpacing: 0.5 },
-  gridWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  gridColumnWrapper: { paddingHorizontal: 20, justifyContent: 'space-between' },
+    gridSection: { marginTop: 22, paddingHorizontal: 20 },
+    gridHeaderRow: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14,
+    },
+    gridTitle: { fontSize: 15, color: t.text.primary, fontFamily: Typography.fontFamily.semiBold },
+    gridSubtitle: { fontSize: 11, color: t.text.faint, fontFamily: Typography.fontFamily.medium, marginTop: 2 },
+    liveStockBadge: {
+      flexDirection: 'row', alignItems: 'center', gap: 4,
+      backgroundColor: t.status.okSoft, borderWidth: 1, borderColor: t.status.okSoft,
+      paddingHorizontal: 8, paddingVertical: 3, borderRadius: 100,
+    },
+    liveStockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: t.status.ok },
+    liveStockText: { fontSize: 8.5, color: t.status.ok, fontFamily: Typography.fontFamily.bold, letterSpacing: 0.5 },
+    gridWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+    gridColumnWrapper: { paddingHorizontal: 20, justifyContent: 'space-between' },
 
-  emptyGrid: {
-    alignItems: 'center', justifyContent: 'center', paddingVertical: 48, paddingHorizontal: 24,
-    backgroundColor: '#F8FAFC', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8,
-  },
-  emptyIconCircle: {
-    width: 60, height: 60, borderRadius: 30, backgroundColor: '#E2E8F0',
-    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
-  },
-  emptyGridTitle: { fontSize: 15, color: INK, fontFamily: Typography.fontFamily.semiBold, marginBottom: 4 },
-  emptyGridText: { fontSize: 12, color: MUTED, textAlign: 'center', fontFamily: Typography.fontFamily.medium, maxWidth: 260 },
-  emptyClearBtn: {
-    marginTop: 14, backgroundColor: '#0F172A', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 100,
-  },
-  emptyClearBtnText: { fontSize: 11.5, color: '#fff', fontFamily: Typography.fontFamily.semiBold },
+    emptyGrid: {
+      alignItems: 'center', justifyContent: 'center', paddingVertical: 48, paddingHorizontal: 24,
+      backgroundColor: t.bg, borderRadius: 16, borderWidth: 1, borderColor: t.border, marginTop: 8,
+    },
+    emptyIconCircle: {
+      width: 60, height: 60, borderRadius: 30, backgroundColor: t.border,
+      alignItems: 'center', justifyContent: 'center', marginBottom: 12,
+    },
+    emptyGridTitle: { fontSize: 15, color: t.text.primary, fontFamily: Typography.fontFamily.semiBold, marginBottom: 4 },
+    emptyGridText: { fontSize: 12, color: t.text.faint, textAlign: 'center', fontFamily: Typography.fontFamily.medium, maxWidth: 260 },
+    emptyClearBtn: {
+      marginTop: 14, backgroundColor: t.cta.primary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 100,
+    },
+    emptyClearBtnText: { fontSize: 11.5, color: t.cta.onPrimary, fontFamily: Typography.fontFamily.semiBold },
 
-  /* ── Single-Brand Boutique Styles ── */
-  sectionHead: {
-    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
-    paddingHorizontal: 22, marginTop: 12, marginBottom: 18,
-  },
-  sectionEyebrow: { fontSize: 9.5, letterSpacing: 1.4, color: MUTED, fontFamily: Typography.fontFamily.bold },
-  sectionCount: { fontSize: 10.5, color: MUTED, fontFamily: Typography.fontFamily.medium },
+    /* ── Single-Brand Boutique Styles ── */
+    sectionHead: {
+      flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
+      paddingHorizontal: 22, marginTop: 12, marginBottom: 18,
+    },
+    sectionEyebrow: { fontSize: 9.5, letterSpacing: 1.4, color: t.text.faint, fontFamily: Typography.fontFamily.bold },
+    sectionCount: { fontSize: 10.5, color: t.text.faint, fontFamily: Typography.fontFamily.medium },
 
-  categoryBlock: { marginBottom: 28 },
-  categoryHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 22, marginBottom: 12,
-  },
-  categoryTitleWrap: { flexDirection: 'row', alignItems: 'baseline', gap: 7 },
-  categoryName: { fontSize: 15, color: INK, letterSpacing: -0.3, fontFamily: Typography.fontFamily.semiBold },
-  categoryMeta: { fontSize: 10.5, color: MUTED, fontFamily: Typography.fontFamily.medium },
-  viewAllBtn: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  viewAllText: { fontSize: 11, color: MUTED, fontFamily: Typography.fontFamily.semiBold },
-  productListContent: { paddingLeft: 22, paddingRight: 10 },
+    categoryBlock: { marginBottom: 28 },
+    categoryHeader: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+      paddingHorizontal: 22, marginBottom: 12,
+    },
+    categoryTitleWrap: { flexDirection: 'row', alignItems: 'baseline', gap: 7 },
+    categoryName: { fontSize: 15, color: t.text.primary, letterSpacing: -0.3, fontFamily: Typography.fontFamily.semiBold },
+    categoryMeta: { fontSize: 10.5, color: t.text.faint, fontFamily: Typography.fontFamily.medium },
+    viewAllBtn: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+    viewAllText: { fontSize: 11, color: t.text.faint, fontFamily: Typography.fontFamily.semiBold },
+    productListContent: { paddingLeft: 22, paddingRight: 10 },
 
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 72, gap: 8 },
-  emptyIcon: {
-    width: 44, height: 44, borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: LINE,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 4,
-  },
-  emptyTitle: { fontSize: 13, color: INK, fontFamily: Typography.fontFamily.semiBold },
-  emptyText: { fontSize: 11.5, color: MUTED, fontFamily: Typography.fontFamily.medium, textAlign: 'center' },
+    emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 72, gap: 8 },
+    emptyIcon: {
+      width: 44, height: 44, borderRadius: 22,
+      borderWidth: StyleSheet.hairlineWidth, borderColor: t.border,
+      alignItems: 'center', justifyContent: 'center', marginBottom: 4,
+    },
+    emptyTitle: { fontSize: 13, color: t.text.primary, fontFamily: Typography.fontFamily.semiBold },
+    emptyText: { fontSize: 11.5, color: t.text.faint, fontFamily: Typography.fontFamily.medium, textAlign: 'center' },
 
-  /* ── Floating Filter Button ── */
-  floatingFilterBtn: {
-    position: 'absolute',
-    right: 20,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#0F172A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  floatingFilterBadge: {
-    position: 'absolute',
-    top: -3,
-    right: -3,
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 5,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  floatingFilterBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-  },
+    /* ── Floating Filter Button ── */
+    floatingFilterBtn: {
+      position: 'absolute',
+      right: 20,
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: t.cta.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 20,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.22,
+      shadowRadius: 10,
+      elevation: 8,
+    },
+    floatingFilterBadge: {
+      position: 'absolute',
+      top: -3,
+      right: -3,
+      minWidth: 20,
+      height: 20,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 5,
+      borderWidth: 2,
+      borderColor: t.surface,
+    },
+    floatingFilterBadgeText: {
+      color: t.cta.onPrimary,
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+    },
 
-  /* ── Modals Styles ── */
-  modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24,
-  },
-  modalHandle: {
-    width: 40, height: 4, borderRadius: 2, backgroundColor: '#CBD5E1', alignSelf: 'center', marginBottom: 16,
-  },
-  modalHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18,
-  },
-  modalTitle: { fontSize: 17, color: '#0F172A', fontFamily: Typography.fontFamily.bold },
-  modalSubtitle: { fontSize: 11.5, color: '#64748B', fontFamily: Typography.fontFamily.medium, marginTop: 2 },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalFilterScroll: { maxHeight: 420 },
-  sortOption: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#F1F5F9',
-  },
-  sortOptionText: { fontSize: 13.5, color: '#475569', fontFamily: Typography.fontFamily.medium },
-  filterSectionHeading: {
-    fontSize: 11.5, letterSpacing: 0.8, color: '#64748B', fontFamily: Typography.fontFamily.bold, marginBottom: 10,
-  },
-  filterTagsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  filterChip: {
-    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 100, backgroundColor: '#F8FAFC',
-    borderWidth: 1, borderColor: '#E2E8F0',
-  },
-  filterChipActive: { backgroundColor: '#0F172A', borderColor: '#0F172A' },
-  filterChipText: { fontSize: 11.5, color: '#475569', fontFamily: Typography.fontFamily.medium },
-  filterChipTextActive: { color: '#FFFFFF', fontFamily: Typography.fontFamily.bold },
+    /* ── Modals Styles ── */
+    modalOverlay: {
+      flex: 1, backgroundColor: t.overlay, justifyContent: 'flex-end',
+    },
+    modalContent: {
+      backgroundColor: t.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+      paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24,
+    },
+    modalHandle: {
+      width: 40, height: 4, borderRadius: 2, backgroundColor: t.borderStrong, alignSelf: 'center', marginBottom: 16,
+    },
+    modalHeader: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18,
+    },
+    modalTitle: { fontSize: 17, color: t.text.primary, fontFamily: Typography.fontFamily.bold },
+    modalSubtitle: { fontSize: 11.5, color: t.text.secondary, fontFamily: Typography.fontFamily.medium, marginTop: 2 },
+    modalCloseBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalFilterScroll: { maxHeight: 420 },
+    sortOption: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14,
+      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border,
+    },
+    sortOptionText: { fontSize: 13.5, color: t.text.secondary, fontFamily: Typography.fontFamily.medium },
+    filterSectionHeading: {
+      fontSize: 11.5, letterSpacing: 0.8, color: t.text.secondary, fontFamily: Typography.fontFamily.bold, marginBottom: 10,
+    },
+    filterTagsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    filterChip: {
+      paddingHorizontal: 12, paddingVertical: 7, borderRadius: 100, backgroundColor: t.bg,
+      borderWidth: 1, borderColor: t.border,
+    },
+    filterChipActive: { backgroundColor: t.cta.primary, borderColor: t.cta.primary },
+    filterChipText: { fontSize: 11.5, color: t.text.secondary, fontFamily: Typography.fontFamily.medium },
+    filterChipTextActive: { color: t.cta.onPrimary, fontFamily: Typography.fontFamily.bold },
 
-  modalFooter: {
-    flexDirection: 'row', gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9', marginTop: 8,
-  },
-  modalResetBtn: {
-    flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: '#F1F5F9', alignItems: 'center',
-  },
-  modalResetBtnText: { fontSize: 13, color: '#475569', fontFamily: Typography.fontFamily.semiBold },
-  modalApplyBtn: {
-    flex: 2, paddingVertical: 13, borderRadius: 12, backgroundColor: '#0F172A', alignItems: 'center',
-  },
-  modalApplyBtnText: { fontSize: 13, color: '#FFFFFF', fontFamily: Typography.fontFamily.bold },
-});
+    modalFooter: {
+      flexDirection: 'row', gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: t.border, marginTop: 8,
+    },
+    modalResetBtn: {
+      flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: t.surfaceAlt, alignItems: 'center',
+    },
+    modalResetBtnText: { fontSize: 13, color: t.text.secondary, fontFamily: Typography.fontFamily.semiBold },
+    modalApplyBtn: {
+      flex: 2, paddingVertical: 13, borderRadius: 12, backgroundColor: t.cta.primary, alignItems: 'center',
+    },
+    modalApplyBtnText: { fontSize: 13, color: t.cta.onPrimary, fontFamily: Typography.fontFamily.bold },
+  });

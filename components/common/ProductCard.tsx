@@ -1,6 +1,7 @@
-import { useGender } from '@/context/GenderContext';
 import { useWishlist } from '@/context/WishlistContext';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '@/components/common/Icon';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -18,8 +19,9 @@ import Animated, {
   withSpring,
   withTiming
 } from 'react-native-reanimated';
-import { GenderThemes, Typography } from '../../constants/theme';
+import { Typography } from '../../constants/theme';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
+import { resolveProductDeliveryBadge } from '../../utils/productDeliveryBadge';
 import { Product } from '../../utils/recentlyViewed';
 
 interface ProductCardProps {
@@ -45,8 +47,8 @@ const ProductCard = ({
 }: ProductCardProps) => {
   const router = useRouter();
   const { toggleWishlist, isInWishlist } = useWishlist();
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const productId = product._id || product.id || '';
 
@@ -67,39 +69,28 @@ const ProductCard = ({
   const mrp = variant?.mrp ?? product.mrp ?? price;
   const discount = mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
   const isTriable = variant?.isTriable ?? product.isTriable ?? false;
-  const isWarehouse = !!((product as any).isWarehouseListing || (product as any).source === 'warehouse');
 
-  // A store is ONLY closed if explicitly marked offline (caller prop > product.isOnline > product.merchantId.isOnline > default open)
-  const isStoreOnline =
-    isWarehouse ||
-    (isOnline !== undefined
-      ? isOnline
-      : (product as any).isOnline !== undefined
-      ? (product as any).isOnline
-      : (product as any).merchantId?.isOnline !== undefined
-      ? (product as any).merchantId?.isOnline
-      : true);
+  const {
+    isStoreInactive,
+    isOutOfStock,
+    label: badgeLabel,
+    tone: badgeTone,
+  } = resolveProductDeliveryBadge({
+    product,
+    variant,
+    fromStore,
+    isNearby,
+    isOnline,
+  });
 
-  // Inactive store & real-time stock status check
-  const isStoreInactive =
-    (product as any).isStoreInactive === true ||
-    (product as any).isAvailable === false ||
-    (product as any).merchantId?.isActive === false;
-
-  const isOutOfStock =
-    isStoreInactive ||
-    (product as any).inStock === false ||
-    (product as any).stock === 0 ||
-    ((product as any).totalStock !== undefined && (product as any).totalStock <= 0) ||
-    (variant?.stock !== undefined && variant.stock <= 0 && (product as any).totalStock === undefined);
-
-  const isFast =
-    isStoreOnline &&
-    !isOutOfStock &&
-    (Boolean(product.isInstantBuyable) ||
-      Boolean(isNearby) ||
-      Boolean((product as any).isNearby) ||
-      (isWarehouse && (product as any).isNearby === undefined && (product as any).isInstantBuyable === undefined));
+  const badgeDotColor =
+    badgeTone === 'error'
+      ? tokens.status.err
+      : badgeTone === 'faint'
+      ? tokens.text.faint
+      : badgeTone === 'ok'
+      ? tokens.status.okBright
+      : tokens.deco.gold;
 
   const translateY = useSharedValue(0);
   const scaleValue = useSharedValue(1);
@@ -191,33 +182,21 @@ const ProductCard = ({
           <Animated.View style={[styles.wishlistIconContainer, animatedIconStyle]}>
             {/* Outline heart (Unsaved state) */}
             <Animated.View style={[StyleSheet.absoluteFill, outlineStyle, { alignItems: 'center', justifyContent: 'center' }]}>
-              <Ionicons name="heart-outline" size={16} color="#8E8E93" />
+              <Icon name="heart" variant="outline" size={16} color={tokens.text.faint} />
             </Animated.View>
 
             {/* Solid heart (Saved state) */}
             <Animated.View style={[StyleSheet.absoluteFill, solidStyle, { alignItems: 'center', justifyContent: 'center' }]}>
-              <Ionicons name="heart" size={16} color="#8B0000" />
+              <Icon name="heart" variant="filled" size={16} color={tokens.accent.primary} />
             </Animated.View>
           </Animated.View>
         </TouchableOpacity>
 
         {/* Status & Delivery Time Badge */}
         <View style={styles.tryBadge}>
-          <View style={[styles.tryDot, {
-            backgroundColor: isStoreInactive
-              ? "#EF4444"
-              : isOutOfStock
-                ? "#94A3B8"
-                : (!isStoreOnline && fromStore ? "#94A3B8" : (isFast ? "#3FA65C" : "#C9A24B"))
-          }]} />
-          <Text style={[styles.tryBadgeText, isStoreInactive && { color: '#DC2626' }]}>
-            {isStoreInactive
-              ? "STORE INACTIVE"
-              : isOutOfStock
-                ? "OUT OF STOCK"
-                : (!isStoreOnline && fromStore)
-                  ? "STORE CLOSED"
-                  : (isFast ? "20-40 MINS" : "1-7 DAYS")}
+          <View style={[styles.tryDot, { backgroundColor: badgeDotColor }]} />
+          <Text style={[styles.tryBadgeText, isStoreInactive && { color: tokens.status.err }]}>
+            {badgeLabel}
           </Text>
         </View>
       </View>
@@ -244,20 +223,20 @@ const ProductCard = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderRadius: 14,
     marginRight: 10,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: t.surfaceAlt,
   },
   imageContainer: {
     width: '100%',
     height: 210,
     position: 'relative',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.bg,
   },
   image: {
     width: '100%',
@@ -271,7 +250,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -288,7 +267,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fontFamily.semiBold,
     fontWeight: '600',
     fontSize: 12,
-    color: '#121212',
+    color: t.text.matte,
     letterSpacing: -0.2,
     marginBottom: 4,
   },
@@ -301,24 +280,24 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
     fontSize: 13.5,
-    color: '#121212',
+    color: t.text.matte,
     letterSpacing: -0.2,
   },
   mrp: {
     fontFamily: Typography.fontFamily.regular,
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.muted,
     letterSpacing: -0.1,
     textDecorationLine: 'line-through',
   },
   discountBadge: {
-    backgroundColor: '#EBFDFF',
+    backgroundColor: t.accent.soft,
     paddingHorizontal: 5,
     paddingVertical: 1.5,
     borderRadius: 4,
   },
   discountText: {
-    color: '#0E7490',
+    color: t.accent.primary,
     fontSize: 9.5,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
@@ -331,24 +310,24 @@ const styles = StyleSheet.create({
   ratingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#B45309',
+    backgroundColor: t.status.warn,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
     gap: 3,
   },
   ratingText: {
-    color: '#FFFFFF',
+    color: t.text.inverse,
     fontSize: 10,
     fontFamily: Typography.fontFamily.bold,
   },
   reviewsText: {
     fontSize: 10,
-    color: '#64748B',
+    color: t.text.muted,
     fontFamily: Typography.fontFamily.medium,
   },
   tryContainer: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: t.status.okSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 100,
@@ -357,7 +336,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tryText: {
-    color: '#15803d',
+    color: t.status.ok,
     fontSize: 9,
     fontFamily: Typography.fontFamily.bold,
     textTransform: 'uppercase',
@@ -370,9 +349,9 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#22C55E',
+    backgroundColor: t.status.okBright,
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: t.surface,
     zIndex: 10,
   },
   tryBadge: {
@@ -398,7 +377,7 @@ const styles = StyleSheet.create({
   tryBadgeText: {
     fontSize: 7.5,
     fontFamily: Typography.fontFamily.bold,
-    color: '#1C1C1A',
+    color: t.text.matte,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
@@ -419,7 +398,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(185, 28, 28, 0.88)',
   },
   outOfStockPillText: {
-    color: '#FFFFFF',
+    color: t.text.inverse,
     fontSize: 9.5,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
@@ -430,6 +409,7 @@ const styles = StyleSheet.create({
 const MemoizedProductCard = React.memo(ProductCard, (prevProps, nextProps) => {
   if (prevProps.width !== nextProps.width) return false;
   if (prevProps.fromExplore !== nextProps.fromExplore) return false;
+  if (prevProps.fromStore !== nextProps.fromStore) return false;
   if (prevProps.isNearby !== nextProps.isNearby) return false;
   if (prevProps.isOnline !== nextProps.isOnline) return false;
 
@@ -448,8 +428,11 @@ const MemoizedProductCard = React.memo(ProductCard, (prevProps, nextProps) => {
     p1.isTriable === p2.isTriable &&
     p1.isInstantBuyable === p2.isInstantBuyable &&
     p1.isNearby === p2.isNearby &&
+    (p1 as any).isOnline === (p2 as any).isOnline &&
     (p1 as any).isStoreInactive === (p2 as any).isStoreInactive &&
     (p1 as any).inStock === (p2 as any).inStock &&
+    (p1 as any).stock === (p2 as any).stock &&
+    (p1 as any).totalStock === (p2 as any).totalStock &&
     (p1 as any).isWarehouseListing === (p2 as any).isWarehouseListing &&
     (p1 as any).source === (p2 as any).source &&
     p1.images?.[0]?.url === p2.images?.[0]?.url

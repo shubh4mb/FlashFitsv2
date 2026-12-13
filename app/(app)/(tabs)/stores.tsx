@@ -1,29 +1,25 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  ScrollView, 
-  TouchableOpacity, 
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
   Dimensions,
-  RefreshControl,
   Switch,
   Animated,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
 } from 'react-native';
-import CustomRefreshControl from '@/components/common/CustomRefreshControl';
 import CompactStoreCard from '@/components/common/CompactStoreCard';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from '@/components/common/Icon';
 import Loader from '@/components/common/Loader';
-import { Image } from 'expo-image';
+import { SnowflakeIcon } from '@/components/seasonal/SeasonalArt';
 import { useRouter } from 'expo-router';
 import { useGender } from '@/context/GenderContext';
 import { fetchMerchants } from '@/api/merchants';
 import { useAddress, distanceInMeters, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
-import { LinearGradient } from 'expo-linear-gradient';
 import MainHeader from '@/components/layout/MainHeader';
-import { GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import * as Haptics from 'expo-haptics';
 import { ThemedView } from '@/components/common/themed-view';
 import Skeleton from '@/components/common/Skeleton';
@@ -58,24 +54,28 @@ interface Merchant {
   };
 }
 
-const MerchantSkeleton = () => (
-  <View style={[styles.merchantCard, { backgroundColor: '#FFFFFF', borderRadius: 12, borderWidth: 1, borderColor: '#F1F5F9', overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.03, shadowRadius: 6, elevation: 2, paddingBottom: 12 }]}>
-    <Skeleton width="100%" height={60} borderRadius={0} />
-    <View style={{ padding: 8, paddingTop: 22, position: 'relative' }}>
-      <View style={{ position: 'absolute', top: -16, left: 8, width: 36, height: 36, borderRadius: 8, backgroundColor: '#FFF', padding: 2, borderWidth: 1, borderColor: '#F1F5F9' }}>
-        <Skeleton width="100%" height="100%" borderRadius={6} />
+const MerchantSkeleton = () => {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={[styles.merchantCard, styles.skeletonCard]}>
+      <Skeleton width="100%" height={60} borderRadius={0} />
+      <View style={{ padding: 8, paddingTop: 22, position: 'relative' }}>
+        <View style={styles.skeletonLogoWrap}>
+          <Skeleton width="100%" height="100%" borderRadius={6} />
+        </View>
+        <Skeleton width="70%" height={12} style={{ marginBottom: 6 }} />
+        <Skeleton width="50%" height={10} />
       </View>
-      <Skeleton width="70%" height={12} style={{ marginBottom: 6 }} />
-      <Skeleton width="50%" height={10} />
     </View>
-  </View>
-);
+  );
+};
 
 export default function StoresScreen() {
   const router = useRouter();
   const { selectedGender } = useGender();
-  const { userLocation, selectedAddress, locationPermission, openAddressModal } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { userLocation, selectedAddress, openAddressModal } = useAddress();
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const hasLocation = Boolean(selectedAddress || userLocation);
   
@@ -101,12 +101,6 @@ export default function StoresScreen() {
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setInstantTry(value);
-  };
-
-  const handleScrollEndDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (event.nativeEvent.contentOffset.y < -80 && !refreshing) {
-      onRefresh();
-    }
   };
 
   useEffect(() => {
@@ -213,7 +207,10 @@ export default function StoresScreen() {
         {/* Top Stores Section */}
         {topStores.length > 0 && (
           <View style={styles.topStoresSection}>
-            <Text style={styles.sectionTitle}>{hasLocation ? "Top Stores Near You" : "Stores Available"}</Text>
+            <View style={styles.sectionTitleRow}>
+              {isSeasonal ? <SnowflakeIcon size={16} color={tokens.accent.primary} /> : null}
+              <Text style={styles.sectionTitle}>{hasLocation ? 'Top Stores Near You' : 'Stores Available'}</Text>
+            </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -238,7 +235,7 @@ export default function StoresScreen() {
         } as any);
       }}
       subInfoText={distanceStr}
-      subInfoIcon="location-outline"
+      subInfoIcon="pin"
       containerStyle={{ width: (width - 50) / 2.3, marginRight: 0 }}
     />
   );
@@ -259,8 +256,8 @@ export default function StoresScreen() {
             }}
           >
             <View style={styles.instantTryLabelContainer}>
-              <View style={[styles.flashIconContainer, { backgroundColor: theme.primary + '15' }]}>
-                <Ionicons name="flash" size={16} color={theme.primary} />
+              <View style={[styles.flashIconContainer, { backgroundColor: tokens.brand.soft }]}>
+                <Icon name="flash" variant="filled" size={16} color={tokens.cta.primary} />
               </View>
               <View>
                 <Text style={styles.instantTryTitle}>Instant Try</Text>
@@ -272,9 +269,9 @@ export default function StoresScreen() {
             <Switch
               value={hasLocation && instantTry}
               onValueChange={handleToggleInstantTry}
-              trackColor={{ false: '#E2E8F0', true: theme.primary }}
-              thumbColor="#FFFFFF"
-              ios_backgroundColor="#E2E8F0"
+              trackColor={{ false: tokens.border, true: tokens.cta.primary }}
+              thumbColor={tokens.surface}
+              ios_backgroundColor={tokens.border}
             />
           </TouchableOpacity>
         </View>
@@ -306,7 +303,7 @@ export default function StoresScreen() {
                       } as any);
                     }}
                     subInfoText={distanceStr}
-                    subInfoIcon="location-outline"
+                    subInfoIcon="pin"
                     containerStyle={styles.merchantCard}
                   />
                 );
@@ -326,16 +323,16 @@ export default function StoresScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.bg,
   },
   scrollContent: {
     paddingBottom: 40,
@@ -347,7 +344,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 22,
     fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
+    color: t.text.primary,
     marginBottom: 20,
   },
   grid: {
@@ -358,8 +355,33 @@ const styles = StyleSheet.create({
   },
   merchantCard: {
     width: '48%',
-    marginRight: 0, // Override CompactStoreCard default
+    marginRight: 0,
     marginBottom: 12,
+  },
+  skeletonCard: {
+    backgroundColor: t.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: t.border,
+    overflow: 'hidden',
+    shadowColor: t.text.matte,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 2,
+    paddingBottom: 12,
+  },
+  skeletonLogoWrap: {
+    position: 'absolute',
+    top: -16,
+    left: 8,
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: t.surface,
+    padding: 2,
+    borderWidth: 1,
+    borderColor: t.border,
   },
   filterSection: {
     paddingHorizontal: 20,
@@ -370,11 +392,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surface,
     padding: 16,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: t.border,
   },
   instantTryLabelContainer: {
     flexDirection: 'row',
@@ -391,202 +413,31 @@ const styles = StyleSheet.create({
   instantTryTitle: {
     fontSize: 15,
     fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
+    color: t.text.primary,
   },
   instantTrySubtitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: t.text.muted,
     fontFamily: Typography.fontFamily.medium,
     marginTop: 1,
-  },
-  instantBadge: {
-    position: 'absolute',
-    bottom: -4,
-    right: -4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 10,
-    gap: 2,
-    borderWidth: 1.5,
-    borderColor: '#FFF',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
-  },
-  instantBadgeText: {
-    fontSize: 7,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFF',
-    fontWeight: '800',
-  },
-  onlineDot: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#22C55E', // Green
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    zIndex: 10,
-  },
-  merchantInfo: {
-    alignItems: 'center',
-    gap: 4,
   },
   topStoresSection: {
     marginTop: 20,
   },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 20,
+    marginBottom: 12,
+  },
   sectionTitle: {
     fontSize: 18,
     fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    paddingHorizontal: 20,
-    marginBottom: 12,
+    color: t.text.primary,
   },
   topStoresList: {
     paddingHorizontal: 20,
     gap: 16,
   },
- topStoreCard: {
-  width: width * 0.7,
-  borderRadius: 12,
-  overflow: 'hidden',
-  backgroundColor: '#FFFFFF',
-  borderWidth: 1,
-  borderColor: '#EAEAEA',
-  marginBottom: 4,
-},
-cardCoverContainer: {
-  width: '100%',
-  height: 88,
-  position: 'relative',
-  overflow: 'hidden',
-  backgroundColor: '#F1F1F1',
-},
-cardCover: {
-  width: '100%',
-  height: '100%',
-},
-cardCoverFallback: {
-  backgroundColor: '#1A1A1A',
-},
-cardStatusPill: {
-  position: 'absolute',
-  top: 10,
-  right: 10,
-  flexDirection: 'row',
-  alignItems: 'center',
-  paddingHorizontal: 9,
-  paddingVertical: 4,
-  borderRadius: 20,
-  backgroundColor: 'rgba(15, 23, 42, 0.75)',
-  gap: 5,
-},
-cardStatusDot: {
-  width: 5,
-  height: 5,
-  borderRadius: 2.5,
-},
-cardStatusText: {
-  fontSize: 9,
-  fontFamily: Typography.fontFamily.medium,
-  color: '#FFFFFF',
-  letterSpacing: 0.3,
-},
-cardLogoContainer: {
-  position: 'absolute',
-  top: 64,
-  left: 16,
-  width: 48,
-  height: 48,
-  borderRadius: 24,
-  backgroundColor: '#FFFFFF',
-  padding: 2,
-  justifyContent: 'center',
-  alignItems: 'center',
-  borderWidth: 1,
-  borderColor: '#EAEAEA',
-  zIndex: 10,
-},
-cardLogo: {
-  width: '100%',
-  height: '100%',
-  borderRadius: 22,
-},
-cardDetailsContainer: {
-  flex: 1,
-  paddingTop: 28,
-  paddingHorizontal: 16,
-  paddingBottom: 16,
-  backgroundColor: '#FFFFFF',
-},
-cardHeaderRow: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-},
-cardShopName: {
-  color: '#0F172A',
-  fontSize: 15,
-  fontFamily: Typography.fontFamily.bold,
-  flex: 1,
-  marginRight: 8,
-},
-cardRatingBox: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: 3,
-},
-cardRatingText: {
-  color: '#0F172A',
-  fontSize: 12,
-  fontFamily: Typography.fontFamily.bold,
-},
-cardSubInfoRow: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  marginTop: 6,
-  gap: 8,
-},
-cardSubInfoItem: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: 3,
-},
-cardSubInfoText: {
-  color: '#94A3B8',
-  fontSize: 11,
-  fontFamily: Typography.fontFamily.medium,
-},
-cardMetricDivider: {
-  width: 3,
-  height: 3,
-  borderRadius: 1.5,
-  backgroundColor: '#CBD5E1',
-},
-cardTagsRow: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  marginTop: 12,
-  gap: 6,
-},
-cardTag: {
-  borderWidth: 1,
-  borderColor: '#E2E2E2',
-  paddingHorizontal: 8,
-  paddingVertical: 3,
-  borderRadius: 6,
-},
-cardTagText: {
-  color: '#0F172A',
-  fontSize: 9.5,
-  fontFamily: Typography.fontFamily.medium,
-  letterSpacing: 0.2,
-},
 });

@@ -1,10 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AppState, AppStateStatus, Platform } from 'react-native';
-
-// Dec 11, 2026 00:00:00 IST (UTC+05:30) through Jan 1, 2027 23:59:59 IST
-const XMAS_CAMPAIGN_START_MS = Date.parse('2026-12-10T18:30:00.000Z');
-const XMAS_CAMPAIGN_END_MS = Date.parse('2027-01-01T18:30:00.000Z');
-const XMAS_ICON_NAME = 'Xmas';
+import { resolveFestivalIconForDate } from '@/utils/festivalIcons';
 
 type AlternateAppIconsModule = typeof import('expo-alternate-app-icons');
 
@@ -19,8 +15,7 @@ function loadAlternateAppIconsModule(): AlternateAppIconsModule | null {
 }
 
 function getDesiredIconName(): string | null {
-  const now = Date.now();
-  return now >= XMAS_CAMPAIGN_START_MS && now < XMAS_CAMPAIGN_END_MS ? XMAS_ICON_NAME : null;
+  return resolveFestivalIconForDate(new Date())?.iconName ?? null;
 }
 
 /**

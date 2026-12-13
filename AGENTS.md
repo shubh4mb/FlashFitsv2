@@ -97,6 +97,12 @@ reaches existing installs until they update from the store. So:
 `appConfig.customerAppVersion` drives the in-app force-update gate; keep it consistent with what is actually
 published.
 
+## Planned work: read before touching payments, colours or icons
+
+- **Payments:** checkout now uses the native Razorpay SDK (`utils/razorpayCheckout.ts`, `utils/upfrontPayment.ts`). It is **untested on a device**. Courier checkout and the final payment still need to move to the same pattern and a shared backend finalizer, and `components/common/RazorpayWebView.tsx` is to be deleted after device testing. Plan: `../FF_api_web/docs/plans/native-razorpay-courier-and-final-payment.md`. Background: `../FF_api_web/docs/reports/razorpay-upi-checkout.md`.
+- **Seasonal theme (Spruce):** colours are ~3,200 hex literals in 81 files and icons are 541 direct `Ionicons` uses. The plan to introduce semantic colour and icon tokens first is in `../FF_api_web/docs/plans/spruce-theme-in-the-app.md`. Do not add new hex literals or new `GenderThemes` uses meanwhile.
+- **Do not run `npm audit fix` here** (it injects a second `react-native`): `../FF_api_web/docs/reports/dependency-audit-2026-12-09.md`.
+
 ## Known debt
 
 1. **Three overlapping campaign mechanisms** — `CampaignContext` (themes from Collections),

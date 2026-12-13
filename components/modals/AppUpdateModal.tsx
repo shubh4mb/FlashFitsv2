@@ -11,9 +11,10 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { BrandColors, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 import { AppUpdateType } from '@/utils/versionCompare';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -55,6 +56,8 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
   releaseNotes = [],
   onDismiss,
 }) => {
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const isMandatory = type === 'MANDATORY';
   const isIos = Platform.OS === 'ios';
 
@@ -95,27 +98,27 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
     () => [
       {
         icon: 'sparkles' as const,
-        iconBg: '#F3E8FF',
-        iconColor: '#9333EA',
+        iconBg: tokens.accent.soft,
+        iconColor: tokens.accent.primary,
         title: 'New Features & Enhancements',
         description: 'Refined shopping experience, faster catalog loading & upgraded visuals.',
       },
       {
         icon: 'flash' as const,
-        iconBg: '#FEF08A',
-        iconColor: '#CA8A04',
+        iconBg: tokens.status.warnSoft,
+        iconColor: tokens.status.warn,
         title: 'Performance & Speed',
         description: 'Instant search response, swift checkout & smoother screen transitions.',
       },
       {
         icon: 'shield-checkmark' as const,
-        iconBg: '#DCFCE7',
-        iconColor: '#16A34A',
+        iconBg: tokens.status.okSoft,
+        iconColor: tokens.status.ok,
         title: 'Bug Fixes & Stability',
         description: 'Resolved checkout glitches, map accuracy improvements & stability boosts.',
       },
     ],
-    []
+    [tokens]
   );
 
   if (!visible || type === 'UP_TO_DATE') {
@@ -169,7 +172,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
           {/* Top Header Badge & Icon */}
           <View style={styles.topIconBadgeWrapper}>
             <View style={styles.iconCircle}>
-              <Ionicons name="sparkles" size={26} color="#0D9488" />
+              <Icon name="sparkles" size={26} color={tokens.brand.dark} />
             </View>
             <View style={styles.badgePill}>
               <Text style={styles.badgeText}>
@@ -189,7 +192,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
               <Text style={styles.versionOld}>v{currentVersion || '1.0.0'}</Text>
             </View>
             <View style={styles.arrowCircle}>
-              <Ionicons name="arrow-forward" size={13} color="#0D9488" />
+              <Icon name="fwd" size={13} color={tokens.brand.dark} />
             </View>
             <View style={styles.versionItem}>
               <Text style={styles.versionLabel}>Latest</Text>
@@ -199,7 +202,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 
           {/* New Features & Bug Fixes Section */}
           <View style={styles.highlightsContainer}>
-            <Text style={styles.sectionHeader}>WHAT'S NEW IN THIS VERSION</Text>
+            <Text style={styles.sectionHeader}>WHAT&apos;S NEW IN THIS VERSION</Text>
             <ScrollView
               style={styles.highlightsScroll}
               showsVerticalScrollIndicator={false}
@@ -215,20 +218,20 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
                     ? 'flash'
                     : 'sparkles';
                   const iconColor = isBug
-                    ? '#16A34A'
+                    ? tokens.status.ok
                     : isPerformance
-                    ? '#CA8A04'
-                    : '#0D9488';
+                    ? tokens.status.warn
+                    : tokens.brand.dark;
                   const iconBg = isBug
-                    ? '#DCFCE7'
+                    ? tokens.status.okSoft
                     : isPerformance
-                    ? '#FEF08A'
-                    : '#E6FFFA';
+                    ? tokens.status.warnSoft
+                    : tokens.brand.soft;
 
                   return (
                     <View key={index} style={styles.highlightItem}>
                       <View style={[styles.highlightIconWrapper, { backgroundColor: iconBg }]}>
-                        <Ionicons name={iconName} size={15} color={iconColor} />
+                        <Icon name={iconName} size={15} color={iconColor} />
                       </View>
                       <View style={styles.highlightContent}>
                         <Text style={styles.highlightTitle}>
@@ -243,7 +246,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
                 defaultHighlights.map((item, index) => (
                   <View key={index} style={styles.highlightItem}>
                     <View style={[styles.highlightIconWrapper, { backgroundColor: item.iconBg }]}>
-                      <Ionicons name={item.icon} size={15} color={item.iconColor} />
+                      <Icon name={item.icon} size={15} color={item.iconColor} />
                     </View>
                     <View style={styles.highlightContent}>
                       <Text style={styles.highlightTitle}>{item.title}</Text>
@@ -263,7 +266,7 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
               onPress={handleUpdatePress}
             >
               <Text style={styles.primaryButtonText}>Update to Latest</Text>
-              <Ionicons name="arrow-forward-circle" size={20} color="#FFFFFF" style={{ marginLeft: 6 }} />
+              <Icon name="arrow-forward-circle" size={20} color={tokens.cta.onPrimary} style={{ marginLeft: 6 }} />
             </TouchableOpacity>
 
             {!isMandatory && (
@@ -282,199 +285,200 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.70)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  cardContainer: {
-    width: Math.min(SCREEN_WIDTH - 40, 390),
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingTop: 24,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 12,
-  },
-  topIconBadgeWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    gap: 8,
-  },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#CCFBF1',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  badgePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#99F6E4',
-  },
-  badgeText: {
-    fontFamily: Typography.fontFamily.semiBold,
-    fontSize: 10.5,
-    color: '#0D9488',
-    letterSpacing: 0.8,
-  },
-  titleText: {
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: 21,
-    color: '#111827',
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  subtitleText: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: 13,
-    color: '#4B5563',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 14,
-    paddingHorizontal: 6,
-  },
-  versionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F9FAFB',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    width: '100%',
-    marginBottom: 16,
-  },
-  versionItem: {
-    alignItems: 'center',
-  },
-  versionLabel: {
-    fontFamily: Typography.fontFamily.medium,
-    fontSize: 10,
-    color: '#9CA3AF',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  versionOld: {
-    fontFamily: Typography.fontFamily.semiBold,
-    fontSize: 13,
-    color: '#6B7280',
-  },
-  arrowCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#E6FFFA',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  versionNew: {
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: 13,
-    color: '#0D9488',
-  },
-  highlightsContainer: {
-    width: '100%',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-    marginBottom: 18,
-  },
-  sectionHeader: {
-    fontFamily: Typography.fontFamily.semiBold,
-    fontSize: 10.5,
-    color: '#64748B',
-    letterSpacing: 0.6,
-    marginBottom: 10,
-    marginLeft: 2,
-  },
-  highlightsScroll: {
-    maxHeight: 170,
-  },
-  highlightItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-  },
-  highlightIconWrapper: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-    marginTop: 1,
-  },
-  highlightContent: {
-    flex: 1,
-  },
-  highlightTitle: {
-    fontFamily: Typography.fontFamily.semiBold,
-    fontSize: 12,
-    color: '#1F2937',
-    marginBottom: 1,
-  },
-  highlightDesc: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: 11.5,
-    color: '#4B5563',
-    lineHeight: 16,
-  },
-  actionsContainer: {
-    width: '100%',
-    alignItems: 'center',
-  },
-  primaryButton: {
-    width: '100%',
-    height: 48,
-    backgroundColor: '#0F172A',
-    borderRadius: 14,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  primaryButtonText: {
-    fontFamily: Typography.fontFamily.semiBold,
-    fontSize: 15,
-    color: '#FFFFFF',
-  },
-  secondaryButton: {
-    width: '100%',
-    height: 38,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 6,
-  },
-  secondaryButtonText: {
-    fontFamily: Typography.fontFamily.medium,
-    fontSize: 13.5,
-    color: '#6B7280',
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: t.overlay,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+    },
+    cardContainer: {
+      width: Math.min(SCREEN_WIDTH - 40, 390),
+      backgroundColor: t.surface,
+      borderRadius: 24,
+      paddingTop: 24,
+      paddingBottom: 20,
+      paddingHorizontal: 20,
+      alignItems: 'center',
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.2,
+      shadowRadius: 20,
+      elevation: 12,
+    },
+    topIconBadgeWrapper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 12,
+      gap: 8,
+    },
+    iconCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: t.brand.soft,
+      borderWidth: 1,
+      borderColor: t.brand.softLine,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    badgePill: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 20,
+      backgroundColor: t.brand.soft,
+      borderWidth: 1,
+      borderColor: t.brand.softLine,
+    },
+    badgeText: {
+      fontFamily: Typography.fontFamily.semiBold,
+      fontSize: 10.5,
+      color: t.brand.dark,
+      letterSpacing: 0.8,
+    },
+    titleText: {
+      fontFamily: Typography.fontFamily.bold,
+      fontSize: 21,
+      color: t.text.primary,
+      textAlign: 'center',
+      marginBottom: 6,
+    },
+    subtitleText: {
+      fontFamily: Typography.fontFamily.regular,
+      fontSize: 13,
+      color: t.text.secondary,
+      textAlign: 'center',
+      lineHeight: 18,
+      marginBottom: 14,
+      paddingHorizontal: 6,
+    },
+    versionPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: t.border,
+      width: '100%',
+      marginBottom: 16,
+    },
+    versionItem: {
+      alignItems: 'center',
+    },
+    versionLabel: {
+      fontFamily: Typography.fontFamily.medium,
+      fontSize: 10,
+      color: t.text.faint,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+      marginBottom: 2,
+    },
+    versionOld: {
+      fontFamily: Typography.fontFamily.semiBold,
+      fontSize: 13,
+      color: t.text.muted,
+    },
+    arrowCircle: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      backgroundColor: t.brand.soft,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    versionNew: {
+      fontFamily: Typography.fontFamily.bold,
+      fontSize: 13,
+      color: t.brand.dark,
+    },
+    highlightsContainer: {
+      width: '100%',
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 16,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: t.border,
+      marginBottom: 18,
+    },
+    sectionHeader: {
+      fontFamily: Typography.fontFamily.semiBold,
+      fontSize: 10.5,
+      color: t.text.muted,
+      letterSpacing: 0.6,
+      marginBottom: 10,
+      marginLeft: 2,
+    },
+    highlightsScroll: {
+      maxHeight: 170,
+    },
+    highlightItem: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      marginBottom: 10,
+    },
+    highlightIconWrapper: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 10,
+      marginTop: 1,
+    },
+    highlightContent: {
+      flex: 1,
+    },
+    highlightTitle: {
+      fontFamily: Typography.fontFamily.semiBold,
+      fontSize: 12,
+      color: t.text.primary,
+      marginBottom: 1,
+    },
+    highlightDesc: {
+      fontFamily: Typography.fontFamily.regular,
+      fontSize: 11.5,
+      color: t.text.secondary,
+      lineHeight: 16,
+    },
+    actionsContainer: {
+      width: '100%',
+      alignItems: 'center',
+    },
+    primaryButton: {
+      width: '100%',
+      height: 48,
+      backgroundColor: t.cta.primary,
+      borderRadius: 14,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.18,
+      shadowRadius: 6,
+      elevation: 3,
+    },
+    primaryButtonText: {
+      fontFamily: Typography.fontFamily.semiBold,
+      fontSize: 15,
+      color: t.cta.onPrimary,
+    },
+    secondaryButton: {
+      width: '100%',
+      height: 38,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginTop: 6,
+    },
+    secondaryButtonText: {
+      fontFamily: Typography.fontFamily.medium,
+      fontSize: 13.5,
+      color: t.text.muted,
+    },
+  });
 

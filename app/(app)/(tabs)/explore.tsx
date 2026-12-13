@@ -1,19 +1,20 @@
 import { fetchCourierProducts } from '@/api/products';
 import { fetchCollectionsExplore } from '@/api/collections';
 import BrandFooter from '@/components/common/BrandFooter';
-import CustomRefreshControl from '@/components/common/CustomRefreshControl';
+import Icon from '@/components/common/Icon';
 import PremiumRefreshWrapper from '@/components/common/PremiumRefreshWrapper';
 import ProductCard from '@/components/common/ProductCard';
 import CompactStoreCard from '@/components/common/CompactStoreCard';
 import MainHeader from '@/components/layout/MainHeader';
+import { HangerTree, SleighIcon } from '@/components/seasonal/SeasonalArt';
 import KidsComingSoonSection from '@/components/sections/KidsComingSoonSection';
 import FeaturedCollectionsSection from '@/components/sections/FeaturedCollectionsSection';
 import SlimFreeDeliveryBanner from '@/components/common/SlimFreeDeliveryBanner';
-import { GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
 import { useAddress, distanceInMeters, DEFAULT_FALLBACK_COORDS } from '@/context/AddressContext';
 import { useGender } from '@/context/GenderContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { Product } from '@/utils/recentlyViewed';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -21,7 +22,6 @@ import {
   Animated,
   Dimensions,
   FlatList,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -60,7 +60,8 @@ export default function ExploreScreen() {
   const router = useRouter();
   const { selectedGender } = useGender();
   const { userLocation, selectedAddress } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const scrollY = React.useRef(new Animated.Value(0)).current;
   const [headerHeight, setHeaderHeight] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -202,7 +203,7 @@ export default function ExploreScreen() {
             } as any);
           }}
           subInfoText={distanceStr}
-          subInfoIcon="location-outline"
+          subInfoIcon="pin"
         />
       </View>
     );
@@ -250,13 +251,21 @@ export default function ExploreScreen() {
 
               {/* Courier Info Banner */}
               <View style={styles.infoBanner}>
-                <View style={[styles.infoBannerIcon, { backgroundColor: theme.primary + '15' }]}>
-                  <Ionicons name="compass-outline" size={28} color={theme.primary} />
+                <View style={[styles.infoBannerIcon, { backgroundColor: tokens.brand.soft }]}>
+                  {isSeasonal ? (
+                    <SleighIcon size={28} />
+                  ) : (
+                    <Icon name="compass" variant="outline" size={28} color={tokens.brand.deep} />
+                  )}
                 </View>
                 <View style={styles.infoBannerText}>
-                  <Text style={styles.infoBannerTitle}>Explore Curated Fits & Drops</Text>
+                  <Text style={styles.infoBannerTitle}>
+                    {isSeasonal ? 'Send a gift anywhere in India' : 'Explore Curated Fits & Drops'}
+                  </Text>
                   <Text style={styles.infoBannerSubtitle}>
-                    Shop from anywhere • Flat ₹40 delivery • Delivery across Country
+                    {isSeasonal
+                      ? 'Order early for Christmas delivery • Flat ₹40 delivery'
+                      : 'Shop from anywhere • Flat ₹40 delivery • Delivery across Country'}
                   </Text>
                 </View>
               </View>
@@ -278,7 +287,7 @@ export default function ExploreScreen() {
                       <Text style={styles.sectionTitle}>Available Stores</Text>
                       <Text style={styles.sectionSubtitle}>Shipping directly to your doorstep</Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
+                    <Icon name="fwd" size={20} color={tokens.text.faint} />
                   </TouchableOpacity>
                   <FlatList
                     data={merchants}
@@ -297,7 +306,7 @@ export default function ExploreScreen() {
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
                 <View style={styles.dividerBadge}>
-                  <Ionicons name="grid-outline" size={13} color="#64748B" style={{ marginRight: 6 }} />
+                  <Icon name="grid" size={13} color={tokens.text.muted} style={{ marginRight: 6 }} />
                   <Text style={styles.dividerTitle}>All Nationwide Drops</Text>
                 </View>
                 <View style={styles.dividerLine} />
@@ -307,17 +316,23 @@ export default function ExploreScreen() {
           ListEmptyComponent={
             loading ? (
               <View style={styles.emptyContainer}>
-                <ActivityIndicator size="large" color={theme.primary} />
+                <ActivityIndicator size="large" color={tokens.cta.primary} />
                 <Text style={styles.loadingText}>Loading explore products…</Text>
               </View>
             ) : (
               <View style={styles.emptyContainer}>
-                <View style={[styles.emptyIconContainer, { backgroundColor: theme.primary + '10' }]}>
-                  <Ionicons name="compass-outline" size={60} color={theme.primary} />
-                </View>
+                {isSeasonal ? (
+                  <View style={{ marginBottom: 16 }}>
+                    <HangerTree width={110} />
+                  </View>
+                ) : (
+                  <View style={[styles.emptyIconContainer, { backgroundColor: tokens.brand.soft }]}>
+                    <Icon name="compass" size={60} color={tokens.brand.deep} />
+                  </View>
+                )}
                 <Text style={styles.emptyTitle}>No items to explore yet</Text>
                 <Text style={styles.emptyText}>
-                  Merchants haven't enabled courier delivery yet. Check back soon!
+                  Merchants haven&apos;t enabled courier delivery yet. Check back soon!
                 </Text>
               </View>
             )
@@ -326,7 +341,7 @@ export default function ExploreScreen() {
             <View>
               {loadingMore && (
                 <View style={styles.footerLoader}>
-                  <ActivityIndicator size="small" color={theme.primary} />
+                  <ActivityIndicator size="small" color={tokens.cta.primary} />
                 </View>
               )}
               {products.length > 0 && <BrandFooter />}
@@ -340,10 +355,10 @@ export default function ExploreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: t.bg,
   },
   listContent: {
     paddingHorizontal: 12,
@@ -362,11 +377,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     marginTop: 12,
     padding: 16,
-    backgroundColor: '#fff',
+    backgroundColor: t.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#000',
+    borderColor: t.border,
+    shadowColor: t.text.matte,
     shadowOpacity: 0.04,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
@@ -387,12 +402,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
     marginBottom: 2,
   },
   infoBannerSubtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.muted,
     lineHeight: 18,
   },
   // Divider
@@ -405,14 +420,14 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: t.border,
   },
   dividerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surfaceAlt,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: t.border,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
@@ -422,7 +437,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
-    color: '#64748B',
+    color: t.text.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -444,12 +459,12 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '700',
-    color: '#0F172A',
+    color: t.text.primary,
     marginBottom: 8,
   },
   emptyText: {
     fontSize: 14,
-    color: '#64748B',
+    color: t.text.muted,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 30,
@@ -457,7 +472,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 14,
-    color: '#64748B',
+    color: t.text.muted,
   },
   footerLoader: {
     paddingVertical: 20,
@@ -478,12 +493,12 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: Typography.fontFamily.bold,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
     marginBottom: 2,
   },
   sectionSubtitle: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: t.text.faint,
     fontFamily: Typography.fontFamily.medium,
   },
   merchantsList: {

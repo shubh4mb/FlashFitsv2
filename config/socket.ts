@@ -1,8 +1,8 @@
-import Constants from 'expo-constants';
 import { io, Socket } from 'socket.io-client';
 import * as SecureStore from 'expo-secure-store';
+import { getBackendBaseUrl } from '@/config/env';
 
-const BACKEND_URL = Constants.expoConfig?.extra?.BACKEND_URL || 'https://api.theflashfits.com';
+const BACKEND_URL = getBackendBaseUrl();
 
 let socket: Socket | null = null;
 

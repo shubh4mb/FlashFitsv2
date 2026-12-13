@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { fetchCategories } from '../../api/categories';
-import { GenderThemes, Typography, BrandColors } from '../../constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { useGender } from '../../context/GenderContext';
 import Skeleton from '../common/Skeleton';
@@ -18,7 +19,7 @@ import Skeleton from '../common/Skeleton';
 const { width } = Dimensions.get('window');
 const ITEM_SIZE = width * 0.22;
 
-const SubCategorySkeleton = () => (
+const SubCategorySkeleton = ({ styles }: { styles: ReturnType<typeof createStyles> }) => (
   <View style={styles.container}>
     <View style={styles.header}>
       <View>
@@ -40,7 +41,8 @@ const SubCategorySkeleton = () => (
 
 export default function SubCategorySection({ refreshKey = 0 }: { refreshKey?: number }) {
   const { selectedGender, selectedSubGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -114,15 +116,15 @@ export default function SubCategorySection({ refreshKey = 0 }: { refreshKey?: nu
             </View>
           )}
         </View>
-        <Text style={[styles.itemText, { color: theme.text }]} numberOfLines={1}>
+        <Text style={[styles.itemText, { color: tokens.text.primary }]} numberOfLines={1}>
           {item.name}
         </Text>
       </TouchableOpacity>
     );
-  }, [selectedGender, selectedSubGender, theme]);
+  }, [selectedGender, selectedSubGender, styles, tokens]);
 
   if (loading) {
-    return <SubCategorySkeleton />;
+    return <SubCategorySkeleton styles={styles} />;
   }
 
   if (error || filteredSubCategories.length === 0) return null;
@@ -131,7 +133,7 @@ export default function SubCategorySection({ refreshKey = 0 }: { refreshKey?: nu
     <View style={styles.container}>
       <View style={styles.header}>
         <View>
-          <Text style={[styles.title, { color: theme.text }]}>
+          <Text style={[styles.title, { color: tokens.text.primary }]}>
             Shop by Category
           </Text>
           <Text style={styles.subtitle}>
@@ -139,7 +141,7 @@ export default function SubCategorySection({ refreshKey = 0 }: { refreshKey?: nu
           </Text>
         </View>
         <TouchableOpacity>
-          <Text style={[styles.seeAll, { color: BrandColors.matteBlack }]}>See All</Text>
+          <Text style={[styles.seeAll, { color: tokens.text.primary }]}>See All</Text>
         </TouchableOpacity>
       </View>
 
@@ -156,72 +158,73 @@ export default function SubCategorySection({ refreshKey = 0 }: { refreshKey?: nu
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    marginVertical: 10,
-    backgroundColor: 'white',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 20,
-    fontFamily: Typography.fontFamily.serifExtraBold,
-    letterSpacing: -0.8,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-    fontFamily: Typography.fontFamily.medium,
-  },
-  seeAll: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 4,
-  },
-  itemContainer: {
-    width: ITEM_SIZE,
-    alignItems: 'center',
-    marginHorizontal: 8,
-  },
-  imageWrapper: {
-    width: ITEM_SIZE,
-    height: ITEM_SIZE,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-    position: 'relative',
-  },
-  image: {
-    width: '100%',
-    height: '100%',
-    zIndex: 2,
-  },
-  placeholderContainer: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
-  },
-  placeholderText: {
-    fontSize: 24,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#fff',
-    opacity: 0.5,
-  },
-  itemText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.semiBold,
-    textAlign: 'center',
-    width: '100%',
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      marginVertical: 10,
+      backgroundColor: t.surface,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      marginBottom: 12,
+    },
+    title: {
+      fontSize: 20,
+      fontFamily: Typography.fontFamily.serifExtraBold,
+      letterSpacing: -0.8,
+    },
+    subtitle: {
+      fontSize: 12,
+      color: t.text.muted,
+      marginTop: 2,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    seeAll: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    listContent: {
+      paddingHorizontal: 16,
+      paddingBottom: 4,
+    },
+    itemContainer: {
+      width: ITEM_SIZE,
+      alignItems: 'center',
+      marginHorizontal: 8,
+    },
+    imageWrapper: {
+      width: ITEM_SIZE,
+      height: ITEM_SIZE,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 8,
+      position: 'relative',
+    },
+    image: {
+      width: '100%',
+      height: '100%',
+      zIndex: 2,
+    },
+    placeholderContainer: {
+      width: '100%',
+      height: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'transparent',
+    },
+    placeholderText: {
+      fontSize: 24,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.muted,
+      opacity: 0.5,
+    },
+    itemText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.semiBold,
+      textAlign: 'center',
+      width: '100%',
+    },
+  });

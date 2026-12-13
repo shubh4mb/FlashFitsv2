@@ -9,25 +9,28 @@ import {
     Linking,
     Platform,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import logo from '@/assets/images/logo/logo.png';
-import { BrandColors, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 
 export const MERCHANT_PARTNER_URL = 'https://www.theflashfits.com/merchant';
 
 export default function PartnerWithUsScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { tokens, isSeasonal } = useTheme();
+    const styles = useThemedStyles(createStyles);
 
     const handleOpenMerchantWeb = async () => {
         try {
             await WebBrowser.openBrowserAsync(MERCHANT_PARTNER_URL, {
                 presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
-                toolbarColor: BrandColors.surface,
-                controlsColor: BrandColors.primary,
+                toolbarColor: tokens.surface,
+                controlsColor: tokens.cta.primary,
             });
         } catch {
             Linking.openURL(MERCHANT_PARTNER_URL).catch(() => {});
@@ -81,7 +84,7 @@ export default function PartnerWithUsScreen() {
     ];
 
     return (
-        <View style={[styles.container, { backgroundColor: BrandColors.surface }]}>
+        <View style={[styles.container, { backgroundColor: tokens.surface }]}>
             {/* ── Top Header ── */}
             <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
                 <TouchableOpacity
@@ -89,7 +92,7 @@ export default function PartnerWithUsScreen() {
                     onPress={() => router.back()}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
-                    <Ionicons name="chevron-back" size={24} color={BrandColors.matteBlack} />
+                    <Icon name="back" size={24} color={tokens.text.primary} />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>Partner With Us</Text>
                 <View style={{ width: 44 }} />
@@ -104,7 +107,7 @@ export default function PartnerWithUsScreen() {
                     <View style={styles.brandRow}>
                         <Image source={logo} style={styles.brandLogo} resizeMode="contain" />
                         <View style={styles.partnerBadge}>
-                            <Ionicons name="sparkles" size={11} color={BrandColors.cyanDeep} />
+                            <Icon name="sparkle" size={11} color={tokens.brand.deep} />
                             <Text style={styles.partnerBadgeText}>MERCHANT NETWORK</Text>
                         </View>
                     </View>
@@ -120,7 +123,7 @@ export default function PartnerWithUsScreen() {
                         onPress={handleOpenMerchantWeb}
                     >
                         <Text style={styles.heroCtaText}>Become a Partner</Text>
-                        <Ionicons name="open-outline" size={18} color="#FFFFFF" />
+                        <Icon name="open-outline" size={18} color={tokens.cta.onPrimary} />
                     </TouchableOpacity>
                 </View>
 
@@ -133,7 +136,7 @@ export default function PartnerWithUsScreen() {
                         {highlights.map((item, index) => (
                             <View key={index} style={styles.highlightCard}>
                                 <View style={styles.highlightIconBox}>
-                                    <Ionicons name={item.icon} size={22} color={BrandColors.primary} />
+                                    <Icon name={item.icon} size={22} color={tokens.brand.dark} />
                                 </View>
                                 <View style={styles.highlightTextBox}>
                                     <Text style={styles.highlightTitle}>{item.title}</Text>
@@ -167,7 +170,7 @@ export default function PartnerWithUsScreen() {
                 {/* ── Web Portal Redirect Teaser Card ── */}
                 <View style={styles.redirectCard}>
                     <View style={styles.redirectIconPill}>
-                        <Ionicons name="globe-outline" size={24} color={BrandColors.primary} />
+                        <Icon name="globe-outline" size={24} color={isSeasonal ? tokens.deco.gold : tokens.brand.electric} />
                     </View>
                     <Text style={styles.redirectTitle}>Visit Merchant Portal Online</Text>
                     <Text style={styles.redirectDesc}>
@@ -179,7 +182,7 @@ export default function PartnerWithUsScreen() {
                         onPress={handleOpenMerchantWeb}
                     >
                         <Text style={styles.redirectBtnText}>Open Merchant Website</Text>
-                        <Ionicons name="arrow-forward" size={16} color={BrandColors.matteBlack} />
+                        <Icon name="arrow" size={16} color={tokens.text.primary} />
                     </TouchableOpacity>
                 </View>
             </ScrollView>
@@ -196,305 +199,306 @@ export default function PartnerWithUsScreen() {
                     onPress={handleOpenMerchantWeb}
                 >
                     <Text style={styles.floatingCtaText}>Join as Partner</Text>
-                    <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                    <Icon name="arrow" size={16} color={tokens.cta.onPrimary} />
                 </TouchableOpacity>
             </View>
         </View>
     );
 }
 
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingBottom: 14,
-        borderBottomWidth: 1,
-        borderBottomColor: '#F1F5F9',
-        backgroundColor: '#FFFFFF',
-    },
-    backBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#F8FAFC',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-    },
-    headerTitle: {
-        fontSize: 17,
-        fontFamily: Typography.fontFamily.semiBold,
-        color: BrandColors.matteBlack,
-    },
-    scrollContent: {
-        paddingHorizontal: 20,
-        paddingTop: 16,
-    },
-    heroCard: {
-        backgroundColor: '#F8FAFC',
-        borderRadius: 20,
-        padding: 22,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        marginBottom: 28,
-    },
-    brandRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 16,
-    },
-    brandLogo: {
-        width: 120,
-        height: 36,
-    },
-    partnerBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        backgroundColor: BrandColors.softCyan,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: BrandColors.softCyanBorder,
-    },
-    partnerBadgeText: {
-        fontSize: 10,
-        fontFamily: Typography.fontFamily.bold,
-        color: BrandColors.cyanDeep,
-        letterSpacing: 0.8,
-    },
-    heroHeading: {
-        fontSize: 22,
-        fontFamily: Typography.fontFamily.extraBold,
-        color: BrandColors.matteBlack,
-        lineHeight: 28,
-        marginBottom: 10,
-    },
-    heroSubheading: {
-        fontSize: 14,
-        fontFamily: Typography.fontFamily.regular,
-        color: '#64748B',
-        lineHeight: 21,
-        marginBottom: 20,
-    },
-    heroCtaBtn: {
-        backgroundColor: BrandColors.primary,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 14,
-        paddingHorizontal: 20,
-        borderRadius: 14,
-        gap: 8,
-        shadowColor: BrandColors.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.25,
-        shadowRadius: 8,
-        elevation: 3,
-    },
-    heroCtaText: {
-        fontSize: 15,
-        fontFamily: Typography.fontFamily.bold,
-        color: '#FFFFFF',
-    },
-    section: {
-        marginBottom: 28,
-    },
-    sectionOverline: {
-        fontSize: 11,
-        fontFamily: Typography.fontFamily.bold,
-        color: BrandColors.cyanDeep,
-        letterSpacing: 1.5,
-        marginBottom: 4,
-    },
-    sectionTitle: {
-        fontSize: 20,
-        fontFamily: Typography.fontFamily.extraBold,
-        color: BrandColors.matteBlack,
-        marginBottom: 16,
-    },
-    highlightList: {
-        gap: 12,
-    },
-    highlightCard: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        backgroundColor: '#FFFFFF',
-        padding: 16,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-        gap: 14,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.03,
-        shadowRadius: 6,
-        elevation: 1,
-    },
-    highlightIconBox: {
-        width: 44,
-        height: 44,
-        borderRadius: 12,
-        backgroundColor: BrandColors.softCyan,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: BrandColors.softCyanBorder,
-    },
-    highlightTextBox: {
-        flex: 1,
-    },
-    highlightTitle: {
-        fontSize: 15,
-        fontFamily: Typography.fontFamily.bold,
-        color: BrandColors.matteBlack,
-        marginBottom: 4,
-    },
-    highlightDesc: {
-        fontSize: 13,
-        fontFamily: Typography.fontFamily.regular,
-        color: '#64748B',
-        lineHeight: 18,
-    },
-    stepsContainer: {
-        gap: 12,
-    },
-    stepItem: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        backgroundColor: '#F8FAFC',
-        padding: 16,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        gap: 14,
-    },
-    stepNumBox: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-    },
-    stepNum: {
-        fontSize: 13,
-        fontFamily: Typography.fontFamily.bold,
-        color: BrandColors.primary,
-    },
-    stepContent: {
-        flex: 1,
-    },
-    stepTitle: {
-        fontSize: 15,
-        fontFamily: Typography.fontFamily.bold,
-        color: BrandColors.matteBlack,
-        marginBottom: 4,
-    },
-    stepDesc: {
-        fontSize: 13,
-        fontFamily: Typography.fontFamily.regular,
-        color: '#64748B',
-        lineHeight: 18,
-    },
-    redirectCard: {
-        backgroundColor: '#0F172A',
-        borderRadius: 20,
-        padding: 22,
-        alignItems: 'flex-start',
-        marginBottom: 20,
-    },
-    redirectIconPill: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 14,
-    },
-    redirectTitle: {
-        fontSize: 18,
-        fontFamily: Typography.fontFamily.bold,
-        color: '#FFFFFF',
-        marginBottom: 6,
-    },
-    redirectDesc: {
-        fontSize: 13,
-        fontFamily: Typography.fontFamily.regular,
-        color: '#94A3B8',
-        lineHeight: 19,
-        marginBottom: 18,
-    },
-    redirectBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#FFFFFF',
-        paddingVertical: 12,
-        paddingHorizontal: 18,
-        borderRadius: 12,
-        gap: 8,
-    },
-    redirectBtnText: {
-        fontSize: 14,
-        fontFamily: Typography.fontFamily.bold,
-        color: BrandColors.matteBlack,
-    },
-    bottomBar: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: '#FFFFFF',
-        borderTopWidth: 1,
-        borderTopColor: '#F1F5F9',
-        paddingHorizontal: 20,
-        paddingTop: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -3 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 8,
-    },
-    bottomBarLeft: {
-        flex: 1,
-        marginRight: 12,
-    },
-    bottomBarLabel: {
-        fontSize: 14,
-        fontFamily: Typography.fontFamily.bold,
-        color: BrandColors.matteBlack,
-    },
-    bottomBarSub: {
-        fontSize: 12,
-        fontFamily: Typography.fontFamily.regular,
-        color: '#64748B',
-    },
-    floatingCta: {
-        backgroundColor: BrandColors.matteBlack,
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 12,
-        paddingHorizontal: 18,
-        borderRadius: 12,
-        gap: 8,
-    },
-    floatingCtaText: {
-        fontSize: 14,
-        fontFamily: Typography.fontFamily.bold,
-        color: '#FFFFFF',
-    },
-});
+const createStyles = (t: ThemeTokens) =>
+    StyleSheet.create({
+        container: {
+            flex: 1,
+        },
+        header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 20,
+            paddingBottom: 14,
+            borderBottomWidth: 1,
+            borderBottomColor: t.border,
+            backgroundColor: t.surface,
+        },
+        backBtn: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: t.surfaceAlt,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: 1,
+            borderColor: t.border,
+        },
+        headerTitle: {
+            fontSize: 17,
+            fontFamily: Typography.fontFamily.semiBold,
+            color: t.text.primary,
+        },
+        scrollContent: {
+            paddingHorizontal: 20,
+            paddingTop: 16,
+        },
+        heroCard: {
+            backgroundColor: t.surfaceAlt,
+            borderRadius: 20,
+            padding: 22,
+            borderWidth: 1,
+            borderColor: t.border,
+            marginBottom: 28,
+        },
+        brandRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 16,
+        },
+        brandLogo: {
+            width: 120,
+            height: 36,
+        },
+        partnerBadge: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            backgroundColor: t.brand.soft,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: t.brand.softLine,
+        },
+        partnerBadgeText: {
+            fontSize: 10,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.brand.deep,
+            letterSpacing: 0.8,
+        },
+        heroHeading: {
+            fontSize: 22,
+            fontFamily: Typography.fontFamily.extraBold,
+            color: t.text.primary,
+            lineHeight: 28,
+            marginBottom: 10,
+        },
+        heroSubheading: {
+            fontSize: 14,
+            fontFamily: Typography.fontFamily.regular,
+            color: t.text.muted,
+            lineHeight: 21,
+            marginBottom: 20,
+        },
+        heroCtaBtn: {
+            backgroundColor: t.cta.primary,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 14,
+            paddingHorizontal: 20,
+            borderRadius: 14,
+            gap: 8,
+            shadowColor: t.shadow,
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.2,
+            shadowRadius: 8,
+            elevation: 3,
+        },
+        heroCtaText: {
+            fontSize: 15,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.cta.onPrimary,
+        },
+        section: {
+            marginBottom: 28,
+        },
+        sectionOverline: {
+            fontSize: 11,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.brand.deep,
+            letterSpacing: 1.5,
+            marginBottom: 4,
+        },
+        sectionTitle: {
+            fontSize: 20,
+            fontFamily: Typography.fontFamily.extraBold,
+            color: t.text.primary,
+            marginBottom: 16,
+        },
+        highlightList: {
+            gap: 12,
+        },
+        highlightCard: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            backgroundColor: t.surface,
+            padding: 16,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: t.border,
+            gap: 14,
+            shadowColor: t.shadow,
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.03,
+            shadowRadius: 6,
+            elevation: 1,
+        },
+        highlightIconBox: {
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            backgroundColor: t.brand.soft,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: 1,
+            borderColor: t.brand.softLine,
+        },
+        highlightTextBox: {
+            flex: 1,
+        },
+        highlightTitle: {
+            fontSize: 15,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.text.primary,
+            marginBottom: 4,
+        },
+        highlightDesc: {
+            fontSize: 13,
+            fontFamily: Typography.fontFamily.regular,
+            color: t.text.muted,
+            lineHeight: 18,
+        },
+        stepsContainer: {
+            gap: 12,
+        },
+        stepItem: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            backgroundColor: t.surfaceAlt,
+            padding: 16,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: t.border,
+            gap: 14,
+        },
+        stepNumBox: {
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            backgroundColor: t.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: 1,
+            borderColor: t.border,
+        },
+        stepNum: {
+            fontSize: 13,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.brand.dark,
+        },
+        stepContent: {
+            flex: 1,
+        },
+        stepTitle: {
+            fontSize: 15,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.text.primary,
+            marginBottom: 4,
+        },
+        stepDesc: {
+            fontSize: 13,
+            fontFamily: Typography.fontFamily.regular,
+            color: t.text.muted,
+            lineHeight: 18,
+        },
+        redirectCard: {
+            backgroundColor: t.hero.a,
+            borderRadius: 20,
+            padding: 22,
+            alignItems: 'flex-start',
+            marginBottom: 20,
+        },
+        redirectIconPill: {
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            backgroundColor: 'rgba(255, 255, 255, 0.1)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 14,
+        },
+        redirectTitle: {
+            fontSize: 18,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.hero.ink,
+            marginBottom: 6,
+        },
+        redirectDesc: {
+            fontSize: 13,
+            fontFamily: Typography.fontFamily.regular,
+            color: t.hero.muted,
+            lineHeight: 19,
+            marginBottom: 18,
+        },
+        redirectBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: t.surface,
+            paddingVertical: 12,
+            paddingHorizontal: 18,
+            borderRadius: 12,
+            gap: 8,
+        },
+        redirectBtnText: {
+            fontSize: 14,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.text.primary,
+        },
+        bottomBar: {
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: t.surface,
+            borderTopWidth: 1,
+            borderTopColor: t.border,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            shadowColor: t.shadow,
+            shadowOffset: { width: 0, height: -3 },
+            shadowOpacity: 0.05,
+            shadowRadius: 8,
+            elevation: 8,
+        },
+        bottomBarLeft: {
+            flex: 1,
+            marginRight: 12,
+        },
+        bottomBarLabel: {
+            fontSize: 14,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.text.primary,
+        },
+        bottomBarSub: {
+            fontSize: 12,
+            fontFamily: Typography.fontFamily.regular,
+            color: t.text.muted,
+        },
+        floatingCta: {
+            backgroundColor: t.cta.primary,
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 12,
+            paddingHorizontal: 18,
+            borderRadius: 12,
+            gap: 8,
+        },
+        floatingCtaText: {
+            fontSize: 14,
+            fontFamily: Typography.fontFamily.bold,
+            color: t.cta.onPrimary,
+        },
+    });

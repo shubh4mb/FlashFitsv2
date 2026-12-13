@@ -1,59 +1,67 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  ScrollView, 
-  TouchableOpacity, 
-  Dimensions, 
-  FlatList,
-  Platform
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import AnimatedReanimated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useGender } from '@/context/GenderContext';
 import { fetchCategories } from '@/api/categories';
+import Icon from '@/components/common/Icon';
+import { GiftIcon } from '@/components/seasonal/SeasonalArt';
 import MainHeader from '@/components/layout/MainHeader';
 import KidsComingSoonSection from '@/components/sections/KidsComingSoonSection';
 import { ThemedView } from '@/components/common/themed-view';
-import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import * as Haptics from 'expo-haptics';
 import Skeleton from '@/components/common/Skeleton';
 import CustomRefreshControl from '@/components/common/CustomRefreshControl';
 import PremiumRefreshWrapper from '@/components/common/PremiumRefreshWrapper';
-import { Animated, NativeSyntheticEvent, NativeScrollEvent, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 
 const AnimatedFlashList = Animated.createAnimatedComponent(FlashList);
 
-const CategoriesSkeleton = ({ headerHeight }: { headerHeight: number }) => (
-  <View style={styles.container}>
-    <View style={[styles.mainContent, { paddingTop: headerHeight }]}>
-      <View style={styles.sidebar}>
-        {[1, 2, 3, 4, 5, 6].map((i) => (
-          <View key={i} style={styles.sidebarItem}>
-            <Skeleton width={56} height={56} borderRadius={8} style={{ marginBottom: 6 }} />
-            <Skeleton width={50} height={12} />
-          </View>
-        ))}
-      </View>
-      <View style={styles.productsContainer}>
-        <Skeleton width={100} height={20} style={{ marginBottom: 16 }} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {[1, 2, 3, 4].map((i) => (
-            <View key={i} style={{ marginBottom: 16 }}>
-              <Skeleton width={cardSize} height={cardSize} borderRadius={12} style={{ marginBottom: 6 }} />
-              <Skeleton width={cardSize * 0.8} height={12} />
+const CategoriesSkeleton = ({ headerHeight }: { headerHeight: number }) => {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.container}>
+      <View style={[styles.mainContent, { paddingTop: headerHeight }]}>
+        <View style={styles.sidebar}>
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <View key={i} style={styles.sidebarItem}>
+              <Skeleton width={56} height={56} borderRadius={8} style={{ marginBottom: 6 }} />
+              <Skeleton width={50} height={12} />
             </View>
           ))}
         </View>
+        <View style={styles.productsContainer}>
+          <Skeleton width={100} height={20} style={{ marginBottom: 16 }} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[1, 2, 3, 4].map((i) => (
+              <View key={i} style={{ marginBottom: 16 }}>
+                <Skeleton width={cardSize} height={cardSize} borderRadius={12} style={{ marginBottom: 6 }} />
+                <Skeleton width={cardSize * 0.8} height={12} />
+              </View>
+            ))}
+          </View>
+        </View>
       </View>
     </View>
-  </View>
-);
+  );
+};
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const productsAreaWidth = SCREEN_WIDTH * (2 / 3);
@@ -85,7 +93,8 @@ export default function CategoriesScreen() {
   const { categoryId } = useLocalSearchParams<{ categoryId?: string }>();
   const { selectedGender, selectedSubGender } = useGender();
   const router = useRouter();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   
   const [allCategories, setAllCategories] = useState<Category[]>([]);
   const [selectedMainId, setSelectedMainId] = useState<string | null>(null);
@@ -100,13 +109,6 @@ export default function CategoriesScreen() {
     setRefreshKey(prev => prev + 1);
     await loadCategories();
     setRefreshing(false);
-  };
-
-  const handleScrollEndDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset } = event.nativeEvent;
-    if (contentOffset.y < -80 && !refreshing) {
-      onRefresh();
-    }
   };
 
   useEffect(() => {
@@ -191,6 +193,37 @@ export default function CategoriesScreen() {
     }
   }, [categoryId, selectedGender, mainCategories, allCategories]);
 
+  const sidebarScrollRef = useRef<ScrollView>(null);
+  const sidebarHeightRef = useRef(0);
+  const itemLayoutsRef = useRef<Record<string, { y: number; height: number }>>({});
+  const indicatorY = useSharedValue(0);
+  const indicatorHeight = useSharedValue(0);
+  const indicatorOpacity = useSharedValue(0);
+
+  const animatedSidebarIndicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: indicatorY.value }],
+    height: indicatorHeight.value,
+    opacity: indicatorOpacity.value,
+  }));
+
+  const syncSidebarToCategory = useCallback((id: string | null) => {
+    if (!id) return;
+    const layout = itemLayoutsRef.current[id];
+    if (!layout) return;
+    indicatorY.value = withTiming(layout.y, { duration: 220 });
+    indicatorHeight.value = withTiming(layout.height, { duration: 220 });
+    indicatorOpacity.value = withTiming(1, { duration: 150 });
+
+    if (sidebarHeightRef.current > 0) {
+      const targetY = Math.max(0, layout.y - Math.max(0, (sidebarHeightRef.current - layout.height) / 2));
+      sidebarScrollRef.current?.scrollTo({ y: targetY, animated: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    syncSidebarToCategory(selectedMainId);
+  }, [selectedMainId, syncSidebarToCategory]);
+
   const handleSidebarPress = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     scrollY.setValue(0);
@@ -247,42 +280,52 @@ export default function CategoriesScreen() {
         ) : (
           <>
             {/* Left Sidebar */}
-            <ScrollView style={styles.sidebar} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 150 }}>
+            <ScrollView
+              ref={sidebarScrollRef}
+              style={styles.sidebar}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 150, position: 'relative' }}
+              onLayout={(e) => {
+                sidebarHeightRef.current = e.nativeEvent.layout.height;
+                syncSidebarToCategory(selectedMainId);
+              }}
+            >
+              <AnimatedReanimated.View
+                pointerEvents="none"
+                style={[styles.sidebarGlider, animatedSidebarIndicatorStyle]}
+              />
           {mainCategories.map((cat) => {
             const isActive = selectedMainId === cat._id;
             return (
               <TouchableOpacity
                 key={cat._id}
-                style={[
-                  styles.sidebarItem,
-                  isActive && {
-                    backgroundColor: BrandColors.softCyan,
-                    borderWidth: 1,
-                    borderLeftWidth: 1,
-                    borderColor: BrandColors.softCyanBorder,
-                    borderRadius: 12,
-                    marginHorizontal: 6,
-                  },
-                ]}
+                style={styles.sidebarItem}
+                onLayout={(e) => {
+                  const { y, height } = e.nativeEvent.layout;
+                  itemLayoutsRef.current[cat._id] = { y, height };
+                  if (cat._id === selectedMainId) {
+                    syncSidebarToCategory(cat._id);
+                  }
+                }}
                 onPress={() => handleSidebarPress(cat._id)}
               >
                 {getLogoUrl(cat) ? (
-                  <Image 
-                    source={{ uri: optimizeCloudinaryUrl(getLogoUrl(cat)!, 'THUMB') }} 
-                    style={styles.sidebarImage} 
+                  <Image
+                    source={{ uri: optimizeCloudinaryUrl(getLogoUrl(cat)!, 'THUMB') }}
+                    style={styles.sidebarImage}
                     contentFit="contain"
                     recyclingKey={cat._id}
                   />
                 ) : (
                   <View style={[styles.sidebarImage, styles.placeholderImageContainer]}>
-                    <Ionicons name="shirt-outline" size={24} color="#CBD5E1" />
+                    <Icon name="shirt" size={24} color={tokens.borderStrong} />
                   </View>
                 )}
-                <Text 
+                <Text
                   style={[
-                    styles.sidebarText, 
-                    isActive && { color: BrandColors.matteBlack, fontFamily: Typography.fontFamily.bold, fontWeight: '700' }
-                  ]} 
+                    styles.sidebarText,
+                    isActive && { color: tokens.text.matte, fontFamily: Typography.fontFamily.bold, fontWeight: '700' }
+                  ]}
                   numberOfLines={2}
                 >
                   {cat.name}
@@ -310,30 +353,34 @@ export default function CategoriesScreen() {
             scrollEventThrottle={16}
             ListHeaderComponent={() => (
               <View style={{ marginBottom: 14 }}>
-                {/* Promo Card matching design mockup */}
                 <LinearGradient
-                  colors={[BrandColors.softCyan, '#DDF8FB']}
+                  colors={isSeasonal ? [tokens.hero.a, tokens.hero.b] : [tokens.brand.soft, tokens.brand.softLine]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.bannerCard}
                 >
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.bannerTitle}>Upgrade Your Everyday Style</Text>
-                    <TouchableOpacity
-                      style={styles.bannerBtn}
-                      activeOpacity={0.85}
-                      onPress={() => {
-                        const currentCat = mainCategories.find(c => c._id === selectedMainId);
-                        if (currentCat) {
-                          router.push({
-                            pathname: '/search-results' as any,
-                            params: { q: currentCat.name, gender: selectedGender.toUpperCase() },
-                          });
-                        }
-                      }}
-                    >
-                      <Text style={styles.bannerBtnText}>EXPLORE NOW</Text>
-                    </TouchableOpacity>
+                  <View style={styles.bannerInnerRow}>
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text style={styles.bannerTitle}>
+                        {isSeasonal ? 'The Christmas gift guide' : 'Upgrade Your Everyday Style'}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.bannerBtn}
+                        activeOpacity={0.85}
+                        onPress={() => {
+                          const currentCat = mainCategories.find(c => c._id === selectedMainId);
+                          if (currentCat) {
+                            router.push({
+                              pathname: '/search-results' as any,
+                              params: { q: currentCat.name, gender: selectedGender.toUpperCase() },
+                            });
+                          }
+                        }}
+                      >
+                        <Text style={styles.bannerBtnText}>EXPLORE NOW</Text>
+                      </TouchableOpacity>
+                    </View>
+                    {isSeasonal ? <GiftIcon size={36} /> : null}
                   </View>
                 </LinearGradient>
 
@@ -378,7 +425,7 @@ export default function CategoriesScreen() {
                       />
                     ) : (
                       <View style={[styles.productImage, styles.placeholderImageContainer, { height: cardSize }]}>
-                        <Ionicons name="shirt-outline" size={cardSize * 0.35} color="#CBD5E1" />
+                        <Icon name="shirt" size={cardSize * 0.35} color={tokens.borderStrong} />
                       </View>
                     )}
                     {!isAvailable && (
@@ -387,11 +434,11 @@ export default function CategoriesScreen() {
                       </View>
                     )}
                   </View>
-                  <Text 
+                  <Text
                     style={[
                       styles.productTitle,
-                      !isAvailable && { color: '#94A3B8' }
-                    ]} 
+                      !isAvailable && { color: tokens.text.faint }
+                    ]}
                     numberOfLines={2}
                   >
                     {item.name}
@@ -409,153 +456,170 @@ export default function CategoriesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-  },
-  mainContent: { 
-    flex: 1, 
-    flexDirection: 'row', 
-    backgroundColor: '#FFFFFF',
-  },
-  
-  // Sidebar
-  sidebar: { 
-    flex: 1, 
-    // backgroundColor: '#FFFFFF', 
-    borderRightWidth: 1, 
-    borderColor: '#EEEEEE', 
-    paddingVertical: 10 
-  },
-  sidebarItem: { 
-    alignItems: 'center', 
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    borderLeftWidth: 3,
-    borderLeftColor: 'transparent',
-  },
-  sidebarImage: { 
-    width: 56, 
-    height: 56, 
-    borderRadius: 8, 
-    marginBottom: 6, 
-    // backgroundColor: '#F8F8F8' 
-  },
-  sidebarText: { 
-    fontSize: 12, // slightly increased for serif legibility
-    color: '#444444', 
-    textAlign: 'center', 
-    paddingHorizontal: 4,
-    fontFamily: Typography.fontFamily.serifMedium,
-  },
+const createStyles = (t: ThemeTokens, themeName: string) => {
+  const isSeasonal = themeName !== 'default';
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: t.bg,
+    },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: t.bg,
+    },
+    mainContent: {
+      flex: 1,
+      flexDirection: 'row',
+      backgroundColor: t.bg,
+    },
 
-  // Grid
-  productsContainer: { 
-    flex: 2, 
-    padding: 12,
-    backgroundColor: '#FFFFFF'
-  },
-  listContent: { 
-    paddingBottom: 150 
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: Typography.fontFamily.serifBold,
-    marginBottom: 16,
-    color: '#1E293B',
-    paddingHorizontal: 4,
-  },
-  cardRow: { 
-    justifyContent: 'flex-start',
-    gap: 8, // 8px gap between two cards
-    marginBottom: 16 
-  },
-  productCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  productImage: {
-    width: '100%',
-    backgroundColor: '#F2F2F2',
-    borderRadius: 12,
-  },
-  placeholderImageContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  productTitle: { 
-    fontSize: 12, // slightly increased for serif legibility
-    textAlign: 'center', 
-    paddingVertical: 6, 
-    paddingHorizontal: 4,
-    color: '#334155',
-    fontFamily: Typography.fontFamily.serifSemiBold
-  },
+    // Sidebar
+    sidebar: {
+      flex: 1,
+      backgroundColor: t.surfaceAlt,
+      borderRightWidth: 1,
+      borderColor: t.border,
+      paddingVertical: 10,
+    },
+    sidebarItem: {
+      alignItems: 'center',
+      paddingVertical: 12,
+      paddingHorizontal: 10,
+      zIndex: 1,
+    },
+    sidebarGlider: {
+      position: 'absolute',
+      top: 0,
+      left: 6,
+      right: 6,
+      backgroundColor: t.brand.soft,
+      borderWidth: 1,
+      borderColor: t.brand.softLine,
+      borderRadius: 12,
+      zIndex: 0,
+    },
+    sidebarImage: {
+      width: 56,
+      height: 56,
+      borderRadius: 8,
+      marginBottom: 6,
+    },
+    sidebarText: {
+      fontSize: 12,
+      color: t.text.secondary,
+      textAlign: 'center',
+      paddingHorizontal: 4,
+      fontFamily: Typography.fontFamily.serifMedium,
+    },
 
-  bannerCard: {
-    padding: 16,
-    borderRadius: 14,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: BrandColors.softCyanBorder,
-  },
-  bannerTitle: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: BrandColors.matteBlack,
-    marginBottom: 10,
-    letterSpacing: -0.2,
-  },
-  bannerBtn: {
-    backgroundColor: BrandColors.matteBlack,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    alignSelf: 'flex-start',
-  },
-  bannerBtnText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.5,
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: 'center',
-    marginTop: 40,
-  },
-  emptyText: {
-    color: '#94A3B8',
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.medium,
-  },
-  disabledBadge: {
-    position: 'absolute',
-    bottom: 6,
-    left: 4,
-    right: 4,
-    backgroundColor: 'rgba(15, 23, 42, 0.78)',
-    paddingVertical: 3,
-    paddingHorizontal: 4,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disabledBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 8,
-    fontFamily: Typography.fontFamily.bold,
-    letterSpacing: 0.5,
-  }
-});
+    // Grid
+    productsContainer: {
+      flex: 2,
+      padding: 12,
+      backgroundColor: t.bg,
+    },
+    listContent: {
+      paddingBottom: 150,
+    },
+    sectionTitle: {
+      fontSize: 16,
+      fontFamily: Typography.fontFamily.serifBold,
+      marginBottom: 16,
+      color: t.text.primary,
+      paddingHorizontal: 4,
+    },
+    cardRow: {
+      justifyContent: 'flex-start',
+      gap: 8,
+      marginBottom: 16,
+    },
+    productCard: {
+      backgroundColor: t.surface,
+      borderRadius: 12,
+      overflow: 'hidden',
+    },
+    productImage: {
+      width: '100%',
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 12,
+    },
+    placeholderImageContainer: {
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: t.bg,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    productTitle: {
+      fontSize: 12,
+      textAlign: 'center',
+      paddingVertical: 6,
+      paddingHorizontal: 4,
+      color: t.text.secondary,
+      fontFamily: Typography.fontFamily.serifSemiBold,
+    },
+
+    bannerCard: {
+      padding: 16,
+      borderRadius: 14,
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: isSeasonal ? t.hero.b : t.brand.softLine,
+    },
+    bannerInnerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    bannerTitle: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: isSeasonal ? t.hero.ink : t.text.matte,
+      marginBottom: 10,
+      letterSpacing: -0.2,
+    },
+    bannerBtn: {
+      backgroundColor: isSeasonal ? t.surface : t.cta.primary,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 20,
+      alignSelf: 'flex-start',
+    },
+    bannerBtnText: {
+      color: isSeasonal ? t.text.primary : t.cta.onPrimary,
+      fontSize: 10,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 0.5,
+    },
+    emptyContainer: {
+      flex: 1,
+      alignItems: 'center',
+      marginTop: 40,
+    },
+    emptyText: {
+      color: t.text.faint,
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.medium,
+    },
+    disabledBadge: {
+      position: 'absolute',
+      bottom: 6,
+      left: 4,
+      right: 4,
+      backgroundColor: 'rgba(15, 23, 42, 0.78)',
+      paddingVertical: 3,
+      paddingHorizontal: 4,
+      borderRadius: 6,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    disabledBadgeText: {
+      color: t.text.inverse,
+      fontSize: 8,
+      fontFamily: Typography.fontFamily.bold,
+      letterSpacing: 0.5,
+    },
+  });
+};

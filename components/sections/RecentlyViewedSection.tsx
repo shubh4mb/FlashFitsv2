@@ -6,42 +6,45 @@ import {
   Text,
   StyleSheet,
   FlatList,
+  ScrollView,
 } from 'react-native';
-import { GenderThemes, Typography, SectionHeaderStyles } from '../../constants/theme';
-import { useGender } from '../../context/GenderContext';
+import { Typography } from '../../constants/theme';
+import { ThemeTokens } from '../../constants/themes';
 import { useAddress, DEFAULT_FALLBACK_COORDS } from '../../context/AddressContext';
+import { useThemedStyles } from '../../context/ThemeContext';
 import { getRecentlyViewed, Product } from '../../utils/recentlyViewed';
 import ProductCard from '../common/ProductCard';
 import Skeleton from '../common/Skeleton';
 import ViewAllCard from '../common/ViewAllCard';
-import { ScrollView } from 'react-native';
 
-const ProductSectionSkeleton = () => (
-  <View style={styles.container}>
-    <View style={styles.header}>
-      <View>
-        <Skeleton width={150} height={24} style={{ marginBottom: 4 }} />
-        <Skeleton width={120} height={14} />
-      </View>
-      <Skeleton width={50} height={16} />
-    </View>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listContent}>
-      {[1, 2, 3].map((i) => (
-        <View key={i} style={{ marginRight: 16 }}>
-          <Skeleton width={155} height={250} borderRadius={12} style={{ marginBottom: 8 }} />
-          <Skeleton width={120} height={16} style={{ marginBottom: 4 }} />
-          <Skeleton width={80} height={14} />
+const ProductSectionSkeleton = () => {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <View>
+          <Skeleton width={150} height={24} style={{ marginBottom: 4 }} />
+          <Skeleton width={120} height={14} />
         </View>
-      ))}
-    </ScrollView>
-  </View>
-);
+        <Skeleton width={50} height={16} />
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listContent}>
+        {[1, 2, 3].map((i) => (
+          <View key={i} style={{ marginRight: 16 }}>
+            <Skeleton width={155} height={250} borderRadius={12} style={{ marginBottom: 8 }} />
+            <Skeleton width={120} height={16} style={{ marginBottom: 4 }} />
+            <Skeleton width={80} height={14} />
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+};
 
 const RecentlyViewedSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const router = useRouter();
-  const { selectedGender } = useGender();
   const { userLocation, selectedAddress } = useAddress();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const styles = useThemedStyles(createStyles);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,7 +78,7 @@ const RecentlyViewedSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
       onPress={() => {
         router.push({
           pathname: '/(app)/product/[id]' as any,
-          params: { 
+          params: {
             id: item._id || item.id,
             variantId: item.variantId || undefined
           },
@@ -132,7 +135,7 @@ const RecentlyViewedSection = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     marginVertical: 15,
   },
@@ -143,9 +146,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 16,
   },
-  title: SectionHeaderStyles.title,
-  subtitle: SectionHeaderStyles.subtitle,
-  seeAll: SectionHeaderStyles.viewAll,
+  title: {
+    fontSize: 15,
+    fontFamily: Typography.fontFamily.extraBold,
+    letterSpacing: -0.2,
+    color: t.text.primary,
+  },
+  subtitle: {
+    fontSize: 11,
+    color: t.text.muted,
+    marginTop: 2,
+    fontFamily: Typography.fontFamily.medium,
+    letterSpacing: 0.1,
+  },
+  seeAll: {
+    fontSize: 12,
+    fontFamily: Typography.fontFamily.semiBold,
+    letterSpacing: 0.1,
+    color: t.cta.primary,
+  },
   listContent: {
     paddingHorizontal: 16,
     paddingBottom: 10,

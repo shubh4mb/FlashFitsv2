@@ -12,7 +12,8 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "../../context/AuthContext";
-import { BrandColors } from "../../constants/theme";
+import { ThemeTokens } from "../../constants/themes";
+import { useTheme, useThemedStyles } from "../../context/ThemeContext";
 import { verifyOtp, sendOtp, registerVerifyOtp, resendEmailOtp } from "../../api/auth";
 import * as SecureStore from 'expo-secure-store';
 
@@ -37,6 +38,8 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
   const isVerifyingRef = useRef(false);
   const autoVerifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { signIn, returnUrl: contextReturnUrl } = useAuth();
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const effectiveReturnUrl = returnUrl || contextReturnUrl;
 
   // Animation values
@@ -366,7 +369,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
 
   return (
     <View style={styles.gradientWrapper}>
-      <LinearGradient colors={["#ffffffff", "#ffffffff", "#ffffffff"]} style={styles.gradient}>
+      <LinearGradient colors={[tokens.bg, tokens.bg, tokens.surface]} style={styles.gradient}>
         
         {/* Header Section */}
         <Animated.View
@@ -384,7 +387,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
             activeOpacity={0.7}
           >
             <View style={styles.backButtonCircle}>
-              <AntDesign name="arrow-left" size={20} color="#1A1A1A" />
+              <AntDesign name="arrow-left" size={20} color={tokens.text.primary} />
             </View>
           </TouchableOpacity>
 
@@ -399,7 +402,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
             <MaterialCommunityIcons
               name={mode === 'email' ? "email-outline" : "cellphone-message"}
               size={28}
-              color={BrandColors.primary}
+              color={tokens.brand.primary}
             />
           </View>
         </Animated.View>
@@ -455,7 +458,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
                     ref={(ref) => { inputs.current[index] = ref; }}
                     editable={!isLoading}
                     selectTextOnFocus
-                    selectionColor={BrandColors.primary}
+                    selectionColor={tokens.brand.primary}
                   />
                   {digit && (
                     <Animated.View
@@ -488,7 +491,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
                 <MaterialCommunityIcons
                   name="alert-circle"
                   size={16}
-                  color="#EF4444"
+                  color={tokens.status.err}
                 />
                 <Text style={styles.errorText}>
                   {errorMessage}
@@ -503,7 +506,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
                   <MaterialCommunityIcons
                     name="clock-outline"
                     size={16}
-                    color={BrandColors.primaryDark}
+                    color={tokens.brand.dark}
                   />
                   <Text style={styles.timerText}>
                     Resend code in {formatTime(timer)}
@@ -541,8 +544,8 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
               <LinearGradient
                 colors={
                   isComplete && !isLoading
-                    ? (BrandColors.buttonGradient as unknown as [string, string])
-                    : ["#F1F5F9", "#F1F5F9"]
+                    ? (isSeasonal ? [tokens.cta.primary, tokens.cta.secondary] : [tokens.brand.primary, tokens.brand.dark])
+                    : [tokens.surfaceAlt, tokens.surfaceAlt]
                 }
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
@@ -553,7 +556,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
                     <MaterialCommunityIcons
                       name="loading"
                       size={20}
-                      color="#FFFFFF"
+                      color={tokens.cta.onPrimary}
                     />
                     <Text style={styles.verifyButtonTextActive}>
                       Verifying...
@@ -569,10 +572,10 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
                           : styles.verifyButtonTextDisabled,
                       ]}
                     >
-                      Verify & Continue
+                      Verify &amp; Continue
                     </Text>
                     {isComplete && (
-                      <AntDesign name="arrow-right" size={20} color="#FFFFFF" />
+                      <AntDesign name="arrow-right" size={20} color={tokens.cta.onPrimary} />
                     )}
                   </>
                 )}
@@ -594,7 +597,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
 
         {/* Security Info */}
         <View style={styles.helpContainer}>
-          <MaterialCommunityIcons name="shield-check" size={16} color={BrandColors.primary} />
+          <MaterialCommunityIcons name="shield-check" size={16} color={tokens.brand.primary} />
           <Text style={styles.helpText}>Your information is safe and secure</Text>
         </View>
       </LinearGradient>
@@ -604,7 +607,7 @@ const OtpInputComponent: React.FC<OtpInputProps> = ({ phone = '', email = '', mo
 
 export default OtpInputComponent;
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   gradientWrapper: {
     flex: 1,
   },
@@ -626,10 +629,10 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: t.surface,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
+    shadowColor: t.text.matte,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -641,7 +644,7 @@ const styles = StyleSheet.create({
   headerLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: BrandColors.primaryDark,
+    color: t.brand.dark,
     letterSpacing: 1.2,
     marginBottom: 4,
     fontFamily: "Manrope-Bold",
@@ -649,19 +652,19 @@ const styles = StyleSheet.create({
   headerPhone: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1A1A1A",
+    color: t.text.primary,
     fontFamily: "Manrope-SemiBold",
   },
   phoneIllustration: {
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: BrandColors.softCyan,
+    backgroundColor: t.brand.soft,
     borderWidth: 1.5,
-    borderColor: BrandColors.softCyanBorder,
+    borderColor: t.brand.softLine,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: BrandColors.primary,
+    shadowColor: t.brand.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
@@ -673,10 +676,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: t.surface,
     borderRadius: 28,
     padding: 28,
-    shadowColor: "#000",
+    shadowColor: t.text.matte,
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.08,
     shadowRadius: 24,
@@ -685,14 +688,14 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: "700",
-    color: "#1A1A1A",
+    color: t.text.primary,
     marginBottom: 8,
     fontFamily: "Manrope-Bold",
     textAlign: "center",
   },
   subtitle: {
     fontSize: 14,
-    color: "#64748B",
+    color: t.text.muted,
     marginBottom: 32,
     fontFamily: "Manrope-Medium",
     textAlign: "center",
@@ -711,22 +714,22 @@ const styles = StyleSheet.create({
     width: 46,
     height: 56,
     borderWidth: 2,
-    borderColor: "#E2E8F0",
+    borderColor: t.border,
     borderRadius: 14,
     textAlign: "center",
     fontSize: 22,
     fontWeight: "700",
-    color: "#1A1A1A",
-    backgroundColor: "#F8FAFC",
+    color: t.text.primary,
+    backgroundColor: t.bg,
     fontFamily: "Manrope-Bold",
   },
   otpInputFilled: {
-    borderColor: BrandColors.primary,
-    backgroundColor: "#FFFFFF",
+    borderColor: t.brand.primary,
+    backgroundColor: t.surface,
   },
   errorBorder: {
-    borderColor: "#EF4444",
-    backgroundColor: "#FEE2E2",
+    borderColor: t.status.err,
+    backgroundColor: t.status.errSoft,
   },
   filledIndicator: {
     position: "absolute",
@@ -739,7 +742,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: BrandColors.primary,
+    backgroundColor: t.brand.primary,
   },
   errorContainer: {
     flexDirection: "row",
@@ -749,11 +752,11 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: t.status.errSoft,
     borderRadius: 12,
   },
   errorText: {
-    color: "#EF4444",
+    color: t.status.err,
     fontSize: 13,
     fontWeight: "600",
     fontFamily: "Manrope-SemiBold",
@@ -771,17 +774,17 @@ const styles = StyleSheet.create({
   },
   timerText: {
     fontSize: 14,
-    color: "#64748B",
+    color: t.text.muted,
     fontWeight: "500",
     fontFamily: "Manrope-Medium",
   },
   resendText: {
     fontSize: 14,
-    color: "#64748B",
+    color: t.text.muted,
     fontFamily: "Manrope-Medium",
   },
   resendLink: {
-    color: BrandColors.primaryDark,
+    color: t.brand.dark,
     fontWeight: "700",
     textDecorationLine: "underline",
   },
@@ -793,7 +796,7 @@ const styles = StyleSheet.create({
   verifyButton: {
     borderRadius: 20,
     overflow: "hidden",
-    shadowColor: BrandColors.primary,
+    shadowColor: t.brand.primary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.35,
     shadowRadius: 12,
@@ -821,17 +824,17 @@ const styles = StyleSheet.create({
     fontFamily: "Manrope-Bold",
   },
   verifyButtonTextActive: {
-    color: "#FFFFFF",
+    color: t.cta.onPrimary,
   },
   verifyButtonTextDisabled: {
-    color: "#94A3B8",
+    color: t.text.faint,
   },
   secondaryButton: {
     paddingVertical: 16,
     alignItems: "center",
   },
   secondaryButtonText: {
-    color: BrandColors.primaryDark,
+    color: t.brand.dark,
     fontSize: 15,
     fontFamily: "Manrope-SemiBold",
     fontWeight: "600",
@@ -846,7 +849,7 @@ const styles = StyleSheet.create({
   },
   helpText: {
     fontSize: 13,
-    color: "#64748B",
+    color: t.text.muted,
     fontFamily: "Manrope-Medium",
   },
 });

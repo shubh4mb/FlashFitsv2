@@ -12,27 +12,26 @@ import {
     ScrollView,
     Keyboard,
     Animated,
+    DeviceEventEmitter,
 } from "react-native";
 import Loader from "@/components/common/Loader";
 import { WebView } from "react-native-webview";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
-import { Ionicons } from '@expo/vector-icons';
 import { useAddress, DEFAULT_FALLBACK_COORDS } from "@/context/AddressContext";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/AlertContext";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Constants from "expo-constants";
+import { getBackendBaseUrl } from "@/config/env";
+import { ThemeTokens } from "@/constants/themes";
+import { useTheme, useThemedStyles } from "@/context/ThemeContext";
+import Icon from "@/components/common/Icon";
 
 const screen = Dimensions.get("window");
 
 const QUICK_CITIES = [
-    { name: "Kochi", lat: 10.0072, lng: 76.2891 },
+    { name: "Kaloor, Kochi", lat: 9.9949, lng: 76.2920 },
 ];
-
-const getBackendBaseUrl = (): string => {
-  return (Constants.expoConfig?.extra?.BACKEND_URL || 'https://api.theflashfits.com').replace(/\/+$/, '');
-};
 
 const buildMapHtml = (backendBaseUrl: string, initialLat: number, initialLng: number): string => `
 <!DOCTYPE html>
@@ -71,6 +70,7 @@ const buildMapHtml = (backendBaseUrl: string, initialLat: number, initialLng: nu
     <script>
       var map = null;
       var isProgrammaticMove = false;
+      var programmaticTimer = null;
       var pendingCoords = [${initialLat}, ${initialLng}];
       var pendingZoom = 16;
       var fallbackLayerAdded = false;
@@ -115,6 +115,10 @@ const buildMapHtml = (backendBaseUrl: string, initialLat: number, initialLng: nu
         });
 
         map.on('moveend', function() {
+          if (programmaticTimer) {
+            clearTimeout(programmaticTimer);
+            programmaticTimer = null;
+          }
           if (isProgrammaticMove) {
             isProgrammaticMove = false;
             return;
@@ -141,8 +145,20 @@ const buildMapHtml = (backendBaseUrl: string, initialLat: number, initialLng: nu
           init(lat, lng);
           return;
         }
+        var current = map.getCenter();
+        var sameCenter = Math.abs(current.lat - lat) < 0.000005 && Math.abs(current.lng - lng) < 0.000005;
+        var sameZoom = map.getZoom() === pendingZoom;
+        if (sameCenter && sameZoom) {
+          isProgrammaticMove = false;
+          return;
+        }
         isProgrammaticMove = true;
-        map.setView([lat, lng], pendingZoom, { animate: true, duration: 0.8 });
+        if (programmaticTimer) clearTimeout(programmaticTimer);
+        programmaticTimer = setTimeout(function() {
+          isProgrammaticMove = false;
+          programmaticTimer = null;
+        }, 1200);
+        map.setView([lat, lng], pendingZoom, { animate: true, duration: 0.6 });
       }
 
       window.init = init;
@@ -158,16 +174,30 @@ const buildMapHtml = (backendBaseUrl: string, initialLat: number, initialLng: nu
 export default function SelectLocationScreen() {
     const insets = useSafeAreaInsets();
     const webviewRef = useRef<WebView>(null);
-    const { userLocation, setManualLocation } = useAddress();
+    const { tokens } = useTheme();
+    const styles = useThemedStyles(createStyles);
+    const { userLocation, isLocationOff, setManualLocation } = useAddress();
     const { isAuthenticated } = useAuth();
-    const params = useLocalSearchParams<{ mode?: string }>();
+    const params = useLocalSearchParams<{ mode?: string; lat?: string; lng?: string }>();
     const isAddAddressMode = params.mode === 'add_address';
+    const isPickForAddressMode = params.mode === 'pick_for_address';
     const showToast = useToast();
 
-    const initialCoords = useRef({
-        latitude: userLocation?.latitude || DEFAULT_FALLBACK_COORDS.latitude,
-        longitude: userLocation?.longitude || DEFAULT_FALLBACK_COORDS.longitude,
-    });
+    const paramLat = params.lat ? Number(params.lat) : NaN;
+    const paramLng = params.lng ? Number(params.lng) : NaN;
+    const hasParamCoords = !isNaN(paramLat) && !isNaN(paramLng) && (paramLat !== 0 || paramLng !== 0);
+
+    const initialCoords = useRef(
+        hasParamCoords
+            ? { latitude: paramLat, longitude: paramLng }
+            : (isAddAddressMode && isLocationOff) || !userLocation
+                ? DEFAULT_FALLBACK_COORDS
+                : {
+                    latitude: userLocation.latitude,
+                    longitude: userLocation.longitude,
+                }
+    );
+    const hasUserInteractedRef = useRef(false);
 
     const mapHtml = useMemo(
         () => buildMapHtml(getBackendBaseUrl(), initialCoords.current.latitude, initialCoords.current.longitude),
@@ -270,33 +300,44 @@ export default function SelectLocationScreen() {
         reverseGeocode(initialCoords.current.latitude, initialCoords.current.longitude);
 
         (async () => {
+            if (hasParamCoords) return;
             try {
                 const servicesEnabled = await Location.hasServicesEnabledAsync();
-                if (servicesEnabled) {
-                    const perm = await Location.getForegroundPermissionsAsync();
-                    if (perm.status === 'granted') {
-                        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-                        if (loc) {
-                            const lat = loc.coords.latitude;
-                            const lng = loc.coords.longitude;
-                            centerCoordsRef.current = { latitude: lat, longitude: lng };
-                            setCenterCoords({ latitude: lat, longitude: lng });
-                            reverseGeocode(lat, lng);
-                            sendToWebview(`moveTo(${lat}, ${lng}, 16)`);
-                        }
+                const perm = await Location.getForegroundPermissionsAsync();
+                if (servicesEnabled && perm.status === 'granted') {
+                    const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+                    if (loc && !hasUserInteractedRef.current) {
+                        const lat = loc.coords.latitude;
+                        const lng = loc.coords.longitude;
+                        centerCoordsRef.current = { latitude: lat, longitude: lng };
+                        setCenterCoords({ latitude: lat, longitude: lng });
+                        reverseGeocode(lat, lng);
+                        sendToWebview(`moveTo(${lat}, ${lng}, 16)`);
+                    }
+                } else if (isAddAddressMode && !hasUserInteractedRef.current) {
+                    const kaloor = DEFAULT_FALLBACK_COORDS;
+                    if (
+                        Math.abs(centerCoordsRef.current.latitude - kaloor.latitude) > 0.0001 ||
+                        Math.abs(centerCoordsRef.current.longitude - kaloor.longitude) > 0.0001
+                    ) {
+                        centerCoordsRef.current = kaloor;
+                        setCenterCoords(kaloor);
+                        reverseGeocode(kaloor.latitude, kaloor.longitude);
+                        sendToWebview(`moveTo(${kaloor.latitude}, ${kaloor.longitude}, 16)`);
                     }
                 }
             } catch (e) {
                 console.warn('[SelectLocation] Silent GPS check:', e);
             }
         })();
-    }, [reverseGeocode, sendToWebview]);
+    }, [hasParamCoords, isAddAddressMode, reverseGeocode, sendToWebview]);
 
     // Explicit GPS button press
     const requestAndFetchLocation = async () => {
         if (locating) return;
 
         try {
+            hasUserInteractedRef.current = true;
             setLocating(true);
 
             let servicesEnabled = await Location.hasServicesEnabledAsync();
@@ -333,26 +374,63 @@ export default function SelectLocationScreen() {
                 }
             }
 
-            const { status } = await Location.requestForegroundPermissionsAsync();
+            const currentPerm = await Location.getForegroundPermissionsAsync();
+            let status = currentPerm.status;
+            if (status !== 'granted') {
+                const req = await Location.requestForegroundPermissionsAsync();
+                status = req.status;
+            }
             if (status !== 'granted') {
                 showToast({ message: 'Location permission was not granted', type: 'warning' });
                 setLocating(false);
                 return;
             }
 
-            const loc = await Location.getCurrentPositionAsync({
-                accuracy: Location.Accuracy.Balanced,
-            });
+            let loc: Location.LocationObject | null = null;
+            try {
+                loc = await Promise.race([
+                    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+                    new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+                ]);
+            } catch {}
+
+            if (!loc) {
+                try {
+                    loc = await Promise.race([
+                        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+                        new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+                    ]);
+                } catch {}
+            }
+
+            if (!loc) {
+                try {
+                    loc = await Location.getLastKnownPositionAsync();
+                } catch {}
+            }
+
+            if (!loc) {
+                try {
+                    loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest });
+                } catch {}
+            }
+
+            if (!loc) {
+                showToast({ message: 'Unable to get your current location. Please try again.', type: 'warning' });
+                setLocating(false);
+                return;
+            }
 
             const lat = loc.coords.latitude;
             const lng = loc.coords.longitude;
 
             centerCoordsRef.current = { latitude: lat, longitude: lng };
             setCenterCoords({ latitude: lat, longitude: lng });
-            reverseGeocode(lat, lng);
             sendToWebview(`moveTo(${lat}, ${lng}, 16)`);
+            reverseGeocode(lat, lng);
         } catch (err) {
             console.error('[SelectLocation] Error fetching location:', err);
+            showToast({ message: 'Could not detect current location', type: 'error' });
         } finally {
             setLocating(false);
         }
@@ -364,6 +442,7 @@ export default function SelectLocationScreen() {
             const data = JSON.parse(event.nativeEvent.data);
 
             if (data.type === "dragStart") {
+                hasUserInteractedRef.current = true;
                 // Pin lifts up when user begins dragging
                 Animated.parallel([
                     Animated.spring(pinLiftAnim, { toValue: -14, useNativeDriver: true, tension: 120 }),
@@ -393,6 +472,7 @@ export default function SelectLocationScreen() {
 
     const handleSearch = async () => {
         if (!searchQuery.trim()) return;
+        hasUserInteractedRef.current = true;
         Keyboard.dismiss();
 
         try {
@@ -427,6 +507,7 @@ export default function SelectLocationScreen() {
     };
 
     const handleSelectCityChip = (city: typeof QUICK_CITIES[0]) => {
+        hasUserInteractedRef.current = true;
         Keyboard.dismiss();
         centerCoordsRef.current = { latitude: city.lat, longitude: city.lng };
         setCenterCoords({ latitude: city.lat, longitude: city.lng });
@@ -438,6 +519,17 @@ export default function SelectLocationScreen() {
         const coords = centerCoordsRef.current;
         if (!coords.latitude || !coords.longitude) {
             showToast({ message: "Location coordinates not ready yet", type: 'warning' });
+            return;
+        }
+
+        if (isPickForAddressMode) {
+            DeviceEventEmitter.emit('locationPickedForAddress', {
+                latitude: coords.latitude,
+                longitude: coords.longitude,
+                address: paramAddress,
+                formattedAddress: address,
+            });
+            router.back();
             return;
         }
 
@@ -478,15 +570,15 @@ export default function SelectLocationScreen() {
                     onPress={() => router.back()}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
-                    <Ionicons name="chevron-back" size={24} color="#0F172A" />
+                    <Icon name="back" size={24} color={tokens.text.primary} />
                 </TouchableOpacity>
 
                 <View style={styles.searchBar}>
-                    <Ionicons name="search-outline" size={18} color="#94A3B8" style={{ marginRight: 8 }} />
+                    <Icon name="search" size={18} color={tokens.text.faint} style={{ marginRight: 8 }} />
                     <TextInput
                         style={styles.searchInput}
                         placeholder="Search area, city or landmark"
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor={tokens.text.faint}
                         value={searchQuery}
                         onChangeText={setSearchQuery}
                         onSubmitEditing={handleSearch}
@@ -494,7 +586,7 @@ export default function SelectLocationScreen() {
                     />
                     {searchQuery.length > 0 && (
                         <TouchableOpacity onPress={() => setSearchQuery('')}>
-                            <Ionicons name="close-circle" size={18} color="#94A3B8" />
+                            <Icon name="close-circle" size={18} color={tokens.text.faint} />
                         </TouchableOpacity>
                     )}
                 </View>
@@ -514,7 +606,7 @@ export default function SelectLocationScreen() {
                             activeOpacity={0.7}
                             onPress={() => handleSelectCityChip(city)}
                         >
-                            <Ionicons name="location-sharp" size={12} color="#0F172A" style={{ marginRight: 4 }} />
+                            <Icon name="pin" variant="filled" size={12} color={tokens.cta.primary} style={{ marginRight: 4 }} />
                             <Text style={styles.chipText}>{city.name}</Text>
                         </TouchableOpacity>
                     ))}
@@ -532,7 +624,7 @@ export default function SelectLocationScreen() {
                 }}
                 onError={(e) => console.warn('[SelectLocation] WebView error:', e.nativeEvent)}
                 onHttpError={(e) => console.warn('[SelectLocation] WebView HTTP error:', e.nativeEvent)}
-                style={{ flex: 1, backgroundColor: '#F8FAFC' }}
+                style={{ flex: 1, backgroundColor: tokens.bg }}
                 scrollEnabled={false}
                 bounces={false}
                 overScrollMode="never"
@@ -544,327 +636,356 @@ export default function SelectLocationScreen() {
             {/* Center Fixed Marker with Lift Animation */}
             <View style={styles.markerContainer} pointerEvents="none">
                 <Animated.View style={{ transform: [{ translateY: pinLiftAnim }], alignItems: 'center' }}>
-                    <Ionicons name="location" size={44} color="#0F172A" />
+                    <Icon name="pin" variant="filled" size={44} color={tokens.cta.primary} />
                 </Animated.View>
                 <Animated.View style={[styles.markerShadow, { transform: [{ scale: shadowScaleAnim }] }]} />
             </View>
 
-            {/* Current GPS Location Button */}
-            <TouchableOpacity
-                style={[
-                    styles.currentLocationBtn,
-                    { bottom: Math.max(insets.bottom, 16) + 215 },
-                    locating && { opacity: 0.7 }
-                ]}
-                onPress={requestAndFetchLocation}
-                disabled={locating}
-                activeOpacity={0.8}
-            >
-                {locating ? (
-                    <Loader size={20} />
-                ) : (
-                    <Ionicons name="navigate" size={22} color="#0F172A" />
-                )}
-            </TouchableOpacity>
-
-            {/* Bottom Address Container */}
-            <View style={[styles.addressContainer, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
-                <View style={styles.addressHeaderRow}>
-                    <View style={styles.addressIconBox}>
-                        <Ionicons name="location-outline" size={18} color="#0F172A" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.addressTitle}>
-                            {isAddAddressMode ? 'PINNED LOCATION' : 'DELIVERY LOCATION'}
-                        </Text>
-                        <Text style={styles.address} numberOfLines={2}>
-                            {geocoding ? "Updating location..." : address}
-                        </Text>
-                    </View>
-                </View>
-
-                {/* Why we need location note */}
-                <View style={styles.rationaleContainer}>
-                    <Ionicons name="information-circle-outline" size={14} color="#64748B" style={{ marginRight: 6 }} />
-                    <Text style={styles.rationaleText}>
-                        Used to check Try at Home & 30-min delivery in your area
-                    </Text>
-                </View>
-
-                {/* Confirm Button */}
-                <TouchableOpacity
-                    style={[styles.setLocationBtn, saving && { opacity: 0.7 }]}
-                    onPress={handleConfirmLocation}
-                    disabled={saving}
-                    activeOpacity={0.85}
-                >
-                    {saving ? (
-                        <Loader size={20} />
-                    ) : (
-                        <View style={styles.btnContent}>
-                            <Ionicons 
-                                name={isAddAddressMode ? "arrow-forward-circle-outline" : "checkmark-circle-outline"} 
-                                size={20} 
-                                color="#FFFFFF" 
-                                style={{ marginRight: 8 }} 
-                            />
-                            <Text style={styles.setLocationText}>
-                                {isAddAddressMode ? 'Enter Complete Address' : 'Confirm Delivery Location'}
-                            </Text>
-                        </View>
-                    )}
-                </TouchableOpacity>
-
-                {/* Secondary Option for Authenticated Users */}
-                {!isAddAddressMode && isAuthenticated && (
+            {/* Bottom Current Location Button + Address Card */}
+            <View style={styles.bottomOverlay} pointerEvents="box-none">
+                <View style={styles.currentLocationRow} pointerEvents="box-none">
                     <TouchableOpacity
-                        style={styles.saveAsAddressLink}
-                        activeOpacity={0.7}
-                        onPress={() => {
-                            const coords = centerCoordsRef.current;
-                            router.push({
-                                pathname: "/(app)/add-address",
-                                params: {
-                                    lat: coords.latitude,
-                                    lng: coords.longitude,
-                                    address: JSON.stringify(paramAddress)
-                                },
-                            });
-                        }}
+                        style={[
+                            styles.currentLocationBtn,
+                            locating && { opacity: 0.85 },
+                        ]}
+                        onPress={requestAndFetchLocation}
+                        disabled={locating}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Use current location"
                     >
-                        <Text style={styles.saveAsAddressText}>
-                            Save as permanent address with flat / door no. →
+                        {locating ? (
+                            <Loader size={18} />
+                        ) : (
+                            <Icon name="navigate" variant="filled" size={18} color={tokens.cta.primary} />
+                        )}
+                        <Text style={styles.currentLocationBtnText}>
+                            {locating ? "Locating..." : "Current Location"}
                         </Text>
                     </TouchableOpacity>
-                )}
+                </View>
+
+                {/* Bottom Address Container */}
+                <View style={[styles.addressContainer, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
+                    <View style={styles.addressHeaderRow}>
+                        <View style={styles.addressIconBox}>
+                            <Icon name="pin" size={18} color={tokens.cta.primary} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.addressTitle}>
+                                {isAddAddressMode || isPickForAddressMode ? 'PINNED LOCATION' : 'DELIVERY LOCATION'}
+                            </Text>
+                            <Text style={styles.address} numberOfLines={2}>
+                                {geocoding ? "Updating location..." : address}
+                            </Text>
+                        </View>
+                    </View>
+
+                    {/* Why we need location note */}
+                    <View style={styles.rationaleContainer}>
+                        <Icon name="info" size={14} color={tokens.text.muted} style={{ marginRight: 6 }} />
+                        <Text style={styles.rationaleText}>
+                            Used to check Try at Home & 30-min delivery in your area
+                        </Text>
+                    </View>
+
+                    {/* Confirm Button */}
+                    <TouchableOpacity
+                        style={[styles.setLocationBtn, saving && { opacity: 0.7 }]}
+                        onPress={handleConfirmLocation}
+                        disabled={saving}
+                        activeOpacity={0.85}
+                    >
+                        {saving ? (
+                            <Loader size={20} />
+                        ) : (
+                            <View style={styles.btnContent}>
+                                <Icon
+                                    name={isAddAddressMode ? 'arrow-forward-circle-outline' : 'checkmark-circle-outline'}
+                                    size={20}
+                                    color={tokens.cta.onPrimary}
+                                    style={{ marginRight: 8 }}
+                                />
+                                <Text style={styles.setLocationText}>
+                                    {isPickForAddressMode
+                                        ? 'Confirm Pin Location'
+                                        : isAddAddressMode
+                                            ? 'Enter Complete Address'
+                                            : 'Confirm Delivery Location'}
+                                </Text>
+                            </View>
+                        )}
+                    </TouchableOpacity>
+
+                    {/* Secondary Option for Authenticated Users */}
+                    {!isAddAddressMode && !isPickForAddressMode && isAuthenticated && (
+                        <TouchableOpacity
+                            style={styles.saveAsAddressLink}
+                            activeOpacity={0.7}
+                            onPress={() => {
+                                const coords = centerCoordsRef.current;
+                                router.push({
+                                    pathname: "/(app)/add-address",
+                                    params: {
+                                        lat: coords.latitude,
+                                        lng: coords.longitude,
+                                        address: JSON.stringify(paramAddress)
+                                    },
+                                });
+                            }}
+                        >
+                            <Text style={styles.saveAsAddressText}>
+                                Save as permanent address with flat / door no. →
+                            </Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
             </View>
         </View>
     );
 }
 
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#F8FAFC',
-    },
-    topHeader: {
-        position: 'absolute',
-        left: 14,
-        right: 14,
-        zIndex: 20,
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    backButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 10,
-        ...Platform.select({
-            ios: {
-                shadowColor: '#000',
-                shadowOpacity: 0.12,
-                shadowRadius: 6,
-                shadowOffset: { width: 0, height: 2 },
-            },
-            android: {
-                elevation: 4,
-            },
-        }),
-    },
-    searchBar: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#FFFFFF',
-        borderRadius: 14,
-        paddingHorizontal: 14,
-        height: 44,
-        ...Platform.select({
-            ios: {
-                shadowColor: '#000',
-                shadowOpacity: 0.1,
-                shadowRadius: 6,
-                shadowOffset: { width: 0, height: 2 },
-            },
-            android: {
-                elevation: 4,
-            },
-        }),
-    },
-    searchInput: {
-        flex: 1,
-        fontSize: 14,
-        color: '#0F172A',
-        paddingVertical: 0,
-    },
-    chipsContainer: {
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        zIndex: 19,
-    },
-    chipsScroll: {
-        paddingHorizontal: 14,
-        gap: 8,
-    },
-    chip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#FFFFFF',
-        paddingHorizontal: 14,
-        paddingVertical: 7,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        ...Platform.select({
-            ios: {
-                shadowColor: '#000',
-                shadowOpacity: 0.08,
-                shadowRadius: 4,
-                shadowOffset: { width: 0, height: 2 },
-            },
-            android: {
-                elevation: 3,
-            },
-        }),
-    },
-    chipText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0F172A',
-    },
-    markerContainer: {
-        position: "absolute",
-        top: screen.height / 2 - 42,
-        left: screen.width / 2 - 22,
-        zIndex: 10,
-        alignItems: 'center',
-    },
-    markerShadow: {
-        width: 14,
-        height: 5,
-        borderRadius: 3,
-        backgroundColor: 'rgba(15, 23, 42, 0.25)',
-        marginTop: -3,
-    },
-    currentLocationBtn: {
-        position: "absolute",
-        right: 18,
-        backgroundColor: "#FFFFFF",
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        alignItems: "center",
-        justifyContent: "center",
-        ...Platform.select({
-            ios: {
-                shadowColor: '#000',
-                shadowOpacity: 0.18,
-                shadowRadius: 6,
-                shadowOffset: { width: 0, height: 3 },
-            },
-            android: {
-                elevation: 6,
-            },
-        }),
-    },
-    addressContainer: {
-        position: "absolute",
-        bottom: 0,
-        width: "100%",
-        backgroundColor: "#FFFFFF",
-        paddingHorizontal: 20,
-        paddingTop: 20,
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
-        ...Platform.select({
-            ios: {
-                shadowColor: '#000',
-                shadowOpacity: 0.12,
-                shadowRadius: 12,
-                shadowOffset: { width: 0, height: -4 },
-            },
-            android: {
-                elevation: 16,
-            },
-        }),
-    },
-    addressHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        marginBottom: 12,
-    },
-    addressIconBox: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: '#F1F5F9',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 12,
-        marginTop: 2,
-    },
-    addressTitle: {
-        fontSize: 11,
-        fontWeight: "700",
-        color: "#64748B",
-        letterSpacing: 0.8,
-        marginBottom: 4,
-    },
-    address: {
-        fontSize: 15,
-        color: "#0F172A",
-        lineHeight: 21,
-        fontWeight: '600',
-    },
-    rationaleContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#F8FAFC',
-        borderRadius: 10,
-        paddingHorizontal: 10,
-        paddingVertical: 8,
-        marginBottom: 14,
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-    },
-    rationaleText: {
-        flex: 1,
-        fontSize: 12,
-        color: '#64748B',
-        fontWeight: '500',
-        lineHeight: 16,
-    },
-    setLocationBtn: {
-        backgroundColor: "#0F172A",
-        paddingVertical: 16,
-        borderRadius: 14,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    btnContent: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    setLocationText: {
-        color: "#FFFFFF",
-        fontSize: 15,
-        fontWeight: "700",
-        letterSpacing: -0.2,
-    },
-    saveAsAddressLink: {
-        alignItems: 'center',
-        marginTop: 12,
-        paddingVertical: 6,
-    },
-    saveAsAddressText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#64748B',
-    },
-});
+const createStyles = (t: ThemeTokens) =>
+    StyleSheet.create({
+        container: {
+            flex: 1,
+            backgroundColor: t.bg,
+        },
+        topHeader: {
+            position: 'absolute',
+            left: 14,
+            right: 14,
+            zIndex: 20,
+            flexDirection: 'row',
+            alignItems: 'center',
+        },
+        backButton: {
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: t.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 10,
+            ...Platform.select({
+                ios: {
+                    shadowColor: t.shadow,
+                    shadowOpacity: 0.12,
+                    shadowRadius: 6,
+                    shadowOffset: { width: 0, height: 2 },
+                },
+                android: {
+                    elevation: 4,
+                },
+            }),
+        },
+        searchBar: {
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: t.surface,
+            borderRadius: 14,
+            paddingHorizontal: 14,
+            height: 44,
+            ...Platform.select({
+                ios: {
+                    shadowColor: t.shadow,
+                    shadowOpacity: 0.1,
+                    shadowRadius: 6,
+                    shadowOffset: { width: 0, height: 2 },
+                },
+                android: {
+                    elevation: 4,
+                },
+            }),
+        },
+        searchInput: {
+            flex: 1,
+            fontSize: 14,
+            color: t.text.primary,
+            paddingVertical: 0,
+        },
+        chipsContainer: {
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            zIndex: 19,
+        },
+        chipsScroll: {
+            paddingHorizontal: 14,
+            gap: 8,
+        },
+        chip: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: t.surface,
+            paddingHorizontal: 14,
+            paddingVertical: 7,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: t.border,
+            ...Platform.select({
+                ios: {
+                    shadowColor: t.shadow,
+                    shadowOpacity: 0.08,
+                    shadowRadius: 4,
+                    shadowOffset: { width: 0, height: 2 },
+                },
+                android: {
+                    elevation: 3,
+                },
+            }),
+        },
+        chipText: {
+            fontSize: 13,
+            fontWeight: '700',
+            color: t.text.primary,
+        },
+        markerContainer: {
+            position: "absolute",
+            top: screen.height / 2 - 42,
+            left: screen.width / 2 - 22,
+            zIndex: 10,
+            alignItems: 'center',
+        },
+        markerShadow: {
+            width: 14,
+            height: 5,
+            borderRadius: 3,
+            backgroundColor: t.overlay,
+            marginTop: -3,
+        },
+        bottomOverlay: {
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 25,
+        },
+        currentLocationRow: {
+            alignItems: "flex-end",
+            paddingHorizontal: 16,
+            marginBottom: 12,
+        },
+        currentLocationBtn: {
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            backgroundColor: t.surface,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: t.border,
+            ...Platform.select({
+                ios: {
+                    shadowColor: t.shadow,
+                    shadowOpacity: 0.18,
+                    shadowRadius: 6,
+                    shadowOffset: { width: 0, height: 3 },
+                },
+                android: {
+                    elevation: 6,
+                },
+            }),
+        },
+        currentLocationBtnText: {
+            fontSize: 13,
+            fontWeight: "700",
+            color: t.text.primary,
+        },
+        addressContainer: {
+            width: "100%",
+            backgroundColor: t.surface,
+            paddingHorizontal: 20,
+            paddingTop: 20,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            ...Platform.select({
+                ios: {
+                    shadowColor: t.shadow,
+                    shadowOpacity: 0.12,
+                    shadowRadius: 12,
+                    shadowOffset: { width: 0, height: -4 },
+                },
+                android: {
+                    elevation: 16,
+                },
+            }),
+        },
+        addressHeaderRow: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            marginBottom: 12,
+        },
+        addressIconBox: {
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: t.brand.soft,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 12,
+            marginTop: 2,
+        },
+        addressTitle: {
+            fontSize: 11,
+            fontWeight: "700",
+            color: t.text.muted,
+            letterSpacing: 0.8,
+            marginBottom: 4,
+        },
+        address: {
+            fontSize: 15,
+            color: t.text.primary,
+            lineHeight: 21,
+            fontWeight: '600',
+        },
+        rationaleContainer: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: t.surfaceAlt,
+            borderRadius: 10,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            marginBottom: 14,
+            borderWidth: 1,
+            borderColor: t.border,
+        },
+        rationaleText: {
+            flex: 1,
+            fontSize: 12,
+            color: t.text.muted,
+            fontWeight: '500',
+            lineHeight: 16,
+        },
+        setLocationBtn: {
+            backgroundColor: t.cta.primary,
+            paddingVertical: 16,
+            borderRadius: 14,
+            alignItems: "center",
+            justifyContent: "center",
+        },
+        btnContent: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        setLocationText: {
+            color: t.cta.onPrimary,
+            fontSize: 15,
+            fontWeight: "700",
+            letterSpacing: -0.2,
+        },
+        saveAsAddressLink: {
+            alignItems: 'center',
+            marginTop: 12,
+            paddingVertical: 6,
+        },
+        saveAsAddressText: {
+            fontSize: 13,
+            fontWeight: '600',
+            color: t.text.muted,
+        },
+    });

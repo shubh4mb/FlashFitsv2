@@ -7,7 +7,8 @@ export interface Address {
     addressType: string;
     addressLine1: string;
     addressLine2?: string;
-    area: string;
+    landmark?: string;
+    area?: string;
     city: string;
     state: string;
     pincode: string;
@@ -36,6 +37,16 @@ export const addAddress = async (addressData: Omit<Address, '_id'>) => {
         return response.data;
     } catch (error) {
         console.error('Error adding address:', error);
+        throw error;
+    }
+};
+
+export const updateAddress = async (addressId: string, addressData: Partial<Omit<Address, '_id'>>) => {
+    try {
+        const response = await api.put(`user/address/${addressId}`, addressData);
+        return response.data;
+    } catch (error) {
+        console.error('Error updating address:', error);
         throw error;
     }
 };

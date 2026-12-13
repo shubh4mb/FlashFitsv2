@@ -2,7 +2,7 @@
   "expo": {
     "name": "FlashFits",
     "slug": "FlashFits",
-    "version": "1.1.4",
+    "version": "1.1.6",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "flashfits",
@@ -33,18 +33,15 @@
         "NSCameraUsageDescription": "Allow FlashFits to take photos of items for returns or reviews.",
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": [
-          "upi",
-          "tez",
-          "phonepe",
-          "paytmmp",
-          "bhim",
-          "credpay",
-          "whatsapp"
+          "upi", "whatsapp", "tez", "phonepe", "paytmmp", "credpay", "mobikwik", "in.fampay.app", "bhim", "amazonpay",
+          "navi", "kiwi", "payzapp", "jupiter", "omnicard", "icici", "popclubapp", "sbiyono", "myjio", "slice-upi",
+          "bobupi", "shriramone", "indusmobile", "kotakbank", "snapmint", "freecharge", "navipay", "whatsapp-consumer",
+          "postpe", "super", "lxme", "scapia", "curieapp"
         ]
       }
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#3CDCF4",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -129,7 +126,7 @@
         [
           {
             "name": "Xmas",
-            "ios": "./assets/images/xmas-icon.png",
+            "ios": "./assets/images/xmas-icon-ios.png",
             "android": {
               "foregroundImage": "./assets/images/xmas-icon.png",
               "backgroundColor": "#00B4EE"

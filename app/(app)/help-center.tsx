@@ -1,4 +1,4 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import React, { useState, useCallback, useEffect } from 'react';
 import {
@@ -20,9 +20,10 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import * as SecureStore from 'expo-secure-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GenderThemes, Typography } from '@/constants/theme';
+import Icon from '@/components/common/Icon';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
-import { useGender } from '@/context/GenderContext';
 import { createSupportTicket, getMySupportTickets, SupportTicket } from '@/api/support';
 import { getOrderById } from '@/api/orders';
 
@@ -82,8 +83,8 @@ const FAQ_DATA = [
 export default function HelpCenterScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const params = useLocalSearchParams<{ orderId?: string; category?: string; itemsJson?: string }>();
 
@@ -347,11 +348,11 @@ export default function HelpCenterScreen() {
   }, []);
 
   return (
-    <View style={[styles.container, { backgroundColor: '#F8FAFC' }]}>
+    <View style={[styles.container, { backgroundColor: tokens.bg }]}>
       {/* Header */}
       <View style={[styles.topHeader, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color="#0F172A" />
+          <Icon name="back" size={24} color={tokens.text.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Help & Support</Text>
         <View style={{ width: 44 }} />
@@ -360,14 +361,14 @@ export default function HelpCenterScreen() {
       {/* Tabs: Get Help vs My Tickets */}
       <View style={styles.tabContainer}>
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'help' && { backgroundColor: theme.primary }]}
+          style={[styles.tabBtn, activeTab === 'help' && { backgroundColor: tokens.cta.primary }]}
           onPress={() => setActiveTab('help')}
           activeOpacity={0.8}
         >
           <Text style={[styles.tabText, activeTab === 'help' && styles.tabTextActive]}>Get Help</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'my_tickets' && { backgroundColor: theme.primary }]}
+          style={[styles.tabBtn, activeTab === 'my_tickets' && { backgroundColor: tokens.cta.primary }]}
           onPress={() => setActiveTab('my_tickets')}
           activeOpacity={0.8}
         >
@@ -382,9 +383,9 @@ export default function HelpCenterScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Hero Banner */}
-          <View style={[styles.heroBanner, { backgroundColor: theme.primary }]}>
+          <View style={[styles.heroBanner, { backgroundColor: tokens.hero.a }]}>
             <View style={styles.heroIconContainer}>
-              <Ionicons name="help-buoy" size={32} color="#fff" />
+              <Icon name="help-buoy" size={32} color={tokens.hero.ink} />
             </View>
             <Text style={styles.heroTitle}>How can we help?</Text>
             <Text style={styles.heroSubtitle}>
@@ -400,7 +401,7 @@ export default function HelpCenterScreen() {
                 <Text style={styles.whatsappTitle}>Live Chat on WhatsApp</Text>
                 <Text style={styles.whatsappSub}>Connect with a support agent instantly</Text>
               </View>
-              <Ionicons name="arrow-forward" size={20} color="#25D366" />
+              <Icon name="fwd" size={20} color="#25D366" />
             </View>
           </TouchableOpacity>
 
@@ -414,7 +415,7 @@ export default function HelpCenterScreen() {
                 activeOpacity={0.7}
                 onPress={() => handleOpenTicketModal(cat)}
               >
-                <View style={[styles.categoryIconBox, { backgroundColor: theme.primary + '12' }]}>
+                <View style={[styles.categoryIconBox, { backgroundColor: tokens.brand.soft }]}>
                   <Text style={{ fontSize: 20 }}>{cat.emoji}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
@@ -423,7 +424,7 @@ export default function HelpCenterScreen() {
                     <Text style={styles.categoryCameraHint}>📷 Multi-photo evidence & item selection</Text>
                   ) : null}
                 </View>
-                <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+                <Icon name="fwd" size={16} color={tokens.text.faint} />
               </TouchableOpacity>
             ))}
           </View>
@@ -439,20 +440,20 @@ export default function HelpCenterScreen() {
                   style={[
                     styles.faqItem,
                     idx < FAQ_DATA.length - 1 && styles.faqBorder,
-                    isOpen && { backgroundColor: theme.primary + '06' },
+                    isOpen && { backgroundColor: tokens.brand.soft },
                   ]}
                   activeOpacity={0.7}
                   onPress={() => toggleFaq(idx)}
                 >
                   <View style={styles.faqHeader}>
-                    <View style={[styles.faqDot, { backgroundColor: isOpen ? theme.primary : '#CBD5E1' }]} />
-                    <Text style={[styles.faqQuestion, isOpen && { color: theme.primary }]}>
+                    <View style={[styles.faqDot, { backgroundColor: isOpen ? tokens.brand.dark : tokens.borderStrong }]} />
+                    <Text style={[styles.faqQuestion, isOpen && { color: tokens.brand.dark }]}>
                       {faq.question}
                     </Text>
-                    <Ionicons
-                      name={isOpen ? 'chevron-up' : 'chevron-down'}
+                    <Icon
+                      name={isOpen ? 'up' : 'down'}
                       size={18}
-                      color={isOpen ? theme.primary : '#94A3B8'}
+                      color={isOpen ? tokens.brand.dark : tokens.text.faint}
                     />
                   </View>
                   {isOpen && <Text style={styles.faqAnswer}>{faq.answer}</Text>}
@@ -463,7 +464,7 @@ export default function HelpCenterScreen() {
 
           {/* Footer */}
           <View style={styles.footer}>
-            <Ionicons name="shield-checkmark-outline" size={18} color="#94A3B8" />
+            <Icon name="shield" size={18} color={tokens.text.faint} />
             <Text style={styles.footerText}>FlashFits Buyer Protection Guarantee</Text>
           </View>
         </ScrollView>
@@ -476,16 +477,16 @@ export default function HelpCenterScreen() {
         >
           {loadingTickets ? (
             <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-              <ActivityIndicator size="small" color={theme.primary} />
-              <Text style={{ marginTop: 10, color: '#64748B', fontSize: 13 }}>Loading your tickets...</Text>
+              <ActivityIndicator size="small" color={tokens.brand.dark} />
+              <Text style={{ marginTop: 10, color: tokens.text.secondary, fontSize: 13 }}>Loading your tickets...</Text>
             </View>
           ) : myTickets.length === 0 ? (
             <View style={styles.emptyTicketsBox}>
-              <Ionicons name="ticket-outline" size={48} color="#CBD5E1" />
+              <Icon name="ticket" size={48} color={tokens.borderStrong} />
               <Text style={styles.emptyTicketsTitle}>No Support Tickets Yet</Text>
               <Text style={styles.emptyTicketsSub}>When you report damaged or wrong products, your tickets will appear here.</Text>
               <TouchableOpacity
-                style={[styles.startReportBtn, { backgroundColor: theme.primary }]}
+                style={[styles.startReportBtn, { backgroundColor: tokens.cta.primary }]}
                 onPress={() => setActiveTab('help')}
               >
                 <Text style={styles.startReportBtnText}>Report an Issue</Text>
@@ -520,10 +521,10 @@ export default function HelpCenterScreen() {
                       style={[
                         styles.ticketStatusText,
                         t.status === 'resolved'
-                          ? { color: '#059669' }
+                          ? { color: tokens.status.ok }
                           : t.status === 'in_progress'
-                          ? { color: '#D97706' }
-                          : { color: '#2563EB' },
+                          ? { color: tokens.status.warn }
+                          : { color: tokens.brand.dark },
                       ]}
                     >
                       {t.status.toUpperCase()}
@@ -552,7 +553,7 @@ export default function HelpCenterScreen() {
                       <Image source={{ uri: optimizeCloudinaryUrl(t.itemDetails.image, 'THUMB') }} style={styles.ticketItemThumb} />
                     ) : (
                       <View style={[styles.ticketItemThumb, { alignItems: 'center', justifyContent: 'center' }]}>
-                        <Ionicons name="shirt-outline" size={16} color="#94A3B8" />
+                        <Icon name="shirt" size={16} color={tokens.text.faint} />
                       </View>
                     )}
                     <View style={{ flex: 1 }}>
@@ -579,14 +580,14 @@ export default function HelpCenterScreen() {
                 )}
 
                 {t.resolutionNotes ? (
-                  <View style={{ marginTop: 12, padding: 12, backgroundColor: '#F0FDF4', borderRadius: 12, borderWidth: 1, borderColor: '#DCFCE7' }}>
+                  <View style={styles.resolutionBox}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                      <Ionicons name="checkmark-circle" size={16} color="#16A34A" />
-                      <Text style={{ marginLeft: 6, fontSize: 13, fontWeight: '700', color: '#15803D' }}>
+                      <Icon name="checkmark-circle" size={16} color={tokens.status.ok} />
+                      <Text style={styles.resolutionTitle}>
                         Support Resolution {t.adminAction && t.adminAction !== 'none' ? `• ${t.adminAction.replace(/_/g, ' ').toUpperCase()}` : ''}
                       </Text>
                     </View>
-                    <Text style={{ fontSize: 13, color: '#166534', lineHeight: 18 }}>
+                    <Text style={styles.resolutionText}>
                       {t.resolutionNotes}
                     </Text>
                   </View>
@@ -614,7 +615,7 @@ export default function HelpCenterScreen() {
               style={styles.modalCloseBtn}
               disabled={submitting}
             >
-              <Ionicons name="close" size={24} color="#0F172A" />
+              <Icon name="close" size={24} color={tokens.text.primary} />
             </TouchableOpacity>
             <Text style={styles.modalTitle}>Report Issue</Text>
             <View style={{ width: 40 }} />
@@ -640,7 +641,7 @@ export default function HelpCenterScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. 64f7b2a9e1..."
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={tokens.text.faint}
                 value={orderIdInput}
                 onChangeText={setOrderIdInput}
                 editable={!submitting}
@@ -650,7 +651,7 @@ export default function HelpCenterScreen() {
             {/* ── KEPT ITEM PICKER ── */}
             {loadingOrderItems ? (
               <View style={styles.loadingItemsRow}>
-                <ActivityIndicator size="small" color={theme.primary} />
+                <ActivityIndicator size="small" color={tokens.brand.dark} />
                 <Text style={styles.loadingItemsText}>Loading items from order...</Text>
               </View>
             ) : orderItems.length > 0 ? (
@@ -672,7 +673,7 @@ export default function HelpCenterScreen() {
                         key={item._id || idx}
                         style={[
                           styles.itemSelectCard,
-                          isSelected && { borderColor: theme.primary, backgroundColor: theme.primary + '0A' },
+                          isSelected && { borderColor: tokens.brand.dark, backgroundColor: tokens.brand.soft },
                         ]}
                         activeOpacity={0.8}
                         onPress={() => setSelectedItem(item)}
@@ -681,13 +682,13 @@ export default function HelpCenterScreen() {
                           {item.image ? (
                             <Image source={{ uri: optimizeCloudinaryUrl(item.image, 'THUMB') }} style={styles.itemCardImg} />
                           ) : (
-                            <View style={[styles.itemCardImg, { backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' }]}>
-                              <Ionicons name="shirt-outline" size={22} color="#94A3B8" />
+                            <View style={[styles.itemCardImg, { backgroundColor: tokens.surfaceAlt, alignItems: 'center', justifyContent: 'center' }]}>
+                              <Icon name="shirt" size={22} color={tokens.text.faint} />
                             </View>
                           )}
                           {isSelected && (
-                            <View style={[styles.itemSelectedBadge, { backgroundColor: theme.primary }]}>
-                              <Ionicons name="checkmark" size={12} color="#fff" />
+                            <View style={[styles.itemSelectedBadge, { backgroundColor: tokens.cta.primary }]}>
+                              <Icon name="check" size={12} color={tokens.cta.onPrimary} />
                             </View>
                           )}
                         </View>
@@ -717,7 +718,7 @@ export default function HelpCenterScreen() {
               <TextInput
                 style={[styles.textInput, styles.textArea]}
                 placeholder="Describe the defect, tear, stain, or wrong size received..."
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={tokens.text.faint}
                 multiline
                 numberOfLines={4}
                 value={messageInput}
@@ -734,8 +735,8 @@ export default function HelpCenterScreen() {
                   <Text style={styles.photoHint}>Take photos of damage, tear, tags, or wrong product</Text>
                 </View>
                 <View style={styles.photoCountBadge}>
-                  <Ionicons name="camera" size={14} color={theme.primary} />
-                  <Text style={[styles.photoCountText, { color: theme.primary }]}>{attachedImages.length}/5</Text>
+                  <Icon name="camera" size={14} color={tokens.brand.dark} variant="filled" />
+                  <Text style={[styles.photoCountText, { color: tokens.brand.dark }]}>{attachedImages.length}/5</Text>
                 </View>
               </View>
 
@@ -749,7 +750,7 @@ export default function HelpCenterScreen() {
                       onPress={() => handleRemoveImage(index)}
                       disabled={submitting}
                     >
-                      <Ionicons name="close-circle" size={22} color="#EF4444" />
+                      <Icon name="close-circle" size={22} color={tokens.status.err} variant="filled" />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -759,13 +760,13 @@ export default function HelpCenterScreen() {
               {attachedImages.length < 5 && (
                 <View style={styles.photoBtnsRow}>
                   <TouchableOpacity
-                    style={[styles.photoActionBtn, { borderColor: theme.primary, backgroundColor: theme.primary + '0A' }]}
+                    style={[styles.photoActionBtn, { borderColor: tokens.brand.softLine, backgroundColor: tokens.brand.soft }]}
                     onPress={handleTakePhoto}
                     disabled={submitting}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="camera" size={20} color={theme.primary} />
-                    <Text style={[styles.photoActionBtnText, { color: theme.primary }]}>Take Photo (Camera)</Text>
+                    <Icon name="camera" size={20} color={tokens.brand.dark} variant="filled" />
+                    <Text style={[styles.photoActionBtnText, { color: tokens.brand.dark }]}>Take Photo (Camera)</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -774,8 +775,8 @@ export default function HelpCenterScreen() {
                     disabled={submitting}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="images-outline" size={20} color="#475569" />
-                    <Text style={[styles.photoActionBtnText, { color: '#475569' }]}>Choose Gallery</Text>
+                    <Icon name="images-outline" size={20} color={tokens.text.secondary} />
+                    <Text style={[styles.photoActionBtnText, { color: tokens.text.secondary }]}>Choose Gallery</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -783,7 +784,7 @@ export default function HelpCenterScreen() {
 
             {/* Guarantee Note */}
             <View style={styles.securityNote}>
-              <Ionicons name="shield-checkmark" size={18} color="#10B981" />
+              <Icon name="shield-checkmark" size={18} color={tokens.status.ok} variant="filled" />
               <Text style={styles.securityNoteText}>
                 Your photos will be reviewed directly by the FlashFits quality inspection team to issue instant replacements or refunds.
               </Text>
@@ -791,16 +792,16 @@ export default function HelpCenterScreen() {
 
             {/* Submit Button */}
             <TouchableOpacity
-              style={[styles.submitBtn, { backgroundColor: theme.primary }, submitting && styles.submitBtnDisabled]}
+              style={[styles.submitBtn, { backgroundColor: tokens.cta.primary }, submitting && styles.submitBtnDisabled]}
               onPress={handleSubmitTicket}
               disabled={submitting}
               activeOpacity={0.85}
             >
               {submitting ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <ActivityIndicator color={tokens.cta.onPrimary} size="small" />
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Ionicons name="paper-plane" size={18} color="#fff" />
+                  <Icon name="paper-plane" size={18} color={tokens.cta.onPrimary} variant="filled" />
                   <Text style={styles.submitBtnText}>Submit Issue Report</Text>
                 </View>
               )}
@@ -812,626 +813,648 @@ export default function HelpCenterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  contentContainer: { paddingHorizontal: 20 },
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: { flex: 1 },
+    contentContainer: { paddingHorizontal: 20 },
 
-  topHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    marginBottom: 12,
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
+    topHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      marginBottom: 12,
+    },
+    backBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTitle: {
+      fontSize: 18,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
 
-  // Tabs
-  tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
-    borderRadius: 14,
-    marginHorizontal: 20,
-    padding: 3,
-    marginBottom: 16,
-  },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabText: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#64748B',
-  },
-  tabTextActive: {
-    color: '#fff',
-  },
+    // Tabs
+    tabContainer: {
+      flexDirection: 'row',
+      backgroundColor: t.surfaceAlt,
+      borderRadius: 14,
+      marginHorizontal: 20,
+      padding: 3,
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    tabBtn: {
+      flex: 1,
+      paddingVertical: 9,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabText: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.secondary,
+    },
+    tabTextActive: {
+      color: t.cta.onPrimary,
+    },
 
-  // Hero
-  heroBanner: {
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  heroIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  heroTitle: {
-    fontSize: 20,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#fff',
-    marginBottom: 6,
-  },
-  heroSubtitle: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.regular,
-    color: 'rgba(255,255,255,0.9)',
-    textAlign: 'center',
-    lineHeight: 18,
-  },
+    // Hero
+    heroBanner: {
+      borderRadius: 24,
+      padding: 24,
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    heroIconContainer: {
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      backgroundColor: 'rgba(255,255,255,0.16)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+    },
+    heroTitle: {
+      fontSize: 20,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.hero.ink,
+      marginBottom: 6,
+    },
+    heroSubtitle: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.hero.muted,
+      textAlign: 'center',
+      lineHeight: 18,
+    },
 
-  // WhatsApp
-  whatsappBtn: {
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: '#25D36625',
-    marginBottom: 20,
-    shadowColor: '#25D366',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  whatsappInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-  },
-  whatsappTitle: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  whatsappSub: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#64748B',
-    marginTop: 2,
-  },
+    // WhatsApp
+    whatsappBtn: {
+      backgroundColor: t.surface,
+      borderRadius: 18,
+      borderWidth: 1.5,
+      borderColor: '#25D36625',
+      marginBottom: 20,
+      shadowColor: '#25D366',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 12,
+      elevation: 3,
+    },
+    whatsappInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 16,
+    },
+    whatsappTitle: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    whatsappSub: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.secondary,
+      marginTop: 2,
+    },
 
-  // Section
-  sectionTitle: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-    marginBottom: 12,
-    letterSpacing: 0.2,
-  },
+    // Section
+    sectionTitle: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 12,
+      letterSpacing: 0.2,
+    },
 
-  // Categories
-  categoriesGrid: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    marginBottom: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  categoryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
-  },
-  categoryIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  categoryLabel: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#1E293B',
-  },
-  categoryCameraHint: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#10B981',
-    marginTop: 2,
-  },
+    // Categories
+    categoriesGrid: {
+      backgroundColor: t.surface,
+      borderRadius: 20,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: t.border,
+      marginBottom: 24,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.04,
+      shadowRadius: 12,
+      elevation: 3,
+    },
+    categoryCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+    },
+    categoryIconBox: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    categoryLabel: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    categoryCameraHint: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.status.ok,
+      marginTop: 2,
+    },
 
-  // FAQs
-  faqContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    marginBottom: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  faqItem: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-  },
-  faqBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
-  },
-  faqHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  faqDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    marginRight: 10,
-  },
-  faqQuestion: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#1E293B',
-  },
-  faqAnswer: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#64748B',
-    lineHeight: 18,
-    marginTop: 8,
-    marginLeft: 17,
-  },
+    // FAQs
+    faqContainer: {
+      backgroundColor: t.surface,
+      borderRadius: 20,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: t.border,
+      marginBottom: 24,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.04,
+      shadowRadius: 12,
+      elevation: 3,
+    },
+    faqItem: {
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+    },
+    faqBorder: {
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+    },
+    faqHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    faqDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      marginRight: 10,
+    },
+    faqQuestion: {
+      flex: 1,
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    faqAnswer: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.secondary,
+      lineHeight: 18,
+      marginTop: 8,
+      marginLeft: 17,
+    },
 
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 4,
-    marginBottom: 20,
-  },
-  footerText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.regular,
-    color: '#94A3B8',
-  },
+    footer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      marginTop: 4,
+      marginBottom: 20,
+    },
+    footerText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.regular,
+      color: t.text.faint,
+    },
 
-  // Modal styles
-  modalWrapper: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  modalCloseBtn: {
-    padding: 6,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  modalScrollContent: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  selectedCategoryBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 18,
-  },
-  selectedCategoryTitle: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  selectedCategorySub: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  inputGroup: {
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#1E293B',
-    marginBottom: 6,
-  },
-  photoHint: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 1,
-  },
-  textInput: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: '#0F172A',
-  },
-  textArea: {
-    height: 90,
-    textAlignVertical: 'top',
-  },
+    // Modal styles
+    modalWrapper: {
+      flex: 1,
+      backgroundColor: t.surface,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 18,
+      paddingBottom: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+    },
+    modalCloseBtn: {
+      padding: 6,
+    },
+    modalTitle: {
+      fontSize: 17,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    modalScrollContent: {
+      padding: 20,
+      paddingBottom: 40,
+    },
+    selectedCategoryBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.bg,
+      borderRadius: 16,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: t.border,
+      marginBottom: 18,
+    },
+    selectedCategoryTitle: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    selectedCategorySub: {
+      fontSize: 11,
+      color: t.text.secondary,
+      marginTop: 2,
+    },
+    inputGroup: {
+      marginBottom: 16,
+    },
+    inputLabel: {
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginBottom: 6,
+    },
+    photoHint: {
+      fontSize: 11,
+      color: t.text.secondary,
+      marginTop: 1,
+    },
+    textInput: {
+      backgroundColor: t.bg,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 14,
+      color: t.text.primary,
+    },
+    textArea: {
+      height: 90,
+      textAlignVertical: 'top',
+    },
 
-  // Item Picker Styles
-  itemsSelectionBox: {
-    marginBottom: 18,
-  },
-  itemsHeaderRow: {
-    marginBottom: 8,
-  },
-  itemsSubtitle: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: -2,
-  },
-  loadingItemsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 16,
-  },
-  loadingItemsText: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  itemsScroll: {
-    paddingVertical: 4,
-  },
-  itemSelectCard: {
-    width: 140,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    padding: 10,
-    marginRight: 10,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-  },
-  itemCardImgWrap: {
-    position: 'relative',
-    marginBottom: 8,
-    alignItems: 'center',
-  },
-  itemCardImg: {
-    width: 110,
-    height: 100,
-    borderRadius: 10,
-  },
-  itemSelectedBadge: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  itemSelectName: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  itemSelectMeta: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  keptTag: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginTop: 6,
-    alignSelf: 'flex-start',
-  },
-  keptTagText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#15803D',
-  },
+    // Item Picker Styles
+    itemsSelectionBox: {
+      marginBottom: 18,
+    },
+    itemsHeaderRow: {
+      marginBottom: 8,
+    },
+    itemsSubtitle: {
+      fontSize: 11,
+      color: t.text.secondary,
+      marginTop: -2,
+    },
+    loadingItemsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 16,
+    },
+    loadingItemsText: {
+      fontSize: 12,
+      color: t.text.secondary,
+    },
+    itemsScroll: {
+      paddingVertical: 4,
+    },
+    itemSelectCard: {
+      width: 140,
+      backgroundColor: t.bg,
+      borderRadius: 14,
+      padding: 10,
+      marginRight: 10,
+      borderWidth: 1.5,
+      borderColor: t.border,
+    },
+    itemCardImgWrap: {
+      position: 'relative',
+      marginBottom: 8,
+      alignItems: 'center',
+    },
+    itemCardImg: {
+      width: 110,
+      height: 100,
+      borderRadius: 10,
+    },
+    itemSelectedBadge: {
+      position: 'absolute',
+      top: 4,
+      right: 4,
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    itemSelectName: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    itemSelectMeta: {
+      fontSize: 11,
+      color: t.text.secondary,
+      marginTop: 2,
+    },
+    keptTag: {
+      backgroundColor: t.status.okSoft,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+      marginTop: 6,
+      alignSelf: 'flex-start',
+    },
+    keptTagText: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: t.status.ok,
+    },
 
-  // Photo Section
-  photoSection: {
-    marginTop: 4,
-    marginBottom: 20,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  photoSectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  photoCountBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  photoCountText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  photoPreviewsScroll: {
-    marginBottom: 12,
-  },
-  photoPreviewWrapper: {
-    position: 'relative',
-    marginRight: 10,
-  },
-  photoPreviewImg: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    backgroundColor: '#E2E8F0',
-  },
-  photoRemoveBtn: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 11,
-  },
-  photoBtnsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  photoActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF',
-  },
-  photoActionBtnText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-  },
+    // Photo Section
+    photoSection: {
+      marginTop: 4,
+      marginBottom: 20,
+      backgroundColor: t.bg,
+      borderRadius: 18,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    photoSectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    photoCountBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: t.surface,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    photoCountText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    photoPreviewsScroll: {
+      marginBottom: 12,
+    },
+    photoPreviewWrapper: {
+      position: 'relative',
+      marginRight: 10,
+    },
+    photoPreviewImg: {
+      width: 80,
+      height: 80,
+      borderRadius: 12,
+      backgroundColor: t.surfaceAlt,
+    },
+    photoRemoveBtn: {
+      position: 'absolute',
+      top: -6,
+      right: -6,
+      backgroundColor: t.surface,
+      borderRadius: 11,
+    },
+    photoBtnsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    photoActionBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 11,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.borderStrong,
+      backgroundColor: t.surface,
+    },
+    photoActionBtnText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+    },
 
-  securityNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#ECFDF5',
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  securityNoteText: {
-    flex: 1,
-    fontSize: 11,
-    color: '#065F46',
-    lineHeight: 16,
-  },
+    securityNote: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: t.status.okSoft,
+      borderRadius: 14,
+      padding: 12,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: t.status.okSoft,
+    },
+    securityNoteText: {
+      flex: 1,
+      fontSize: 11,
+      color: t.status.ok,
+      lineHeight: 16,
+    },
 
-  submitBtn: {
-    borderRadius: 16,
-    paddingVertical: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  submitBtnDisabled: {
-    opacity: 0.6,
-  },
-  submitBtnText: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-  },
+    submitBtn: {
+      borderRadius: 16,
+      paddingVertical: 15,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    submitBtnDisabled: {
+      opacity: 0.6,
+    },
+    submitBtnText: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.cta.onPrimary,
+    },
 
-  // Tickets List styles
-  emptyTicketsBox: {
-    paddingVertical: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTicketsTitle: {
-    fontSize: 16,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#1E293B',
-    marginTop: 14,
-  },
-  emptyTicketsSub: {
-    fontSize: 12,
-    color: '#64748B',
-    textAlign: 'center',
-    marginTop: 6,
-    paddingHorizontal: 20,
-    lineHeight: 18,
-  },
-  startReportBtn: {
-    marginTop: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  startReportBtnText: {
-    color: '#fff',
-    fontSize: 13,
-    fontFamily: Typography.fontFamily.bold,
-  },
-  ticketCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  ticketHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-  },
-  ticketIdText: {
-    fontSize: 14,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  ticketDate: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: 2,
-  },
-  ticketStatusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  statusOpen: { backgroundColor: '#DBEAFE' },
-  statusInProgress: { backgroundColor: '#FEF3C7' },
-  statusResolved: { backgroundColor: '#D1FAE5' },
-  ticketStatusText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  ticketCategoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  ticketCategoryLabel: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  ticketCategoryValue: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#1E293B',
-  },
-  ticketItemInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    padding: 8,
-    marginTop: 6,
-    marginBottom: 4,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  ticketItemThumb: {
-    width: 36,
-    height: 36,
-    borderRadius: 6,
-    backgroundColor: '#E2E8F0',
-  },
-  ticketItemName: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: '#0F172A',
-  },
-  ticketItemMeta: {
-    fontSize: 10,
-    color: '#64748B',
-  },
-  ticketMessage: {
-    fontSize: 13,
-    color: '#334155',
-    lineHeight: 18,
-    marginTop: 6,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    padding: 10,
-  },
-  ticketImagesRow: {
-    marginTop: 10,
-  },
-  ticketPhotosLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  ticketThumb: {
-    width: 60,
-    height: 60,
-    borderRadius: 10,
-    marginRight: 8,
-    backgroundColor: '#E2E8F0',
-  },
-});
+    // Tickets List styles
+    emptyTicketsBox: {
+      paddingVertical: 60,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyTicketsTitle: {
+      fontSize: 16,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+      marginTop: 14,
+    },
+    emptyTicketsSub: {
+      fontSize: 12,
+      color: t.text.secondary,
+      textAlign: 'center',
+      marginTop: 6,
+      paddingHorizontal: 20,
+      lineHeight: 18,
+    },
+    startReportBtn: {
+      marginTop: 20,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      borderRadius: 12,
+    },
+    startReportBtnText: {
+      color: t.cta.onPrimary,
+      fontSize: 13,
+      fontFamily: Typography.fontFamily.bold,
+    },
+    ticketCard: {
+      backgroundColor: t.surface,
+      borderRadius: 18,
+      padding: 16,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor: t.border,
+      shadowColor: t.shadow,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    ticketHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 10,
+    },
+    ticketIdText: {
+      fontSize: 14,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    ticketDate: {
+      fontSize: 11,
+      color: t.text.faint,
+      marginTop: 2,
+    },
+    ticketStatusBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
+    },
+    statusOpen: { backgroundColor: t.brand.soft },
+    statusInProgress: { backgroundColor: t.status.warnSoft },
+    statusResolved: { backgroundColor: t.status.okSoft },
+    ticketStatusText: {
+      fontSize: 11,
+      fontWeight: '800',
+    },
+    ticketCategoryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 4,
+    },
+    ticketCategoryLabel: {
+      fontSize: 12,
+      color: t.text.secondary,
+    },
+    ticketCategoryValue: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    ticketItemInfoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: t.bg,
+      borderRadius: 10,
+      padding: 8,
+      marginTop: 6,
+      marginBottom: 4,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    ticketItemThumb: {
+      width: 36,
+      height: 36,
+      borderRadius: 6,
+      backgroundColor: t.surfaceAlt,
+    },
+    ticketItemName: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    ticketItemMeta: {
+      fontSize: 10,
+      color: t.text.secondary,
+    },
+    ticketMessage: {
+      fontSize: 13,
+      color: t.text.matte,
+      lineHeight: 18,
+      marginTop: 6,
+      backgroundColor: t.bg,
+      borderRadius: 10,
+      padding: 10,
+    },
+    ticketImagesRow: {
+      marginTop: 10,
+    },
+    ticketPhotosLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: t.text.secondary,
+    },
+    ticketThumb: {
+      width: 60,
+      height: 60,
+      borderRadius: 10,
+      marginRight: 8,
+      backgroundColor: t.surfaceAlt,
+    },
+    resolutionBox: {
+      marginTop: 12,
+      padding: 12,
+      backgroundColor: t.status.okSoft,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.status.okSoft,
+    },
+    resolutionTitle: {
+      marginLeft: 6,
+      fontSize: 13,
+      fontWeight: '700',
+      color: t.status.ok,
+    },
+    resolutionText: {
+      fontSize: 13,
+      color: t.text.matte,
+      lineHeight: 18,
+    },
+  });

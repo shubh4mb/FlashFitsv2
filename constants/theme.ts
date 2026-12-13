@@ -1,32 +1,38 @@
+import { defaultTokens } from '@/constants/themes/default';
+import { Typography } from '@/constants/themes/tokens';
 
-
+/**
+ * Compatibility shim — derives legacy exports from `constants/themes/default.ts`
+ * so unmigrated screens keep compiling and looking identical while migrating
+ * screen-by-screen to `useTheme()` / `useThemedStyles()`.
+ */
 export const BrandColors = {
-  primary: "#00C2E8",             // Vibrant Pure Cyan (Micro-nudge toward cyan)
-  secondary: "#28DCF4",           // Luminous Sky Cyan Highlight
-  electricCyan: "#00F5FF",        // Glowing Neon Cyan (Center Dial Ring & Accents)
-  darkCyan: "#0088B8",            // Deep Rich Cyan (Lower Shadows & Contrast)
-  primaryDark: "#0088B8",         // Rich darker shade of theme color for buttons & high contrast
-  primaryDeep: "#046684",         // Deep Ocean Cyan for maximum contrast
-  gradient: ["#00C2E8", "#28DCF4"] as const, // Signature Image Cyan Gradient
-  buttonGradient: ["#00C2E8", "#0088B8"] as readonly [string, string], // Signature Button Gradient (Theme color to deep shade)
-  buttonGradientDark: ["#00C2E8", "#046684"] as readonly [string, string], // High-contrast Button Gradient
-  electricGradient: ["#00F5FF", "#00C2E8"] as readonly [string, string], // Neon Electric Glow Gradient
-  heroGradient: ["#28DCF4", "#00C2E8", "#0088B8"] as readonly [string, string, string], // Image Hero Triple Gradient
-  softCyan: "#E1FAFE",           // Soft Cyan surface/pill background
-  softCyanBorder: "#AEEFFA",     // Soft Cyan subtle border
-  cyanDeep: "#046684",           // Deep cyan for high-contrast text on soft cyan (5.96:1)
-  offWhite: "#F8FAFC",           // Premium Clean Off-White Background
-  offWhiteAlt: "#F1F5F9",        // Secondary Off-White/Light Gray
-  surface: "#FFFFFF",            // Pure White Card Surface
-  matteBlack: "#111418",         // Obsidian Satin Matte Black (From Hanger Body)
-  matteBlackLight: "#1A1E24",    // Light Matte Black / Charcoal
-  charcoal: "#242932",           // Dark Neutral Charcoal
-  textPrimary: "#111418",        // Matte Black Text
-  textSecondary: "#4B5563",      // Secondary Slate Text
-  textMuted: "#6B7280",          // Muted Text
-  textLight: "#FFFFFF",          // White Text
-  border: "#E2E8F0",             // Standard Soft Border
-  borderLight: "#F1F5F9",        // Ultra-light Border
+  primary: defaultTokens.brand.primary,
+  secondary: defaultTokens.brand.secondary,
+  electricCyan: defaultTokens.brand.electric,
+  darkCyan: defaultTokens.brand.dark,
+  primaryDark: defaultTokens.brand.dark,
+  primaryDeep: defaultTokens.brand.deep,
+  gradient: [defaultTokens.brand.primary, defaultTokens.brand.secondary] as const,
+  buttonGradient: [defaultTokens.brand.primary, defaultTokens.brand.dark] as readonly [string, string],
+  buttonGradientDark: [defaultTokens.brand.primary, defaultTokens.brand.deep] as readonly [string, string],
+  electricGradient: [defaultTokens.brand.electric, defaultTokens.brand.primary] as readonly [string, string],
+  heroGradient: [defaultTokens.brand.secondary, defaultTokens.brand.primary, defaultTokens.brand.dark] as readonly [string, string, string],
+  softCyan: defaultTokens.brand.soft,
+  softCyanBorder: defaultTokens.brand.softLine,
+  cyanDeep: defaultTokens.brand.deep,
+  offWhite: defaultTokens.bg,
+  offWhiteAlt: defaultTokens.surfaceAlt,
+  surface: defaultTokens.surface,
+  matteBlack: defaultTokens.text.matte,
+  matteBlackLight: '#1A1E24',
+  charcoal: '#242932',
+  textPrimary: defaultTokens.text.matte,
+  textSecondary: '#4B5563',
+  textMuted: '#6B7280',
+  textLight: defaultTokens.text.inverse,
+  border: defaultTokens.border,
+  borderLight: defaultTokens.surfaceAlt,
 };
 
 export const Palette = {
@@ -41,9 +47,9 @@ export const Palette = {
   background: BrandColors.offWhite,
   surface: BrandColors.surface,
   matteBlack: BrandColors.matteBlack,
-  error: "#DC2626",
-  success: "#047857",
-  warning: "#B45309",
+  error: defaultTokens.status.err,
+  success: defaultTokens.status.ok,
+  warning: defaultTokens.status.warn,
   text: {
     primary: BrandColors.textPrimary,
     secondary: BrandColors.textSecondary,
@@ -86,47 +92,24 @@ export const GenderThemes = {
   },
 };
 
-export const Typography = {
-  fontFamily: {
-    light: "Manrope_300Light",
-    regular: "Manrope_400Regular",
-    medium: "Manrope_500Medium",
-    semiBold: "Manrope_600SemiBold",
-    bold: "Manrope_700Bold",
-    extraBold: "Manrope_800ExtraBold",
-    serif: "WorkSans_400Regular",
-    serifMedium: "WorkSans_500Medium",
-    serifSemiBold: "WorkSans_600SemiBold",
-    serifBold: "WorkSans_700Bold",
-    serifExtraBold: "WorkSans_800ExtraBold",
-  },
-  fontSize: {
-    xs: 12,
-    sm: 14,
-    md: 16,
-    lg: 18,
-    xl: 20,
-    xxl: 24,
-    xxxl: 32,
-  },
-};
+export { Typography };
 
 export const Colors = {
   light: {
-    text: Palette.text.primary,
-    background: Palette.background,
-    tint: BrandColors.matteBlack,
-    icon: Palette.text.muted,
-    tabIconDefault: "#64748B",
-    tabIconSelected: BrandColors.matteBlack,
+    text: defaultTokens.text.primary,
+    background: defaultTokens.bg,
+    tint: defaultTokens.cta.primary,
+    icon: defaultTokens.text.muted,
+    tabIconDefault: defaultTokens.nav.off,
+    tabIconSelected: defaultTokens.nav.on,
   },
   dark: {
-    text: Palette.text.inverse,
-    background: BrandColors.matteBlack,
-    tint: BrandColors.primary,
-    icon: Palette.text.muted,
-    tabIconDefault: Palette.text.muted,
-    tabIconSelected: BrandColors.primary,
+    text: defaultTokens.text.inverse,
+    background: defaultTokens.text.matte,
+    tint: defaultTokens.brand.primary,
+    icon: defaultTokens.text.muted,
+    tabIconDefault: defaultTokens.text.muted,
+    tabIconSelected: defaultTokens.brand.primary,
   },
 };
 
@@ -153,25 +136,25 @@ export const SectionHeaderStyles = {
 };
 
 export const AppPalette = {
-  appPrimary: BrandColors.primary,          // Brand Cyan
-  appPrimaryDark: BrandColors.primaryDark,  // Deep Rich Cyan
-  appButtonGradient: BrandColors.buttonGradient, // Button Gradient
-  appSecondary: BrandColors.secondary,      // Light Cyan
-  appBackground: BrandColors.offWhite,      // Clean Off-White Background
-  appSurface: BrandColors.surface,          // Pure White Surface
-  appWarmWhite: BrandColors.offWhite,       // Backward compatibility
-  appWarmWhiteSoft: BrandColors.offWhiteAlt,// Soft Off-White
-  appCream: BrandColors.softCyan,           // Soft Cyan tint
-  appMatteBlack: BrandColors.matteBlack,    // Matte Black
+  appPrimary: BrandColors.primary,
+  appPrimaryDark: BrandColors.primaryDark,
+  appButtonGradient: BrandColors.buttonGradient,
+  appSecondary: BrandColors.secondary,
+  appBackground: BrandColors.offWhite,
+  appSurface: BrandColors.surface,
+  appWarmWhite: BrandColors.offWhite,
+  appWarmWhiteSoft: BrandColors.offWhiteAlt,
+  appCream: BrandColors.softCyan,
+  appMatteBlack: BrandColors.matteBlack,
   appMatteBlackLight: BrandColors.matteBlackLight,
-  appCharcoal: BrandColors.charcoal,        // Charcoal
-  appText: BrandColors.textPrimary,         // Matte Black Text
-  appTextMuted: BrandColors.textMuted,      // Muted Text
-  appTextLight: BrandColors.textLight,      // White Text
-  appAccent: BrandColors.primary,           // Cyan Accent
-  appBorder: BrandColors.border,            // Soft Border
-  appCardBg: BrandColors.surface,           // White Card Background
-  appSoftCyan: BrandColors.softCyan,        // Soft Cyan Pill
+  appCharcoal: BrandColors.charcoal,
+  appText: BrandColors.textPrimary,
+  appTextMuted: BrandColors.textMuted,
+  appTextLight: BrandColors.textLight,
+  appAccent: BrandColors.primary,
+  appBorder: BrandColors.border,
+  appCardBg: BrandColors.surface,
+  appSoftCyan: BrandColors.softCyan,
 };
 
 export const AppTheme = {
@@ -191,7 +174,6 @@ export const AppTheme = {
   appCardBg: AppPalette.appCardBg,
 };
 
-// Aliases for compatibility
 export const PremiumPalette = AppPalette;
 export const PremiumTheme = AppTheme;
 

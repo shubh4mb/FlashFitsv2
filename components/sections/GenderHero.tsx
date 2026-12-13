@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInUp, FadeInRight } from 'react-native-reanimated';
 import { useGender } from '../../context/GenderContext';
-import { GenderThemes } from '../../constants/theme';
+import { useTheme } from '@/context/ThemeContext';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { fetchBanners } from '../../api/products';
 
@@ -13,10 +13,9 @@ const { width } = Dimensions.get('window');
 
 const GenderHero = () => {
     const { selectedGender } = useGender();
+    const { tokens } = useTheme();
     const [banners, setBanners] = useState<any>(null);
     const [loading, setLoading] = useState(true);
-
-    const theme = GenderThemes[selectedGender] || GenderThemes.Men;
 
     useEffect(() => {
         const loadBanners = async () => {
@@ -51,10 +50,10 @@ const GenderHero = () => {
     return (
         <Animated.View 
             entering={FadeInUp.duration(600)}
-            style={{ margin: 16, borderRadius: 24, overflow: 'hidden', elevation: 8, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 12 }}
+            style={{ margin: 16, borderRadius: 24, overflow: 'hidden', elevation: 8, shadowColor: tokens.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 12 }}
         >
             <LinearGradient
-                colors={['rgba(0,0,0,0.4)', 'transparent']}
+                colors={[tokens.overlay, 'transparent']}
                 style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '100%', zIndex: 1 }}
             />
             
@@ -67,26 +66,26 @@ const GenderHero = () => {
 
             <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, zIndex: 2 }}>
                 <Animated.View entering={FadeInRight.delay(300).duration(500)}>
-                    <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 4, opacity: 0.9 }}>
+                    <Text style={{ color: tokens.hero.muted, fontSize: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 4, opacity: 0.9 }}>
                         New Collection
                     </Text>
-                    <Text style={{ color: '#fff', fontSize: 28, fontWeight: '900', marginBottom: 12, lineHeight: 32 }}>
+                    <Text style={{ color: tokens.hero.ink, fontSize: 28, fontWeight: '900', marginBottom: 12, lineHeight: 32 }}>
                         Style for {selectedGender}
                     </Text>
                 </Animated.View>
 
                 <TouchableOpacity 
                     activeOpacity={0.8}
-                    style={{ backgroundColor: '#fff', paddingVertical: 12, paddingHorizontal: 24, borderRadius: 14, alignSelf: 'flex-start', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 3 }}
+                    style={{ backgroundColor: tokens.surface, paddingVertical: 12, paddingHorizontal: 24, borderRadius: 14, alignSelf: 'flex-start', shadowColor: tokens.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 3 }}
                 >
-                    <Text style={{ color: theme.primary, fontSize: 15, fontWeight: '800' }}>
+                    <Text style={{ color: tokens.cta.primary, fontSize: 15, fontWeight: '800' }}>
                         Shop Now
                     </Text>
                 </TouchableOpacity>
             </View>
 
             <LinearGradient
-                colors={['transparent', 'rgba(0,0,0,0.6)']}
+                colors={['transparent', tokens.overlay]}
                 style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '60%', zIndex: 0 }}
             />
         </Animated.View>

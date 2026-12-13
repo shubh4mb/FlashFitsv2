@@ -1,8 +1,9 @@
 import { fetchSearchSuggestions } from '@/api/products';
+import Icon from '@/components/common/Icon';
 import { ThemedText } from '@/components/common/themed-text';
 import RecentlyViewedSection from '@/components/sections/RecentlyViewedSection';
-import { GenderThemes, Typography } from '@/constants/theme';
-import { useGender } from '@/context/GenderContext';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
@@ -21,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const RECENT_SEARCHES_KEY = '@flashfits_recent_searches';
 const POPULAR_TAGS = ['Sneakers', 'Jeans', 'Summer Wear', 'Accessories', 'T-Shirts', 'Jackets', 'Perfumes', 'Belts'];
+const SEASONAL_POPULAR_TAGS = ['Gifts under ₹999', 'Red dress', 'Party shirts', 'Family sets', 'Sneakers', 'Jackets'];
 const DEBOUNCE_MS = 300;
 
 export default function SearchScreen() {
@@ -28,9 +30,10 @@ export default function SearchScreen() {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<{ text: string; type: string; id?: string; city?: string }[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const popularTags = isSeasonal ? SEASONAL_POPULAR_TAGS : POPULAR_TAGS;
 
   const inputRef = useRef<TextInput>(null);
   const debounceTimer = useRef<any>(null);
@@ -137,16 +140,16 @@ export default function SearchScreen() {
           onPress={() => router.back()}
           style={styles.backButton}
         >
-          <Ionicons name="chevron-back" size={24} color="#0F172A" />
+          <Icon name="back" size={24} color={tokens.text.primary} />
         </TouchableOpacity>
 
         <View style={styles.searchContainer}>
-          <Ionicons name="search" size={20} color={theme.primary} style={styles.searchIcon} />
+          <Icon name="search" size={20} color={tokens.cta.primary} style={styles.searchIcon} />
           <TextInput
             ref={inputRef}
             style={styles.input}
             placeholder="Search products, stores..."
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={tokens.text.faint}
             value={query}
             onChangeText={handleTextChange}
             onSubmitEditing={onSearchSubmit}
@@ -155,7 +158,7 @@ export default function SearchScreen() {
           />
           {query.length > 0 && (
             <TouchableOpacity onPress={clearSearch} style={styles.clearButton}>
-              <Ionicons name="close-circle" size={20} color="#CBD5E1" />
+              <Ionicons name="close-circle" size={20} color={tokens.borderStrong} />
             </TouchableOpacity>
           )}
         </View>
@@ -173,19 +176,19 @@ export default function SearchScreen() {
               <Ionicons
                 name={getTypeIcon(item.type) as any}
                 size={16}
-                color="#94A3B8"
+                color={tokens.text.faint}
                 style={{ marginRight: 12 }}
               />
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={styles.suggestionText} numberOfLines={1}>{item.text}</Text>
                 {item.city && (
-                  <Text style={[styles.suggestionCity, { color: '#94A3B8' }]}>
+                  <Text style={[styles.suggestionCity, { color: tokens.text.faint }]}>
                     {` (${item.city})`}
                   </Text>
                 )}
               </View>
-              <View style={[styles.suggestionBadge, { backgroundColor: theme.primary + '15' }]}>
-                <Text style={[styles.suggestionBadgeText, { color: theme.primary }]}>
+              <View style={[styles.suggestionBadge, { backgroundColor: tokens.brand.soft }]}>
+                <Text style={[styles.suggestionBadgeText, { color: tokens.brand.deep }]}>
                   {item.type === 'merchant' ? 'shop' : item.type}
                 </Text>
               </View>
@@ -214,11 +217,11 @@ export default function SearchScreen() {
                 {recentSearches.map((item) => (
                   <TouchableOpacity
                     key={item}
-                    style={[styles.tag, { backgroundColor: '#F1F5F9' }]}
+                    style={[styles.tag, { backgroundColor: tokens.surfaceAlt }]}
                     onPress={() => handleSearchNavigation(item)}
                     activeOpacity={0.6}
                   >
-                    <Ionicons name="time-outline" size={14} color="#64748B" style={{ marginRight: 6 }} />
+                    <Icon name="clock" size={14} color={tokens.text.muted} style={{ marginRight: 6 }} />
                     <Text style={styles.tagText}>{item}</Text>
                   </TouchableOpacity>
                 ))}
@@ -234,10 +237,10 @@ export default function SearchScreen() {
               contentContainerStyle={styles.tagScrollContent}
               style={styles.tagScrollView}
             >
-              {POPULAR_TAGS.map(tag => (
+              {popularTags.map(tag => (
                 <TouchableOpacity
                   key={tag}
-                  style={[styles.tag, { backgroundColor: '#F8FAFC' }]}
+                  style={styles.tag}
                   onPress={() => handleSearchNavigation(tag)}
                   activeOpacity={0.6}
                 >
@@ -255,10 +258,10 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.bg,
   },
   header: {
     flexDirection: 'row',
@@ -266,9 +269,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     gap: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
+    borderBottomColor: t.border,
     zIndex: 10,
   },
   backButton: {
@@ -277,18 +280,18 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surfaceAlt,
   },
   searchContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.bg,
     borderRadius: 16,
     paddingHorizontal: 14,
     height: 48,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: t.border,
   },
   searchIcon: {
     marginRight: 10,
@@ -296,7 +299,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
-    color: '#0F172A',
+    color: t.text.primary,
     fontFamily: Typography.fontFamily.medium,
     paddingVertical: 8,
   },
@@ -305,7 +308,7 @@ const styles = StyleSheet.create({
   },
   suggestionsContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     paddingTop: 8,
   },
   suggestionItem: {
@@ -314,11 +317,11 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
+    borderBottomColor: t.surfaceAlt,
   },
   suggestionText: {
     fontSize: 15,
-    color: '#0F172A',
+    color: t.text.primary,
     fontFamily: Typography.fontFamily.medium,
   },
   suggestionCity: {
@@ -354,11 +357,11 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontFamily: Typography.fontFamily.serifBold,
-    color: '#0F172A',
+    color: t.text.primary,
   },
   clearAllText: {
     fontSize: 13,
-    color: '#EF4444',
+    color: t.accent.primary,
     fontFamily: Typography.fontFamily.bold,
   },
   tagScrollView: {
@@ -373,13 +376,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 16,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: t.surface,
+    borderWidth: 1,
+    borderColor: t.border,
     flexDirection: 'row',
     alignItems: 'center',
   },
   tagText: {
     fontSize: 13,
     fontFamily: Typography.fontFamily.medium,
-    color: '#475569',
+    color: t.text.secondary,
   },
 });

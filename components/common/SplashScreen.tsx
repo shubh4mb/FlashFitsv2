@@ -1,4 +1,4 @@
-import { BrandColors, Typography } from '@/constants/theme';
+import { defaultTokens, Typography } from '@/constants/themes';
 import { useAuth } from '@/context/AuthContext';
 import * as NativeSplashScreen from 'expo-splash-screen';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -144,7 +144,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
 const styles = StyleSheet.create({
   fullScreen: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: BrandColors.primary, // Exact solid color matching native splash (#00C2E8)
+    backgroundColor: defaultTokens.brand.primary, // Matches native OS splash screen
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 9999,
@@ -168,14 +168,14 @@ const styles = StyleSheet.create({
   taglineText: {
     fontSize: 15,
     fontFamily: Typography.fontFamily.bold,
-    color: BrandColors.matteBlack,
+    color: defaultTokens.text.matte,
     letterSpacing: 2.2,
     textAlign: 'center',
   },
   subTaglineText: {
     fontSize: 12,
     fontFamily: Typography.fontFamily.bold,
-    color: BrandColors.matteBlack,
+    color: defaultTokens.text.matte,
     letterSpacing: 3.5,
     marginTop: 6,
     opacity: 0.75,

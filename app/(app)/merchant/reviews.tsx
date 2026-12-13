@@ -1,8 +1,8 @@
 import { getReviews } from '@/api/reviews';
-import { GenderThemes } from '@/constants/theme';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import Icon from '@/components/common/Icon';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
-import { useGender } from '@/context/GenderContext';
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
@@ -20,8 +20,9 @@ export default function MerchantReviewsScreen() {
   const { merchantId } = useLocalSearchParams<{ merchantId: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const accentColor = tokens.cta.primary;
 
   const [reviews, setReviews] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,17 +70,18 @@ export default function MerchantReviewsScreen() {
       <View style={styles.reviewHeader}>
         <View style={styles.reviewerInfo}>
           <View style={styles.avatar}>
-            <Ionicons name="person" size={16} color="#94A3B8" />
+            <Icon name="user" variant="filled" size={16} color={tokens.text.faint} />
           </View>
           <Text style={styles.reviewerName}>{item.userId?.name || 'Customer'}</Text>
         </View>
         <View style={styles.stars}>
           {[1, 2, 3, 4, 5].map((star) => (
-            <Ionicons
+            <Icon
               key={star}
-              name={star <= item.rating ? 'star' : 'star-outline'}
+              name="star"
+              variant={star <= item.rating ? 'filled' : 'outline'}
               size={14}
-              color="#F59E0B"
+              color={tokens.status.warn}
             />
           ))}
         </View>
@@ -113,7 +115,7 @@ export default function MerchantReviewsScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color="#0F172A" />
+          <Icon name="back" size={24} color={tokens.text.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Store Reviews</Text>
         <View style={{ width: 40 }} />
@@ -121,13 +123,13 @@ export default function MerchantReviewsScreen() {
 
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={theme.primary} />
+          <ActivityIndicator size="large" color={accentColor} />
         </View>
       ) : reviews.length === 0 ? (
         <View style={styles.centered}>
-          <Ionicons name="chatbubbles-outline" size={48} color="#CBD5E1" />
+          <Icon name="chatbubbles-outline" size={48} color={tokens.borderStrong} />
           <Text style={styles.emptyText}>No reviews yet</Text>
-          <Text style={styles.emptySub}>This store doesn't have any reviews right now.</Text>
+          <Text style={styles.emptySub}>This store doesn&apos;t have any reviews right now.</Text>
         </View>
       ) : (
         <FlatList
@@ -138,7 +140,7 @@ export default function MerchantReviewsScreen() {
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
           ListFooterComponent={
-            loadingMore ? <ActivityIndicator size="small" color={theme.primary} style={{ margin: 20 }} /> : null
+            loadingMore ? <ActivityIndicator size="small" color={accentColor} style={{ margin: 20 }} /> : null
           }
         />
       )}
@@ -146,116 +148,117 @@ export default function MerchantReviewsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F1F5F9',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  emptyText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#334155',
-    marginTop: 12,
-  },
-  emptySub: {
-    fontSize: 14,
-    color: '#64748B',
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  listContent: {
-    padding: 16,
-  },
-  reviewCard: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  reviewHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  reviewerInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 8,
-  },
-  reviewerName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  stars: {
-    flexDirection: 'row',
-  },
-  reviewTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1E293B',
-    marginTop: 4,
-  },
-  reviewComment: {
-    fontSize: 14,
-    color: '#475569',
-    marginTop: 6,
-    lineHeight: 20,
-  },
-  imageGallery: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
-  },
-  reviewImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 8,
-  },
-  date: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginTop: 12,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: t.bg,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingBottom: 12,
+      backgroundColor: t.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
+    },
+    backBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.surfaceAlt,
+    },
+    headerTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: t.text.primary,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+    },
+    emptyText: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: t.text.secondary,
+      marginTop: 12,
+    },
+    emptySub: {
+      fontSize: 14,
+      color: t.text.muted,
+      marginTop: 4,
+      textAlign: 'center',
+    },
+    listContent: {
+      padding: 16,
+    },
+    reviewCard: {
+      backgroundColor: t.surface,
+      padding: 16,
+      borderRadius: 16,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    reviewHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    reviewerInfo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    avatar: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: t.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 8,
+    },
+    reviewerName: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: t.text.primary,
+    },
+    stars: {
+      flexDirection: 'row',
+    },
+    reviewTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: t.text.primary,
+      marginTop: 4,
+    },
+    reviewComment: {
+      fontSize: 14,
+      color: t.text.secondary,
+      marginTop: 6,
+      lineHeight: 20,
+    },
+    imageGallery: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginTop: 12,
+    },
+    reviewImage: {
+      width: 60,
+      height: 60,
+      borderRadius: 8,
+    },
+    date: {
+      fontSize: 12,
+      color: t.text.faint,
+      marginTop: 12,
+    },
+  });

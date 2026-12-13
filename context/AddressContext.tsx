@@ -75,7 +75,7 @@ const AddressContext = createContext<AddressContextType>({
     closeAddressModal: () => { },
 });
 
-export const DEFAULT_FALLBACK_COORDS = { latitude: 10.0072, longitude: 76.2891 };
+export const DEFAULT_FALLBACK_COORDS = { latitude: 9.9949, longitude: 76.2920 }; // Kaloor, Kochi
 
 export const distanceInMeters = (lat1: number, lon1: number, lat2: number, lon2: number) => {
     const toRad = (x: number) => (x * Math.PI) / 180;

@@ -12,7 +12,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useGender } from '@/context/GenderContext';
-import { BrandColors, GenderThemes, Typography } from '@/constants/theme';
+import { ThemeTokens, Typography } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 
 const CATEGORIES_BY_GENDER: Record<string, Array<{ id: string; label: string; query: string; image: string; tag?: string }>> = {
   Men: [
@@ -128,7 +129,8 @@ const CATEGORIES_BY_GENDER: Record<string, Array<{ id: string; label: string; qu
 
 export default function QuickCategoryRail({ refreshKey = 0 }: { refreshKey?: number }) {
   const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
 
   const categories = CATEGORIES_BY_GENDER[selectedGender] || CATEGORIES_BY_GENDER.Men;
@@ -174,9 +176,8 @@ export default function QuickCategoryRail({ refreshKey = 0 }: { refreshKey?: num
             onPress={() => handleCategoryPress(cat)}
             style={styles.categoryItem}
           >
-            {/* Story Ring Gradient with Signature Brand Cyan */}
             <LinearGradient
-              colors={[BrandColors.primary, BrandColors.secondary]}
+              colors={isSeasonal ? [tokens.deco.gold, tokens.cta.primary] : [tokens.brand.primary, tokens.brand.secondary]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.storyRing}
@@ -193,7 +194,7 @@ export default function QuickCategoryRail({ refreshKey = 0 }: { refreshKey?: num
 
             {/* Tag Badge if present */}
             {cat.tag && (
-              <View style={[styles.tagBadge, { backgroundColor: BrandColors.primary }]}>
+              <View style={[styles.tagBadge, { backgroundColor: isSeasonal ? tokens.accent.primary : tokens.brand.primary }]}>
                 <Text style={styles.tagText}>{cat.tag}</Text>
               </View>
             )}
@@ -208,99 +209,100 @@ export default function QuickCategoryRail({ refreshKey = 0 }: { refreshKey?: num
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    marginVertical: 10,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    marginBottom: 12,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerTitle: {
-    fontSize: 15,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: BrandColors.matteBlack,
-    letterSpacing: -0.2,
-  },
-  liveDropPill: {
-    backgroundColor: BrandColors.softCyan,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: BrandColors.softCyanBorder,
-  },
-  liveDropText: {
-    fontSize: 9,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: BrandColors.cyanDeep,
-    letterSpacing: 0.5,
-  },
-  viewAllText: {
-    fontSize: 12,
-    fontFamily: Typography.fontFamily.bold,
-    color: BrandColors.matteBlack,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    gap: 14,
-  },
-  categoryItem: {
-    alignItems: 'center',
-    width: 68,
-    position: 'relative',
-  },
-  storyRing: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    padding: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageInner: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 30,
-    backgroundColor: '#FFFFFF',
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  categoryImage: {
-    width: '100%',
-    height: '100%',
-  },
-  tagBadge: {
-    position: 'absolute',
-    top: 48,
-    alignSelf: 'center',
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    zIndex: 10,
-  },
-  tagText: {
-    fontSize: 8,
-    fontFamily: Typography.fontFamily.extraBold,
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
-  },
-  categoryLabel: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.semiBold,
-    color: '#1E293B',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-});
+const createStyles = (t: ThemeTokens) =>
+  StyleSheet.create({
+    container: {
+      marginVertical: 10,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      marginBottom: 12,
+    },
+    headerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    headerTitle: {
+      fontSize: 15,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.text.primary,
+      letterSpacing: -0.2,
+    },
+    liveDropPill: {
+      backgroundColor: t.brand.soft,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: t.brand.softLine,
+    },
+    liveDropText: {
+      fontSize: 9,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.brand.deep,
+      letterSpacing: 0.5,
+    },
+    viewAllText: {
+      fontSize: 12,
+      fontFamily: Typography.fontFamily.bold,
+      color: t.text.primary,
+    },
+    scrollContent: {
+      paddingHorizontal: 16,
+      gap: 14,
+    },
+    categoryItem: {
+      alignItems: 'center',
+      width: 68,
+      position: 'relative',
+    },
+    storyRing: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      padding: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    imageInner: {
+      width: '100%',
+      height: '100%',
+      borderRadius: 30,
+      backgroundColor: t.surface,
+      overflow: 'hidden',
+      borderWidth: 2,
+      borderColor: t.surface,
+    },
+    categoryImage: {
+      width: '100%',
+      height: '100%',
+    },
+    tagBadge: {
+      position: 'absolute',
+      top: 48,
+      alignSelf: 'center',
+      paddingHorizontal: 5,
+      paddingVertical: 1.5,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: t.surface,
+      zIndex: 10,
+    },
+    tagText: {
+      fontSize: 8,
+      fontFamily: Typography.fontFamily.extraBold,
+      color: t.text.inverse,
+      letterSpacing: 0.4,
+    },
+    categoryLabel: {
+      fontSize: 11,
+      fontFamily: Typography.fontFamily.semiBold,
+      color: t.text.primary,
+      textAlign: 'center',
+      marginTop: 8,
+    },
+  });

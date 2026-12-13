@@ -1,9 +1,11 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Animated } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, Dimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from '@/components/common/Icon';
+import { BaubleIcon } from '@/components/seasonal/SeasonalArt';
+import { ThemeTokens } from '@/constants/themes';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { useOffers } from '../../context/OffersContext';
-import { useGender } from '../../context/GenderContext';
-import { GenderThemes } from '../../constants/theme';
 import { Offer } from '../../api/offers';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -15,8 +17,8 @@ const CARD_WIDTH = SCREEN_WIDTH - 48;
  */
 export default function OfferBanner() {
   const { flashSales, offers } = useOffers();
-  const { selectedGender } = useGender();
-  const theme = GenderThemes[selectedGender] || GenderThemes.Men;
+  const { tokens, isSeasonal } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const scrollRef = useRef<ScrollView>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -43,7 +45,11 @@ export default function OfferBanner() {
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Ionicons name="pricetags" size={16} color={theme.primary} />
+          {isSeasonal ? (
+            <BaubleIcon size={17} />
+          ) : (
+            <Icon name="tag" variant="filled" size={16} color={tokens.cta.primary} />
+          )}
           <Text style={styles.headerTitle}>Offers For You</Text>
         </View>
         <Text style={styles.headerCount}>{displayOffers.length} offers</Text>
@@ -64,7 +70,7 @@ export default function OfferBanner() {
         }}
       >
         {displayOffers.map((offer, idx) => (
-          <OfferCard key={offer._id || idx} offer={offer} theme={theme} />
+          <OfferCard key={offer._id || idx} offer={offer} />
         ))}
       </ScrollView>
 
@@ -76,7 +82,7 @@ export default function OfferBanner() {
               key={idx}
               style={[
                 styles.dot,
-                idx === activeIndex && { backgroundColor: theme.primary, width: 16 },
+                idx === activeIndex && { backgroundColor: tokens.cta.primary, width: 16 },
               ]}
             />
           ))}
@@ -86,7 +92,9 @@ export default function OfferBanner() {
   );
 }
 
-function OfferCard({ offer, theme }: { offer: Offer; theme: any }) {
+function OfferCard({ offer }: { offer: Offer }) {
+  const { tokens } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const config = getOfferConfig(offer.type);
   const [timeLeft, setTimeLeft] = useState('');
 
@@ -117,7 +125,7 @@ function OfferCard({ offer, theme }: { offer: Offer; theme: any }) {
       <View style={[styles.cardGradient, { backgroundColor: config.bg }]}>
         {/* Tag */}
         <View style={[styles.tag, { backgroundColor: config.tagBg }]}>
-          <Ionicons name={config.icon as any} size={12} color="#fff" />
+          <Ionicons name={config.icon as any} size={12} color={tokens.text.inverse} />
           <Text style={styles.tagText}>{config.label}</Text>
         </View>
 
@@ -138,7 +146,7 @@ function OfferCard({ offer, theme }: { offer: Offer; theme: any }) {
           )}
           {offer.isFlashSale && timeLeft && (
             <View style={styles.flashTimer}>
-              <Ionicons name="time" size={12} color="#DC2626" />
+              <Icon name="clock" variant="filled" size={12} color={tokens.status.err} />
               <Text style={styles.flashText}>{timeLeft}</Text>
             </View>
           )}
@@ -169,7 +177,7 @@ function getOfferConfig(type: string) {
   }
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: ThemeTokens) => StyleSheet.create({
   container: {
     marginBottom: 20,
   },
@@ -188,12 +196,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: t.text.primary,
   },
   headerCount: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: t.text.faint,
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -223,7 +231,7 @@ const styles = StyleSheet.create({
   tagText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#fff',
+    color: t.text.inverse,
     letterSpacing: 0.5,
   },
   cardTitle: {
@@ -234,7 +242,7 @@ const styles = StyleSheet.create({
   },
   cardDesc: {
     fontSize: 12,
-    color: '#64748B',
+    color: t.text.muted,
     marginBottom: 8,
   },
   cardFooter: {
@@ -267,7 +275,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: t.status.errSoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -275,7 +283,7 @@ const styles = StyleSheet.create({
   flashText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#DC2626',
+    color: t.status.err,
   },
   dotsRow: {
     flexDirection: 'row',
@@ -287,6 +295,6 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: t.borderStrong,
   },
 });
