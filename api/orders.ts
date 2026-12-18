@@ -351,3 +351,18 @@ export const getCourierOrderReturnCharge = async (orderId: string) => {
         throw error;
     }
 };
+
+export const getOrderChat = async (orderId: string) => {
+    const res = await api.get(`/user/orders/${encodeURIComponent(orderId)}/chat`);
+    return res.data;
+};
+
+export const sendOrderChatMessage = async (orderId: string, text: string, isQuickReply = false) => {
+    const res = await api.post(`/user/orders/${encodeURIComponent(orderId)}/chat`, { text, isQuickReply });
+    return res.data;
+};
+
+export const updateOrderRiderInstructions = async (orderId: string, instructions: string) => {
+    const res = await api.put(`/user/orders/${encodeURIComponent(orderId)}/rider-instructions`, { instructions });
+    return res.data;
+};

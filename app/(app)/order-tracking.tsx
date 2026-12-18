@@ -30,6 +30,7 @@ import Icon from '@/components/common/Icon';
 import BottomSheetModal from '@/components/common/BottomSheetModal';
 import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import { getOrderById, finalpaymentInitiate, confirmCodSelection, reportUnresponsiveRider, confirmClothSelection, updateOrderCoupon, cancelOrder } from '@/api/orders';
+import { CustomerOrderChatModal } from '@/components/orders/CustomerOrderChatModal';
 import { getMyReviews } from '@/api/reviews';
 import { joinOrderRoom, listenOrderUpdates, removeOrderListeners, leaveOrderRoom } from '@/sockets/order.socket';
 import { getSocket } from '@/config/socket';
@@ -441,6 +442,7 @@ export default function OrderTrackingScreen() {
   const [mapInteracting, setMapInteracting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [helpModalVisible, setHelpModalVisible] = useState(false);
+  const [chatModalVisible, setChatModalVisible] = useState(false);
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{
     code: string;
@@ -2572,20 +2574,42 @@ export default function OrderTrackingScreen() {
                 <Text style={styles.riderName}>{rider.name}</Text>
                 <Text style={styles.riderRole}>Delivery Partner</Text>
               </View>
-              {rider.phone && rider.phone !== 'N/A' && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity
-                  style={[styles.callBtn, { backgroundColor: tokens.cta.primary }]}
-                  onPress={() => Linking.openURL(`tel:${rider.phone}`)}
+                  style={[styles.callBtn, { backgroundColor: tokens.brand.soft }]}
+                  onPress={() => setChatModalVisible(true)}
                   hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   accessibilityRole="button"
-                  accessibilityLabel={`Call delivery partner ${rider.name}`}
+                  accessibilityLabel={`Message delivery partner ${rider.name}`}
                 >
-                  <Icon name="call" size={18} color={tokens.cta.onPrimary} />
+                  <Icon name="chatbubble-ellipses" size={18} color={tokens.brand.dark} />
                 </TouchableOpacity>
-              )}
+                {rider.phone && rider.phone !== 'N/A' && (
+                  <TouchableOpacity
+                    style={[styles.callBtn, { backgroundColor: tokens.cta.primary }]}
+                    onPress={() => Linking.openURL(`tel:${rider.phone}`)}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Call delivery partner ${rider.name}`}
+                  >
+                    <Icon name="call" size={18} color={tokens.cta.onPrimary} />
+                  </TouchableOpacity>
+                )}
+              </View>
             </View>
           </View>
         )}
+
+        <CustomerOrderChatModal
+          visible={chatModalVisible}
+          orderId={String(order?._id || orderId || '')}
+          riderName={rider?.name || 'Delivery Partner'}
+          initialInstructions={(order as any)?.riderInstructions || ''}
+          onClose={() => setChatModalVisible(false)}
+          onInstructionsSaved={(txt) =>
+            setOrder((prev: any) => (prev ? { ...prev, riderInstructions: txt } : prev))
+          }
+        />
 
         {/* ─── Try Phase Section ─── */}
         {isTryPhase && (
